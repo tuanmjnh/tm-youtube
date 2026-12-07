@@ -1,0 +1,706 @@
+export type Locale = 'en' | 'vi';
+
+export type AccentColorId = 'cobalt' | 'emerald' | 'violet' | 'rose' | 'amber' | 'graphite';
+
+export interface AccentColorOption {
+  id: AccentColorId;
+  swatchHex: string;
+  label: Record<Locale, string>;
+}
+
+export const ACCENT_COLORS: AccentColorOption[] = [
+  { id: 'cobalt', swatchHex: '#2563eb', label: { en: 'Cobalt', vi: 'Xanh Cobalt' } },
+  { id: 'emerald', swatchHex: '#10b981', label: { en: 'Emerald', vi: 'Ngọc lục bảo' } },
+  { id: 'violet', swatchHex: '#7c3aed', label: { en: 'Violet', vi: 'Tím Violet' } },
+  { id: 'rose', swatchHex: '#e11d48', label: { en: 'Rose', vi: 'Đỏ Hoa Hồng' } },
+  { id: 'amber', swatchHex: '#d97706', label: { en: 'Amber', vi: 'Hổ phách' } },
+  { id: 'graphite', swatchHex: '#475569', label: { en: 'Graphite', vi: 'Xám Than' } },
+];
+
+export interface TranslationDictionary {
+  nav: {
+    workspace: string;
+    toolsSystem: string;
+    home: string;
+    youtube: string;
+    music: string;
+    downloads: string;
+    library: string;
+    podcasts: string;
+    storage: string;
+    providers: string;
+    settings: string;
+  };
+  header: {
+    searchPlaceholder: string;
+    offline: string;
+    install: string;
+    quickSettings: string;
+    switchTheme: string;
+    collapseSidebar: string;
+    expandSidebar: string;
+  };
+  settings: {
+    title: string;
+    subtitle: string;
+    quickSettingsTitle: string;
+    quickSettingsDesc: string;
+    languageTitle: string;
+    languageDesc: string;
+    appearanceTitle: string;
+    appearanceDesc: string;
+    accentTitle: string;
+    accentDesc: string;
+    densityTitle: string;
+    densityDesc: string;
+    compactDensity: string;
+    light: string;
+    dark: string;
+    system: string;
+    pwaTitle: string;
+    pwaDesc: string;
+    pwaStandalone: string;
+    pwaReady: string;
+    pwaManual: string;
+    storageTitle: string;
+    storageDesc: string;
+    manageStorage: string;
+    providersTitle: string;
+    providersDesc: string;
+    viewProviders: string;
+    openFullSettings: string;
+  };
+  home: {
+    title: string;
+    subtitle: string;
+    addAudio: string;
+    newDownload: string;
+    launcherTitle: string;
+    launcherDesc: string;
+    launcherPlaceholder: string;
+    openAction: string;
+    quickJump: string;
+    localLibrary: string;
+    providerPolicy: string;
+    continueListening: string;
+    openMusic: string;
+    audioEngineDesc: string;
+    resume: string;
+    pause: string;
+    noActiveTrack: string;
+    noActiveTrackDesc: string;
+    browse: string;
+    recentAudio: string;
+    viewAll: string;
+    noTracksYet: string;
+    noTracksYetDesc: string;
+    importAudio: string;
+    recentDownloads: string;
+    queue: string;
+    noDownloadsYet: string;
+    noDownloadsYetDesc: string;
+    inspectUrl: string;
+    storageAndBookmarks: string;
+    manage: string;
+    browserQuota: string;
+    opfsMedia: string;
+    persistent: string;
+    standard: string;
+    youtubeLinks: string;
+    noYoutubeLinks: string;
+  };
+  youtube: {
+    title: string;
+    subtitle: string;
+    isolatedBadge: string;
+    searchPlaceholder: string;
+    searchWatch: string;
+    backToYoutube: string;
+    saveLink: string;
+    saved: string;
+    openInYoutube: string;
+    moreVideos: string;
+    policyNotice: string;
+    loading: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    errorTitle: string;
+    errorDesc: string;
+    watch: string;
+  };
+  music: {
+    title: string;
+    subtitle: string;
+    importAudio: string;
+    addUrl: string;
+    podcasts: string;
+    newPlaylist: string;
+    tracksHeading: string;
+    tracksDesc: string;
+    filterPlaceholder: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    importFiles: string;
+    explorePodcasts: string;
+    play: string;
+    pause: string;
+    playNext: string;
+    addToQueue: string;
+    removeFromLibrary: string;
+    allTracks: string;
+    playPlaylist: string;
+    deletePlaylist: string;
+    removeFromPlaylist: string;
+    playlistEmpty: string;
+  };
+  downloads: {
+    title: string;
+    subtitle: string;
+    keepAwake: string;
+    active: string;
+    queuedPaused: string;
+    storedInApp: string;
+    needsAttention: string;
+    inspectTitle: string;
+    inspectDesc: string;
+    urlPlaceholder: string;
+    inspectBtn: string;
+    inspectingBtn: string;
+    startOpfsDownload: string;
+    queueTitle: string;
+    queueDesc: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    saveToDevice: string;
+    savedToDevice: string;
+    jobDetails: string;
+    cancelTransfer: string;
+    deleteLocalFile: string;
+    largeFileNotice: string;
+  };
+  library: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    tabAudio: string;
+    tabFiles: string;
+    tabPlaylists: string;
+    tabHistory: string;
+    tabYoutube: string;
+  };
+  player: {
+    nowPlaying: string;
+    minimize: string;
+    sleepTimer: string;
+    sleepTimerActive: string;
+    queue: string;
+    playbackQueue: string;
+    clearUpcoming: string;
+  };
+  video: {
+    playerTitle: string;
+    playVideo: string;
+    isolatedNotice: string;
+    qualityAuto: string;
+    decodingSmooth: string;
+    decodingSupported: string;
+    decodingFallback: string;
+  };
+  providersRuntime: {
+    runtimeTitle: string;
+    runtimeDesc: string;
+    runProbe: string;
+    probing: string;
+    webWorker: string;
+    jspiSupport: string;
+    opfsSupport: string;
+    deviceMemory: string;
+    wasmCeiling: string;
+    supported: string;
+    unavailable: string;
+    complianceTitle: string;
+    complianceDesc: string;
+  };
+  podcasts: {
+    placeholder: string;
+    loadFeed: string;
+    loading: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    saveOpfs: string;
+    episodesLabel: string;
+  };
+  storagePage: {
+    estimatedTitle: string;
+    estimatedDesc: string;
+    persistentBadge: string;
+    standardBadge: string;
+    usageLabel: string;
+    opfsMediaLabel: string;
+    requestPersistent: string;
+    clearTemp: string;
+    clearAll: string;
+    opfsFilesTitle: string;
+    opfsFilesDesc: string;
+    noFiles: string;
+  };
+}
+
+export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
+  en: {
+    nav: {
+      workspace: 'Workspace',
+      toolsSystem: 'Tools & System',
+      home: 'Home',
+      youtube: 'YouTube',
+      music: 'Music',
+      downloads: 'Downloads',
+      library: 'Library',
+      podcasts: 'Podcasts',
+      storage: 'Storage',
+      providers: 'Providers',
+      settings: 'Settings',
+    },
+    header: {
+      searchPlaceholder: 'Search or paste URL...',
+      offline: 'Offline',
+      install: 'Install',
+      quickSettings: 'Quick settings',
+      switchTheme: 'Switch theme',
+      collapseSidebar: 'Collapse sidebar',
+      expandSidebar: 'Expand sidebar',
+    },
+    settings: {
+      title: 'Settings',
+      subtitle: 'Language, app colors, theme mode, PWA status, OPFS storage, and provider policies.',
+      quickSettingsTitle: 'Appearance & Language',
+      quickSettingsDesc: 'Customize interface language, theme, and accent color.',
+      languageTitle: 'Language',
+      languageDesc: 'Switch interface language between English and Vietnamese.',
+      appearanceTitle: 'Theme Mode',
+      appearanceDesc: 'Choose Light, Dark, or follow your operating system.',
+      accentTitle: 'App Accent Color',
+      accentDesc: 'Personalize primary buttons, active indicators, and focus rings.',
+      densityTitle: 'Interface Density',
+      densityDesc: 'Use tighter spacing for dense lists and desktop workflows.',
+      compactDensity: 'Compact spacing mode',
+      light: 'Light',
+      dark: 'Dark',
+      system: 'System',
+      pwaTitle: 'PWA & Standalone Mode',
+      pwaDesc: 'Install tm-youtube on Android or Desktop for standalone navigation and offline shell.',
+      pwaStandalone: 'Running in standalone PWA mode',
+      pwaReady: 'Ready to install on this device',
+      pwaManual: 'Use browser menu → Add to Home Screen if prompt is unavailable',
+      storageTitle: 'Storage & OPFS Quota',
+      storageDesc: 'Inspect origin-private media storage, persistent quota status, and cleanup controls.',
+      manageStorage: 'Manage Storage',
+      providersTitle: 'Providers & Policy Registry',
+      providersDesc: 'Review enabled download adapters and YouTube compliance boundaries.',
+      viewProviders: 'View Providers',
+      openFullSettings: 'Open Full Settings Page',
+    },
+    home: {
+      title: 'Media Workspace',
+      subtitle: 'Official YouTube viewer, independent local music player, and resumable OPFS downloads.',
+      addAudio: 'Add Audio',
+      newDownload: 'New Download',
+      launcherTitle: 'Open Video, Stream, or Media URL',
+      launcherDesc: 'YouTube links route automatically to the official player. Direct MP3/MP4, RSS feeds, and non-DRM HLS URLs open in Downloads.',
+      launcherPlaceholder: 'Search YouTube or paste a URL (https://...)',
+      openAction: 'Open',
+      quickJump: 'Quick jump:',
+      localLibrary: 'Local Library',
+      providerPolicy: 'Provider Policy',
+      continueListening: 'Continue Listening',
+      openMusic: 'Open Music',
+      audioEngineDesc: 'Independent local & podcast audio engine',
+      resume: 'Resume',
+      pause: 'Pause',
+      noActiveTrack: 'No active audio track',
+      noActiveTrackDesc: 'Import audio files or stream a podcast RSS enclosure.',
+      browse: 'Browse',
+      recentAudio: 'Recent Audio',
+      viewAll: 'View all',
+      noTracksYet: 'No local tracks yet',
+      noTracksYetDesc: 'Import audio files or download permitted audio to OPFS.',
+      importAudio: 'Import Audio',
+      recentDownloads: 'Recent Downloads',
+      queue: 'Queue',
+      noDownloadsYet: 'No downloads yet',
+      noDownloadsYetDesc: 'Inspect a direct media URL, podcast feed, or non-DRM HLS playlist.',
+      inspectUrl: 'Inspect URL',
+      storageAndBookmarks: 'Storage & Bookmarks',
+      manage: 'Manage',
+      browserQuota: 'Browser Quota (est.)',
+      opfsMedia: 'OPFS media',
+      persistent: 'Persistent',
+      standard: 'Standard',
+      youtubeLinks: 'YouTube Watch Links',
+      noYoutubeLinks: 'Saved YouTube watch links appear here and open only in the official player.',
+    },
+    youtube: {
+      title: 'YouTube Viewer',
+      subtitle: 'Discovery and playback through the official YouTube Embedded Player only.',
+      isolatedBadge: 'Isolated from Music & Downloader',
+      searchPlaceholder: 'Search YouTube videos or paste a youtube.com / youtu.be link...',
+      searchWatch: 'Search / Watch',
+      backToYoutube: 'Back to YouTube',
+      saveLink: 'Save link',
+      saved: 'Saved',
+      openInYoutube: 'Open in YouTube',
+      moreVideos: 'More Official Videos',
+      policyNotice: 'Playing inside the official YouTube IFrame Player. Audio-only background mode and downloading are disabled per YouTube API policy.',
+      loading: 'Loading YouTube viewer...',
+      emptyTitle: 'No matching YouTube videos',
+      emptyDesc: 'Try another search query or paste a full YouTube URL to watch directly.',
+      errorTitle: 'Unable to load YouTube results',
+      errorDesc: 'Check your network connection or paste a direct YouTube video link above.',
+      watch: 'Watch',
+    },
+    music: {
+      title: 'Music & Podcasts',
+      subtitle: 'Persistent local audio, OPFS downloads, direct permitted streams, and podcast feeds.',
+      importAudio: 'Import Audio',
+      addUrl: 'Add URL',
+      podcasts: 'Podcasts',
+      newPlaylist: 'New Playlist',
+      tracksHeading: 'Audio Tracks',
+      tracksDesc: 'Playback continues across route navigation and supports lock-screen Media Session controls.',
+      filterPlaceholder: 'Filter tracks...',
+      emptyTitle: 'No audio tracks in your Music library',
+      emptyDesc: 'Import MP3/M4A/FLAC/WAV files from your device, add a permitted audio URL, or subscribe to a Podcast RSS feed.',
+      importFiles: 'Import Files',
+      explorePodcasts: 'Explore Podcasts',
+      play: 'Play',
+      pause: 'Pause',
+      playNext: 'Play next',
+      addToQueue: 'Add to queue',
+      removeFromLibrary: 'Remove from library',
+      allTracks: 'All tracks',
+      playPlaylist: 'Play playlist',
+      deletePlaylist: 'Delete playlist',
+      removeFromPlaylist: 'Remove from playlist',
+      playlistEmpty: 'This playlist has no tracks yet.',
+    },
+    downloads: {
+      title: 'Downloads & OPFS Queue',
+      subtitle: 'Foreground resumable downloads streamed chunk-by-chunk into private OPFS storage.',
+      keepAwake: 'Keep screen awake',
+      active: 'Active',
+      queuedPaused: 'Queued / Paused',
+      storedInApp: 'Stored in app',
+      needsAttention: 'Needs attention',
+      inspectTitle: 'Inspect Permitted Media URL',
+      inspectDesc: 'Supports CORS-enabled direct files (MP3/MP4/WebM), Podcast RSS feeds, and public non-DRM HLS playlists.',
+      urlPlaceholder: 'https://example.com/media/sample.mp3 or .m3u8 / .xml',
+      inspectBtn: 'Inspect URL',
+      inspectingBtn: 'Inspecting...',
+      startOpfsDownload: 'Start OPFS Download',
+      queueTitle: 'Transfer Queue',
+      queueDesc: 'Files stored in OPFS remain private to the app until you choose Save to device.',
+      emptyTitle: 'No download tasks yet',
+      emptyDesc: 'Paste a permitted media URL above to inspect formats and stream directly into OPFS.',
+      saveToDevice: 'Save to device',
+      savedToDevice: 'Saved to device',
+      jobDetails: 'Job details',
+      cancelTransfer: 'Cancel transfer',
+      deleteLocalFile: 'Delete local file',
+      largeFileNotice: 'Large file exceeds mobile in-browser WASM ceiling; direct OPFS stream and device export remain supported.',
+    },
+    library: {
+      title: 'Library',
+      subtitle: 'Local audio, OPFS files, playlists, listening history, and separate YouTube watch links.',
+      searchPlaceholder: 'Search library...',
+      tabAudio: 'Audio',
+      tabFiles: 'OPFS Files',
+      tabPlaylists: 'Playlists',
+      tabHistory: 'History',
+      tabYoutube: 'Saved YouTube Links',
+    },
+    player: {
+      nowPlaying: 'Now Playing',
+      minimize: 'Minimize',
+      sleepTimer: 'Sleep timer',
+      sleepTimerActive: 'Sleep timer active',
+      queue: 'Queue',
+      playbackQueue: 'Playback Queue',
+      clearUpcoming: 'Clear upcoming',
+    },
+    video: {
+      playerTitle: 'Standalone Video Player',
+      playVideo: 'Play Video',
+      isolatedNotice: 'App-owned local OPFS & non-DRM HLS playback (strictly separate from YouTube).',
+      qualityAuto: 'Auto',
+      decodingSmooth: 'Hardware / Smooth decode',
+      decodingSupported: 'Supported codec',
+      decodingFallback: 'Fallback decode',
+    },
+    providersRuntime: {
+      runtimeTitle: 'Worker RPC & JSPI Runtime Guardrails',
+      runtimeDesc: 'Feature-detected browser capabilities for isolated Dedicated Workers and mobile WASM memory limits.',
+      runProbe: 'Run Worker Probe',
+      probing: 'Probing...',
+      webWorker: 'Dedicated Web Worker',
+      jspiSupport: 'WebAssembly JSPI (Suspending)',
+      opfsSupport: 'OPFS Direct Storage',
+      deviceMemory: 'Device Memory Hint',
+      wasmCeiling: 'Safe WASM Size Limit',
+      supported: 'Supported',
+      unavailable: 'Unavailable',
+      complianceTitle: 'Optional WASM License & Isolation Gate',
+      complianceDesc: 'Heavy optional modules stay lazy inside Dedicated Workers and never run against YouTube URLs.',
+    },
+    podcasts: {
+      placeholder: 'Paste a publisher podcast RSS/Atom feed URL...',
+      loadFeed: 'Load Feed',
+      loading: 'Loading...',
+      emptyTitle: 'No podcast feed loaded',
+      emptyDesc: 'Enter any public podcast RSS/Atom URL to stream enclosures or download episodes locally to OPFS.',
+      saveOpfs: 'Save OPFS',
+      episodesLabel: 'episodes',
+    },
+    storagePage: {
+      estimatedTitle: 'Estimated Browser Storage',
+      estimatedDesc: 'OPFS and IndexedDB share your browser’s origin storage quota.',
+      persistentBadge: 'Persistent Storage Granted',
+      standardBadge: 'Standard Evictable Quota',
+      usageLabel: 'Estimated usage / quota',
+      opfsMediaLabel: 'OPFS media files',
+      requestPersistent: 'Request Persistent Storage',
+      clearTemp: 'Clear Temporary Fragments',
+      clearAll: 'Clear All App Data',
+      opfsFilesTitle: 'OPFS Files',
+      opfsFilesDesc: 'Private files managed by the origin file system.',
+      noFiles: 'No OPFS files currently stored.',
+    },
+  },
+  vi: {
+    nav: {
+      workspace: 'Không gian chính',
+      toolsSystem: 'Công cụ & Hệ thống',
+      home: 'Trang chủ',
+      youtube: 'YouTube',
+      music: 'Âm nhạc',
+      downloads: 'Tải xuống',
+      library: 'Thư viện',
+      podcasts: 'Podcast',
+      storage: 'Lưu trữ',
+      providers: 'Nguồn cấp',
+      settings: 'Cài đặt',
+    },
+    header: {
+      searchPlaceholder: 'Tìm kiếm hoặc dán URL...',
+      offline: 'Ngoại tuyến',
+      install: 'Cài đặt App',
+      quickSettings: 'Cài đặt nhanh',
+      switchTheme: 'Đổi giao diện',
+      collapseSidebar: 'Thu gọn thanh bên',
+      expandSidebar: 'Mở rộng thanh bên',
+    },
+    settings: {
+      title: 'Cài đặt',
+      subtitle: 'Ngôn ngữ, màu sắc ứng dụng, chế độ sáng/tối, trạng thái PWA, OPFS và nguồn phát.',
+      quickSettingsTitle: 'Giao diện & Ngôn ngữ',
+      quickSettingsDesc: 'Tùy chỉnh ngôn ngữ hiển thị, chế độ màu và màu nhấn chủ đạo.',
+      languageTitle: 'Ngôn ngữ (i18n)',
+      languageDesc: 'Chuyển đổi ngôn ngữ giao diện giữa Tiếng Anh và Tiếng Việt.',
+      appearanceTitle: 'Chế độ hiển thị',
+      appearanceDesc: 'Chọn Sáng, Tối hoặc tự động theo hệ điều hành.',
+      accentTitle: 'Màu chủ đạo ứng dụng',
+      accentDesc: 'Cá nhân hóa màu nút chính, trạng thái đang chọn và đường viền focus.',
+      densityTitle: 'Mật độ giao diện',
+      densityDesc: 'Thu gọn khoảng cách để hiển thị nhiều dữ liệu hơn trên màn hình.',
+      compactDensity: 'Chế độ hiển thị gọn',
+      light: 'Sáng',
+      dark: 'Tối',
+      system: 'Hệ thống',
+      pwaTitle: 'PWA & Chế độ độc lập',
+      pwaDesc: 'Cài đặt tm-youtube lên Android hoặc Desktop để chạy như ứng dụng riêng và hỗ trợ offline.',
+      pwaStandalone: 'Đang chạy ở chế độ PWA độc lập',
+      pwaReady: 'Sẵn sàng cài đặt trên thiết bị này',
+      pwaManual: 'Dùng menu trình duyệt → Thêm vào Màn hình chính nếu nút cài đặt không hiện',
+      storageTitle: 'Lưu trữ & Hạn mức OPFS',
+      storageDesc: 'Kiểm tra dung lượng OPFS riêng tư, quyền lưu trữ bền vững và dọn dẹp dữ liệu.',
+      manageStorage: 'Quản lý lưu trữ',
+      providersTitle: 'Nguồn cấp & Chính sách',
+      providersDesc: 'Xem các adapter tải xuống được bật và ranh giới tuân thủ YouTube.',
+      viewProviders: 'Xem nguồn cấp',
+      openFullSettings: 'Mở trang Cài đặt đầy đủ',
+    },
+    home: {
+      title: 'Trung tâm Media',
+      subtitle: 'Trình xem YouTube chính thức, trình phát nhạc độc lập và tải xuống OPFS tiếp tục được.',
+      addAudio: 'Thêm nhạc',
+      newDownload: 'Tải mới',
+      launcherTitle: 'Mở Video, Luồng phát hoặc URL Media',
+      launcherDesc: 'Link YouTube tự động mở trong trình phát chính thức. File MP3/MP4, RSS Podcast và HLS không DRM mở trong mục Tải xuống.',
+      launcherPlaceholder: 'Tìm kiếm YouTube hoặc dán URL (https://...)',
+      openAction: 'Mở',
+      quickJump: 'Truy cập nhanh:',
+      localLibrary: 'Thư viện cục bộ',
+      providerPolicy: 'Chính sách nguồn',
+      continueListening: 'Tiếp tục nghe',
+      openMusic: 'Mở Âm nhạc',
+      audioEngineDesc: 'Trình phát nhạc & podcast độc lập',
+      resume: 'Tiếp tục',
+      pause: 'Tạm dừng',
+      noActiveTrack: 'Chưa có bài hát đang phát',
+      noActiveTrackDesc: 'Nhập file nhạc từ máy hoặc phát từ nguồn RSS Podcast.',
+      browse: 'Duyệt nhạc',
+      recentAudio: 'Âm thanh gần đây',
+      viewAll: 'Xem tất cả',
+      noTracksYet: 'Chưa có bài nhạc cục bộ nào',
+      noTracksYetDesc: 'Nhập file âm thanh hoặc tải nguồn nhạc hợp lệ về OPFS.',
+      importAudio: 'Nhập nhạc',
+      recentDownloads: 'Tải xuống gần đây',
+      queue: 'Hàng đợi',
+      noDownloadsYet: 'Chưa có lượt tải nào',
+      noDownloadsYetDesc: 'Kiểm tra URL file trực tiếp, RSS Podcast hoặc HLS không DRM.',
+      inspectUrl: 'Kiểm tra URL',
+      storageAndBookmarks: 'Lưu trữ & Đã lưu',
+      manage: 'Quản lý',
+      browserQuota: 'Dung lượng trình duyệt (ước tính)',
+      opfsMedia: 'Media OPFS',
+      persistent: 'Bền vững',
+      standard: 'Tiêu chuẩn',
+      youtubeLinks: 'Link xem YouTube đã lưu',
+      noYoutubeLinks: 'Các link YouTube bạn lưu sẽ hiển thị ở đây và chỉ mở bằng trình phát chính thức.',
+    },
+    youtube: {
+      title: 'Trình xem YouTube',
+      subtitle: 'Tìm kiếm và xem video qua Trình phát nhúng YouTube chính thức.',
+      isolatedBadge: 'Tách biệt khỏi Âm nhạc & Tải xuống',
+      searchPlaceholder: 'Tìm video YouTube hoặc dán link youtube.com / youtu.be...',
+      searchWatch: 'Tìm / Xem',
+      backToYoutube: 'Quay lại YouTube',
+      saveLink: 'Lưu link',
+      saved: 'Đã lưu',
+      openInYoutube: 'Mở trên YouTube',
+      moreVideos: 'Video chính thức khác',
+      policyNotice: 'Đang phát trong Trình phát IFrame YouTube chính thức. Chế độ chỉ phát âm thanh nền và tải xuống bị tắt theo chính sách YouTube.',
+      loading: 'Đang tải trình xem YouTube...',
+      emptyTitle: 'Không tìm thấy video phù hợp',
+      emptyDesc: 'Thử từ khóa khác hoặc dán trực tiếp link video YouTube để xem ngay.',
+      errorTitle: 'Không thể tải danh sách YouTube',
+      errorDesc: 'Kiểm tra kết nối mạng hoặc dán trực tiếp link video YouTube ở trên.',
+      watch: 'Xem ngay',
+    },
+    music: {
+      title: 'Âm nhạc & Podcast',
+      subtitle: 'Nhạc cục bộ bền vững, file trong OPFS, luồng phát hợp lệ và RSS Podcast.',
+      importAudio: 'Nhập file nhạc',
+      addUrl: 'Thêm URL',
+      podcasts: 'Podcast',
+      newPlaylist: 'Tạo Playlist',
+      tracksHeading: 'Danh sách bài hát',
+      tracksDesc: 'Nhạc vẫn tiếp tục phát khi chuyển trang và hỗ trợ điều khiển trên màn hình khóa.',
+      filterPlaceholder: 'Lọc bài hát...',
+      emptyTitle: 'Chưa có bài nhạc nào trong thư viện',
+      emptyDesc: 'Nhập file MP3/M4A/FLAC/WAV từ thiết bị, thêm URL nhạc hợp lệ hoặc đăng ký RSS Podcast.',
+      importFiles: 'Chọn file từ máy',
+      explorePodcasts: 'Khám phá Podcast',
+      play: 'Phát',
+      pause: 'Tạm dừng',
+      playNext: 'Phát kế tiếp',
+      addToQueue: 'Thêm vào hàng đợi',
+      removeFromLibrary: 'Xóa khỏi thư viện',
+      allTracks: 'Tất cả bài hát',
+      playPlaylist: 'Phát playlist',
+      deletePlaylist: 'Xóa playlist',
+      removeFromPlaylist: 'Bỏ khỏi playlist',
+      playlistEmpty: 'Playlist này chưa có bài hát nào.',
+    },
+    downloads: {
+      title: 'Tải xuống & Hàng đợi OPFS',
+      subtitle: 'Tải xuống từng phần trực tiếp vào bộ nhớ riêng OPFS và hỗ trợ tạm dừng / tiếp tục.',
+      keepAwake: 'Giữ màn hình luôn sáng',
+      active: 'Đang tải',
+      queuedPaused: 'Chờ / Tạm dừng',
+      storedInApp: 'Đã lưu trong app',
+      needsAttention: 'Cần kiểm tra',
+      inspectTitle: 'Kiểm tra URL Media hợp lệ',
+      inspectDesc: 'Hỗ trợ file trực tiếp có CORS (MP3/MP4/WebM), RSS Podcast và luồng HLS công khai không DRM.',
+      urlPlaceholder: 'https://example.com/media/sample.mp3 hoặc .m3u8 / .xml',
+      inspectBtn: 'Kiểm tra URL',
+      inspectingBtn: 'Đang kiểm tra...',
+      startOpfsDownload: 'Tải vào OPFS',
+      queueTitle: 'Hàng đợi truyền tải',
+      queueDesc: 'File trong OPFS nằm riêng trong ứng dụng cho đến khi bạn chọn Lưu về máy.',
+      emptyTitle: 'Chưa có tác vụ tải xuống nào',
+      emptyDesc: 'Dán URL media hợp lệ ở trên để kiểm tra định dạng và tải trực tiếp vào OPFS.',
+      saveToDevice: 'Lưu về máy',
+      savedToDevice: 'Đã lưu về máy',
+      jobDetails: 'Chi tiết tác vụ',
+      cancelTransfer: 'Hủy tải xuống',
+      deleteLocalFile: 'Xóa file cục bộ',
+      largeFileNotice: 'File có dung lượng lớn vượt ngưỡng xử lý WASM trên di động; vẫn tải trực tiếp vào OPFS và lưu về máy bình thường.',
+    },
+    library: {
+      title: 'Thư viện',
+      subtitle: 'Nhạc cục bộ, file OPFS, playlist, lịch sử nghe và danh sách link YouTube riêng biệt.',
+      searchPlaceholder: 'Tìm trong thư viện...',
+      tabAudio: 'Âm thanh',
+      tabFiles: 'File OPFS',
+      tabPlaylists: 'Playlist',
+      tabHistory: 'Lịch sử',
+      tabYoutube: 'Link YouTube đã lưu',
+    },
+    player: {
+      nowPlaying: 'Đang phát',
+      minimize: 'Thu nhỏ',
+      sleepTimer: 'Hẹn giờ tắt',
+      sleepTimerActive: 'Đang hẹn giờ tắt',
+      queue: 'Hàng đợi',
+      playbackQueue: 'Danh sách phát',
+      clearUpcoming: 'Xóa danh sách chờ',
+    },
+    video: {
+      playerTitle: 'Trình phát Video độc lập',
+      playVideo: 'Phát Video',
+      isolatedNotice: 'Phát video OPFS cục bộ & HLS không DRM (tách biệt hoàn toàn khỏi YouTube).',
+      qualityAuto: 'Tự động',
+      decodingSmooth: 'Giải mã mượt',
+      decodingSupported: 'Codec được hỗ trợ',
+      decodingFallback: 'Giải mã dự phòng',
+    },
+    providersRuntime: {
+      runtimeTitle: 'Worker RPC & Giới hạn JSPI / Bộ nhớ',
+      runtimeDesc: 'Kiểm tra tính năng trình duyệt cho Dedicated Worker cô lập và giới hạn bộ nhớ WASM trên thiết bị di động.',
+      runProbe: 'Kiểm tra Worker',
+      probing: 'Đang kiểm tra...',
+      webWorker: 'Dedicated Web Worker',
+      jspiSupport: 'WebAssembly JSPI (Suspending)',
+      opfsSupport: 'Lưu trữ OPFS trực tiếp',
+      deviceMemory: 'Dung lượng RAM thiết bị',
+      wasmCeiling: 'Giới hạn WASM an toàn',
+      supported: 'Hỗ trợ',
+      unavailable: 'Không hỗ trợ',
+      complianceTitle: 'Cổng kiểm soát bản quyền WASM & Cô lập',
+      complianceDesc: 'Module WASM tùy chọn chỉ tải lười trong Dedicated Worker và luôn chặn URL YouTube.',
+    },
+    podcasts: {
+      placeholder: 'Dán URL RSS/Atom Podcast công khai...',
+      loadFeed: 'Tải danh sách',
+      loading: 'Đang tải...',
+      emptyTitle: 'Chưa tải feed Podcast nào',
+      emptyDesc: 'Nhập URL RSS/Atom Podcast công khai để phát trực tiếp hoặc tải tập về OPFS.',
+      saveOpfs: 'Lưu OPFS',
+      episodesLabel: 'tập',
+    },
+    storagePage: {
+      estimatedTitle: 'Ước tính dung lượng trình duyệt',
+      estimatedDesc: 'OPFS và IndexedDB dùng chung hạn mức lưu trữ của trình duyệt.',
+      persistentBadge: 'Đã cấp quyền lưu trữ bền vững',
+      standardBadge: 'Hạn mức tiêu chuẩn có thể thu hồi',
+      usageLabel: 'Đã dùng / Hạn mức',
+      opfsMediaLabel: 'File media trong OPFS',
+      requestPersistent: 'Yêu cầu lưu trữ bền vững',
+      clearTemp: 'Xóa phân đoạn tạm',
+      clearAll: 'Xóa toàn bộ dữ liệu app',
+      opfsFilesTitle: 'Danh sách file OPFS',
+      opfsFilesDesc: 'Các file riêng tư nằm trong hệ thống tệp gốc của ứng dụng.',
+      noFiles: 'Hiện chưa có file nào trong OPFS.',
+    },
+  },
+};

@@ -1,0 +1,284 @@
+import Dexie, { type Table } from 'dexie';
+
+export type TrackSourceType =
+  | 'local-file'
+  | 'opfs-file'
+  | 'direct-audio'
+  | 'podcast'
+  | 'hls-audio';
+
+export type TrackRights = 'user-owned' | 'licensed' | 'publisher-provided' | 'unknown';
+
+export interface TrackRecord {
+  id: string;
+  title: string;
+  artist?: string;
+  album?: string;
+  artworkUrl?: string;
+  durationSeconds?: number;
+  mimeType?: string;
+  sourceType: TrackSourceType;
+  sourceProviderId: string;
+  url?: string;
+  opfsKey?: string;
+  fileSizeBytes?: number;
+  rights: TrackRights;
+  createdAt: number;
+  lastPlayedAt?: number;
+}
+
+export interface PlaylistRecord {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PlaylistItemRecord {
+  id: string;
+  playlistId: string;
+  trackId: string;
+  position: number;
+  addedAt: number;
+}
+
+export type DownloadJobStatus =
+  | 'queued'
+  | 'inspecting'
+  | 'ready'
+  | 'downloading'
+  | 'paused'
+  | 'merging'
+  | 'completed'
+  | 'failed'
+  | 'canceled'
+  | 'deleted';
+
+export interface DownloadJobRecord {
+  id: string;
+  sourceUrl: string;
+  providerId: string;
+  sourceTitle: string;
+  formatId: string;
+  formatLabel?: string;
+  outputName: string;
+  outputMimeType?: string;
+  status: DownloadJobStatus;
+  bytesDownloaded: number;
+  totalBytes?: number;
+  progressRatio?: number;
+  createdAt: number;
+  updatedAt: number;
+  exportedToDevice?: boolean;
+  lastErrorCode?: string;
+  lastErrorMessage?: string;
+  opfsKey?: string;
+  resumeData?: {
+    etag?: string;
+    lastModified?: string;
+    acceptsRanges?: boolean;
+    nextByteOffset?: number;
+    segmentIndex?: number;
+    segmentUrls?: string[];
+    manifestFingerprint?: string;
+  };
+}
+
+export interface ProviderConfigRecord {
+  id: string;
+  displayName: string;
+  enabled: boolean;
+  policyStatus: 'allowed' | 'restricted' | 'blocked' | 'needs-review';
+  updatedAt: number;
+}
+
+export interface PlaybackStateRecord {
+  id: string;
+  currentTrackId?: string;
+  positionSeconds: number;
+  volume: number;
+  muted: boolean;
+  repeat: 'off' | 'one' | 'all';
+  shuffle: boolean;
+  queueTrackIds: string[];
+  originalQueueTrackIds: string[];
+  queueIndex: number;
+  updatedAt: number;
+}
+
+export interface HistoryRecord {
+  id: string;
+  trackId: string;
+  title: string;
+  artist?: string;
+  playedAt: number;
+  positionSeconds: number;
+}
+
+export interface FavoriteRecord {
+  id: string;
+  itemType: 'track' | 'podcast' | 'youtube-bookmark';
+  itemId: string;
+  createdAt: number;
+}
+
+export interface YouTubeBookmarkRecord {
+  id: string;
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  channelId?: string;
+  thumbnailUrl?: string;
+  durationLabel?: string;
+  addedAt: number;
+}
+
+export interface PodcastFeedRecord {
+  id: string;
+  feedUrl: string;
+  title: string;
+  author?: string;
+  description?: string;
+  artworkUrl?: string;
+  episodeCount: number;
+  updatedAt: number;
+}
+
+export interface AppSettingRecord {
+  key: string;
+  value: unknown;
+  updatedAt: number;
+}
+
+class MediaDatabase extends Dexie {
+  tracks!: Table<TrackRecord, string>;
+  playlists!: Table<PlaylistRecord, string>;
+  playlistItems!: Table<PlaylistItemRecord, string>;
+  downloadJobs!: Table<DownloadJobRecord, string>;
+  providerConfigs!: Table<ProviderConfigRecord, string>;
+  playbackState!: Table<PlaybackStateRecord, string>;
+  history!: Table<HistoryRecord, string>;
+  favorites!: Table<FavoriteRecord, string>;
+  youtubeBookmarks!: Table<YouTubeBookmarkRecord, string>;
+  podcastFeeds!: Table<PodcastFeedRecord, string>;
+  appSettings!: Table<AppSettingRecord, string>;
+
+  constructor() {
+    super('tm_youtube_media_db');
+
+    this.version(1).stores({
+      tracks: 'id, sourceType, createdAt, lastPlayedAt, title',
+      playlists: 'id, updatedAt, name',
+      playlistItems: 'id, [playlistId+position], playlistId, trackId',
+      downloadJobs: 'id, status, createdAt, updatedAt, providerId',
+      providerConfigs: 'id, enabled, updatedAt',
+      playbackState: 'id',
+      history: 'id, playedAt, trackId',
+      favorites: 'id, itemType, itemId, createdAt',
+      youtubeBookmarks: 'id, videoId, addedAt',
+      podcastFeeds: 'id, feedUrl, updatedAt',
+      appSettings: 'key, updatedAt',
+    });
+  }
+}
+
+export const db = new MediaDatabase();
+
+export async function ensureDefaultSeedData(): Promise<void> {
+  if (typeof window === 'undefined') return;
+
+  const existingProviders = await db.providerConfigs.count();
+  if (existingProviders === 0) {
+    const now = Date.now();
+    await db.providerConfigs.bulkPut([
+      {
+        id: 'direct-http',
+        displayName: 'Direct HTTP(S) Media',
+        enabled: true,
+        policyStatus: 'allowed',
+        updatedAt: now,
+      },
+      {
+        id: 'rss-podcast',
+        displayName: 'Podcast / RSS Enclosure',
+        enabled: true,
+        policyStatus: 'allowed',
+        updatedAt: now,
+      },
+      {
+        id: 'hls',
+        displayName: 'Public Non-DRM HLS (VOD)',
+        enabled: true,
+        policyStatus: 'allowed',
+        updatedAt: now,
+      },
+      {
+        id: 'dash',
+        displayName: 'Public Non-DRM DASH',
+        enabled: false,
+        policyStatus: 'needs-review',
+        updatedAt: now,
+      },
+      {
+        id: 'yt-dlp-wasm',
+        displayName: 'yt-dlp-wasm Worker Adapter',
+        enabled: false,
+        policyStatus: 'needs-review',
+        updatedAt: now,
+      },
+      {
+        id: 'youtube',
+        displayName: 'YouTube (Official Player Only)',
+        enabled: false,
+        policyStatus: 'blocked',
+        updatedAt: now,
+      },
+    ]);
+  }
+}
+
+export async function toggleProviderEnabled(id: string, enabled: boolean): Promise<void> {
+  if (id === 'youtube') return;
+  await db.providerConfigs.update(id, { enabled, updatedAt: Date.now() });
+}
+
+export async function addTrackToPlaylist(playlistId: string, trackId: string): Promise<void> {
+  const count = await db.playlistItems.where('playlistId').equals(playlistId).count();
+  const now = Date.now();
+  await db.playlistItems.put({
+    id: `pli_${playlistId}_${trackId}_${now}`,
+    playlistId,
+    trackId,
+    position: count,
+    addedAt: now,
+  });
+}
+
+export async function savePodcastEpisodeTrack(input: {
+  id: string;
+  title: string;
+  artist: string;
+  artworkUrl?: string;
+  mimeType?: string;
+  enclosureUrl: string;
+  lengthBytes?: number;
+}): Promise<TrackRecord> {
+  const track: TrackRecord = {
+    id: `pod_ep_${input.id}`,
+    title: input.title,
+    artist: input.artist,
+    artworkUrl: input.artworkUrl,
+    mimeType: input.mimeType || 'audio/mpeg',
+    sourceType: 'podcast',
+    sourceProviderId: 'rss-podcast',
+    url: input.enclosureUrl,
+    fileSizeBytes: input.lengthBytes,
+    rights: 'publisher-provided',
+    createdAt: Date.now(),
+  };
+  await db.tracks.put(track);
+  return track;
+}
+
+

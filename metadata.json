@@ -1,0 +1,6 @@
+{
+  "name": "tm-youtube",
+  "description": "TM YouTube — Local-first PWA media hub combining official YouTube viewing, independent Music & Podcast playback, and policy-aware OPFS media downloads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,587 @@
+import { sanitizeFilename } from '@/lib/formatters';
+import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
+import {
+  deleteOpfsFile,
+  exportOpfsFileToDevice,
+  getStorageSummary,
+  isOpfsSupported,
+  listOpfsTempSegmentIndices,
+  mergeOpfsTempSegmentsToFile,
+  openOpfsTempSegmentWritable,
+  openOpfsWritable,
+  removeOpfsTempJobDir,
+} from '@/storage/opfs/opfsStorage';
+import { evaluateSourcePolicy } from '../policies/policyRegistry';
+import { resolveHlsSegments } from '../providers/hlsProvider';
+import type {
+  DownloadJobCapabilities,
+  MediaFormatDescriptor,
+  MediaSourceDescriptor,
+} from '../domain/types';
+
+export interface ActiveTransferMetrics {
+  speedBytesPerSec: number;
+  etaSeconds?: number;
+}
+
+const activeControllers = new Map<string, AbortController>();
+const activeMetrics = new Map<string, ActiveTransferMetrics>();
+const listeners = new Set<() => void>();
+
+let wakeLockSentinel: WakeLockSentinel | null = null;
+let wakeLockPreferred = false;
+
+function emitChange() {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribeTransferUpdates(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function getActiveMetrics(jobId: string): ActiveTransferMetrics | undefined {
+  return activeMetrics.get(jobId);
+}
+
+export async function setWakeLockPreference(enabled: boolean): Promise<boolean> {
+  wakeLockPreferred = enabled;
+  if (!enabled && wakeLockSentinel) {
+    await wakeLockSentinel.release().catch(() => undefined);
+    wakeLockSentinel = null;
+    return false;
+  }
+  return enabled;
+}
+
+async function acquireWakeLockIfNeeded() {
+  if (!wakeLockPreferred || wakeLockSentinel || typeof navigator === 'undefined') return;
+  if ('wakeLock' in navigator && document.visibilityState === 'visible') {
+    try {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => {
+        wakeLockSentinel = null;
+      });
+    } catch {
+      // Ignore if battery saver or OS denies Wake Lock
+    }
+  }
+}
+
+async function releaseWakeLockIfIdle() {
+  if (activeControllers.size === 0 && wakeLockSentinel) {
+    await wakeLockSentinel.release().catch(() => undefined);
+    wakeLockSentinel = null;
+  }
+}
+
+export function getDownloadJobCapabilities(job: DownloadJobRecord): DownloadJobCapabilities {
+  const isDownloading = job.status === 'downloading' || job.status === 'merging';
+  const isPausedOrInterrupted = job.status === 'paused' || job.status === 'failed' || job.status === 'canceled';
+  const isCompleted = job.status === 'completed';
+
+  return {
+    canPause: isDownloading,
+    canResume: (isPausedOrInterrupted || job.status === 'queued' || job.status === 'ready') && !isCompleted,
+    canCancel: isDownloading || job.status === 'queued' || job.status === 'paused',
+    canRetry: job.status === 'failed' || job.status === 'canceled',
+    canExport: isCompleted && Boolean(job.opfsKey),
+    canDeleteFile: Boolean(job.opfsKey) || isCompleted,
+  };
+}
+
+export async function reconcileInterruptedJobs(): Promise<void> {
+  const all = await db.downloadJobs.toArray();
+  const now = Date.now();
+  for (const job of all) {
+    if (job.status === 'downloading' || job.status === 'merging' || job.status === 'inspecting') {
+      if (!activeControllers.has(job.id)) {
+        await db.downloadJobs.update(job.id, {
+          status: 'paused',
+          lastErrorCode: 'INTERRUPTED_BY_RELOAD',
+          lastErrorMessage: 'Transfer paused when app closed. Resume to continue.',
+          updatedAt: now,
+        });
+      }
+    }
+  }
+}
+
+export async function createDownloadJob(
+  source: MediaSourceDescriptor,
+  format: MediaFormatDescriptor
+): Promise<DownloadJobRecord> {
+  const policy = evaluateSourcePolicy(format.directUrl || source.canonicalUrl);
+  if (!policy.allowed) {
+    throw new Error(policy.message);
+  }
+  if (!source.capabilities.canDownload) {
+    throw new Error(source.policy.reasonMessage || 'Source does not permit downloading.');
+  }
+
+  let resolvedSegments = format.segmentUrls;
+  if (
+    !resolvedSegments &&
+    source.transport === 'hls' &&
+    format.directUrl &&
+    format.directUrl.toLowerCase().includes('.m3u8')
+  ) {
+    resolvedSegments = await resolveHlsSegments(format.directUrl);
+    if (resolvedSegments.length === 0) {
+      throw new Error('No downloadable VOD segments found in the selected HLS variant.');
+    }
+  }
+
+  const now = Date.now();
+  const id = `job_${now}_${Math.random().toString(36).slice(2, 7)}`;
+  const ext = format.container ? `.${format.container}` : '';
+  const outputName = sanitizeFilename(
+    `${source.title}${ext}`,
+    `download_${now}${ext}`
+  );
+
+  const job: DownloadJobRecord = {
+    id,
+    sourceUrl: format.directUrl || source.canonicalUrl,
+    providerId: source.providerId,
+    sourceTitle: source.title,
+    formatId: format.id,
+    formatLabel: format.label,
+    outputName,
+    outputMimeType: format.mimeType,
+    status: 'queued',
+    bytesDownloaded: 0,
+    totalBytes: format.fileSizeBytes,
+    progressRatio: 0,
+    createdAt: now,
+    updatedAt: now,
+    opfsKey: `${id}_${outputName}`,
+    resumeData: resolvedSegments
+      ? { segmentIndex: 0, segmentUrls: resolvedSegments, acceptsRanges: false }
+      : { nextByteOffset: 0, acceptsRanges: source.capabilities.canResume },
+  };
+
+  await db.downloadJobs.put(job);
+  emitChange();
+  return job;
+}
+
+export interface HttpResumePlan {
+  offset: number;
+  totalBytes?: number;
+  acceptsRanges: boolean;
+  etag?: string;
+  lastModified?: string;
+}
+
+export function resolveHttpResumePlan(params: {
+  requestedOffset: number;
+  status: number;
+  etag?: string | null;
+  lastModified?: string | null;
+  acceptRanges?: string | null;
+  contentRange?: string | null;
+  contentLength?: string | null;
+  previousTotalBytes?: number;
+}): HttpResumePlan {
+  const etag = params.etag ?? undefined;
+  const lastModified = params.lastModified ?? undefined;
+  const acceptsRanges =
+    params.status === 206 || params.acceptRanges === 'bytes';
+
+  let offset =
+    params.requestedOffset > 0 && params.status === 206
+      ? params.requestedOffset
+      : 0;
+  let totalBytes = params.previousTotalBytes;
+
+  if (params.status === 206 && params.contentRange) {
+    const rangeMatch = params.contentRange.match(
+      /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i
+    );
+    if (rangeMatch) {
+      const rangeStart = Number(rangeMatch[1]);
+      if (rangeStart !== offset) {
+        offset = 0;
+      }
+      if (rangeMatch[3] !== '*') {
+        totalBytes = Number(rangeMatch[3]);
+      }
+    }
+  } else if (params.status === 200) {
+    if (params.contentLength && /^\d+$/.test(params.contentLength)) {
+      totalBytes = Number(params.contentLength);
+    }
+  }
+
+  return { offset, totalBytes, acceptsRanges, etag, lastModified };
+}
+
+async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: string[]): Promise<void> {
+  if (!isOpfsSupported()) {
+    await db.downloadJobs.update(job.id, {
+      status: 'failed',
+      lastErrorCode: 'OPFS_UNSUPPORTED',
+      lastErrorMessage: 'Origin Private File System (OPFS) is unavailable in this browser context.',
+      updatedAt: Date.now(),
+    });
+    emitChange();
+    return;
+  }
+
+  const controller = new AbortController();
+  activeControllers.set(job.id, controller);
+  await acquireWakeLockIfNeeded();
+
+  try {
+    // Check approximate storage headroom when totalBytes is known
+    if (job.totalBytes && job.totalBytes > 0) {
+      const storage = await getStorageSummary();
+      if (storage.quotaBytes > 0) {
+        const remaining = storage.quotaBytes - storage.usageBytes;
+        if (job.totalBytes - job.bytesDownloaded > remaining) {
+          throw new DOMException('Not enough browser storage quota available.', 'QuotaExceededError');
+        }
+      }
+    }
+
+    await db.downloadJobs.update(job.id, {
+      status: 'downloading',
+      lastErrorCode: undefined,
+      lastErrorMessage: undefined,
+      updatedAt: Date.now(),
+    });
+    emitChange();
+
+    const opfsKey = job.opfsKey || `${job.id}_${job.outputName}`;
+
+    const activeSegments =
+      segmentUrls && segmentUrls.length > 0 ? segmentUrls : job.resumeData?.segmentUrls;
+
+    if (activeSegments && activeSegments.length > 0) {
+      // Non-DRM HLS segment-by-segment staging in per-job OPFS temp directory
+      const savedIndex = job.resumeData?.segmentIndex ?? 0;
+      const existingOnDisk = await listOpfsTempSegmentIndices(job.id);
+      let bytesDownloaded = savedIndex > 0 ? job.bytesDownloaded : 0;
+      let lastPersist = Date.now();
+      let windowBytes = 0;
+      let windowStart = Date.now();
+
+      for (let i = 0; i < activeSegments.length; i++) {
+        if (controller.signal.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        // Skip segments already committed on disk before saved checkpoint
+        if (i < savedIndex && existingOnDisk.has(i)) {
+          continue;
+        }
+
+        const segWritable = await openOpfsTempSegmentWritable(job.id, i);
+        try {
+          const segRes = await fetch(activeSegments[i], {
+            mode: 'cors',
+            signal: controller.signal,
+          });
+          if (!segRes.ok || !segRes.body) {
+            throw new Error(`Segment ${i + 1} failed with HTTP ${segRes.status}`);
+          }
+          const reader = segRes.body.getReader();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+              await segWritable.write(value);
+              bytesDownloaded += value.byteLength;
+              windowBytes += value.byteLength;
+            }
+          }
+          await segWritable.close();
+        } catch (err) {
+          await segWritable.abort().catch(() => undefined);
+          throw err;
+        }
+
+        const now = Date.now();
+        if (now - lastPersist >= 350 || i === activeSegments.length - 1) {
+          const elapsedSec = Math.max((now - windowStart) / 1000, 0.25);
+          const speed = windowBytes / elapsedSec;
+          activeMetrics.set(job.id, { speedBytesPerSec: speed });
+          const ratio = (i + 1) / activeSegments.length;
+          await db.downloadJobs.update(job.id, {
+            bytesDownloaded,
+            progressRatio: ratio * 0.95,
+            updatedAt: now,
+            resumeData: {
+              segmentIndex: i + 1,
+              segmentUrls: activeSegments,
+              nextByteOffset: bytesDownloaded,
+              acceptsRanges: false,
+            },
+          });
+          emitChange();
+          lastPersist = now;
+          windowBytes = 0;
+          windowStart = now;
+        }
+      }
+
+      await db.downloadJobs.update(job.id, {
+        status: 'merging',
+        progressRatio: 0.98,
+        updatedAt: Date.now(),
+      });
+      emitChange();
+
+      const mergedBytes = await mergeOpfsTempSegmentsToFile(
+        job.id,
+        opfsKey,
+        activeSegments.length,
+        controller.signal
+      );
+
+      await finalizeJob(job, opfsKey, mergedBytes);
+      return;
+    }
+
+    // Direct progressive HTTP(S) stream with Range + If-Range validation
+    const requestedOffset =
+      job.bytesDownloaded > 0 && job.resumeData?.acceptsRanges
+        ? job.bytesDownloaded
+        : 0;
+    const headers: Record<string, string> = {};
+    if (requestedOffset > 0) {
+      headers['Range'] = `bytes=${requestedOffset}-`;
+      const validator = job.resumeData?.etag || job.resumeData?.lastModified;
+      if (validator) {
+        headers['If-Range'] = validator;
+      }
+    }
+
+    const res = await fetch(job.sourceUrl, {
+      method: 'GET',
+      mode: 'cors',
+      headers,
+      signal: controller.signal,
+    });
+
+    if (!res.ok && res.status !== 206) {
+      throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
+    }
+
+    if (!res.body) {
+      throw new Error('ReadableStream not available on response.');
+    }
+
+    const { offset, totalBytes, acceptsRanges, etag, lastModified } =
+      resolveHttpResumePlan({
+        requestedOffset,
+        status: res.status,
+        etag: res.headers.get('etag'),
+        lastModified: res.headers.get('last-modified'),
+        acceptRanges: res.headers.get('accept-ranges'),
+        contentRange: res.headers.get('content-range'),
+        contentLength: res.headers.get('content-length'),
+        previousTotalBytes: job.totalBytes,
+      });
+
+    const writable = await openOpfsWritable(opfsKey, { appendFromOffset: offset });
+    const reader = res.body.getReader();
+
+    let bytesDownloaded = offset;
+    let lastPersist = Date.now();
+    let windowBytes = 0;
+    let windowStart = Date.now();
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          await writable.write(value);
+          bytesDownloaded += value.byteLength;
+          windowBytes += value.byteLength;
+
+          const now = Date.now();
+          if (now - lastPersist >= 350) {
+            const elapsedSec = Math.max((now - windowStart) / 1000, 0.25);
+            const speed = windowBytes / elapsedSec;
+            const remainingBytes = totalBytes ? Math.max(totalBytes - bytesDownloaded, 0) : undefined;
+            const etaSeconds =
+              remainingBytes !== undefined && speed > 0 ? Math.ceil(remainingBytes / speed) : undefined;
+
+            activeMetrics.set(job.id, { speedBytesPerSec: speed, etaSeconds });
+
+            await db.downloadJobs.update(job.id, {
+              bytesDownloaded,
+              totalBytes,
+              progressRatio: totalBytes ? Math.min(bytesDownloaded / totalBytes, 1) : undefined,
+              updatedAt: now,
+              resumeData: {
+                etag,
+                lastModified,
+                acceptsRanges,
+                nextByteOffset: bytesDownloaded,
+              },
+            });
+            emitChange();
+            lastPersist = now;
+            windowBytes = 0;
+            windowStart = now;
+          }
+        }
+      }
+      await writable.close();
+    } catch (err) {
+      await writable.abort().catch(() => undefined);
+      throw err;
+    }
+
+    await finalizeJob(job, opfsKey, bytesDownloaded, totalBytes);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      const current = await db.downloadJobs.get(job.id);
+      if (current && current.status !== 'canceled') {
+        await db.downloadJobs.update(job.id, {
+          status: 'paused',
+          updatedAt: Date.now(),
+        });
+      }
+    } else if (err instanceof DOMException && err.name === 'QuotaExceededError') {
+      await db.downloadJobs.update(job.id, {
+        status: 'failed',
+        lastErrorCode: 'QUOTA_EXCEEDED',
+        lastErrorMessage: 'Browser storage quota exceeded. Free up space in Settings → Storage.',
+        updatedAt: Date.now(),
+      });
+    } else {
+      const message = err instanceof Error ? err.message : 'Download failed';
+      await db.downloadJobs.update(job.id, {
+        status: 'failed',
+        lastErrorCode: message.includes('Failed to fetch') ? 'CORS_OR_NETWORK_ERROR' : 'TRANSFER_FAILED',
+        lastErrorMessage: message,
+        updatedAt: Date.now(),
+      });
+    }
+  } finally {
+    activeControllers.delete(job.id);
+    activeMetrics.delete(job.id);
+    const latest = await db.downloadJobs.get(job.id).catch(() => undefined);
+    if (latest?.status === 'canceled') {
+      await removeOpfsTempJobDir(job.id);
+    }
+    await releaseWakeLockIfIdle();
+    emitChange();
+  }
+}
+
+async function finalizeJob(
+  job: DownloadJobRecord,
+  opfsKey: string,
+  bytesDownloaded: number,
+  totalBytes?: number
+) {
+  const now = Date.now();
+  await db.downloadJobs.update(job.id, {
+    status: 'completed',
+    bytesDownloaded,
+    totalBytes: totalBytes ?? bytesDownloaded,
+    progressRatio: 1,
+    opfsKey,
+    updatedAt: now,
+  });
+
+  // Add completed audio/video OPFS files to the local Library automatically
+  const isAudio =
+    job.outputMimeType?.startsWith('audio/') ||
+    /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(job.outputName);
+
+  if (isAudio) {
+    await db.tracks.put({
+      id: `trk_${job.id}`,
+      title: job.sourceTitle,
+      artist: job.providerId === 'rss-podcast' ? 'Podcast Episode' : 'Downloaded Audio',
+      mimeType: job.outputMimeType || 'audio/mpeg',
+      sourceType: 'opfs-file',
+      sourceProviderId: job.providerId,
+      opfsKey,
+      fileSizeBytes: bytesDownloaded,
+      rights: 'user-owned',
+      createdAt: now,
+    });
+  }
+}
+
+export async function startDownload(jobId: string, segmentUrls?: string[]): Promise<void> {
+  const job = await db.downloadJobs.get(jobId);
+  if (!job) return;
+  if (activeControllers.has(jobId)) return;
+  void runProgressiveTransfer(job, segmentUrls);
+}
+
+export async function pauseDownload(jobId: string): Promise<void> {
+  const controller = activeControllers.get(jobId);
+  await db.downloadJobs.update(jobId, {
+    status: 'paused',
+    updatedAt: Date.now(),
+  });
+  if (controller) {
+    controller.abort();
+  }
+  emitChange();
+}
+
+export async function cancelDownload(jobId: string): Promise<void> {
+  const controller = activeControllers.get(jobId);
+  await db.downloadJobs.update(jobId, {
+    status: 'canceled',
+    updatedAt: Date.now(),
+  });
+  if (controller) {
+    controller.abort();
+  } else {
+    await removeOpfsTempJobDir(jobId);
+  }
+  emitChange();
+}
+
+export async function retryDownload(jobId: string): Promise<void> {
+  const job = await db.downloadJobs.get(jobId);
+  if (!job) return;
+  await db.downloadJobs.update(jobId, {
+    status: 'queued',
+    lastErrorCode: undefined,
+    lastErrorMessage: undefined,
+    updatedAt: Date.now(),
+  });
+  emitChange();
+  void runProgressiveTransfer(job, job.resumeData?.segmentUrls);
+}
+
+export async function exportDownloadToDevice(jobId: string): Promise<'saved-picker' | 'downloaded-blob' | 'not-found'> {
+  const job = await db.downloadJobs.get(jobId);
+  if (!job || !job.opfsKey) return 'not-found';
+  const result = await exportOpfsFileToDevice(job.opfsKey, job.outputName, job.outputMimeType);
+  if (result !== 'not-found') {
+    await db.downloadJobs.update(jobId, {
+      exportedToDevice: true,
+      updatedAt: Date.now(),
+    });
+    emitChange();
+  }
+  return result;
+}
+
+export async function deleteDownloadFileAndRecord(jobId: string, deleteFileBytes = true): Promise<void> {
+  const controller = activeControllers.get(jobId);
+  if (controller) controller.abort();
+  const job = await db.downloadJobs.get(jobId);
+  if (job?.opfsKey && deleteFileBytes) {
+    await deleteOpfsFile(job.opfsKey);
+    await removeOpfsTempJobDir(jobId);
+    await db.tracks.delete(`trk_${job.id}`).catch(() => undefined);
+  }
+  await db.downloadJobs.delete(jobId);
+  emitChange();
+}

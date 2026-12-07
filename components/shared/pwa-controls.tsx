@@ -1,0 +1,204 @@
+'use client';
+
+import * as React from 'react';
+import { Download, RefreshCw, Share, WifiOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useT } from '@/stores/preferences-store';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+const emptySubscribe = () => () => {};
+
+function subscribeOnline(cb: () => void) {
+  window.addEventListener('online', cb);
+  window.addEventListener('offline', cb);
+  return () => {
+    window.removeEventListener('online', cb);
+    window.removeEventListener('offline', cb);
+  };
+}
+
+export function usePWAInstall() {
+  const [deferredPrompt, setDeferredPrompt] = React.useState<BeforeInstallPromptEvent | null>(null);
+  const [installedOverride, setInstalledOverride] = React.useState(false);
+
+  const isStandalone = React.useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true,
+    () => false
+  );
+
+  const isIOS = React.useSyncExternalStore(
+    emptySubscribe,
+    () => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()),
+    () => false
+  );
+
+  React.useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setInstalledOverride(true);
+      setDeferredPrompt(null);
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const install = async () => {
+    if (!deferredPrompt) return false;
+    await deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setInstalledOverride(true);
+      setDeferredPrompt(null);
+      return true;
+    }
+    return false;
+  };
+
+  return {
+    isInstallable: Boolean(deferredPrompt),
+    isInstalled: isStandalone || installedOverride,
+    isIOS,
+    install,
+  };
+}
+
+export function PWAInstallButton() {
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const [showIOSGuide, setShowIOSGuide] = React.useState(false);
+  const { t } = useT();
+
+  if (isInstalled) return null;
+
+  if (isInstallable) {
+    return (
+      <Button size="sm" variant="outline" onClick={() => void install()}>
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{t.header.install}</span>
+      </Button>
+    );
+  }
+
+  if (isIOS) {
+    return (
+      <>
+        <Button size="sm" variant="outline" onClick={() => setShowIOSGuide(true)}>
+          <Share className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{t.header.install}</span>
+        </Button>
+        <Dialog open={showIOSGuide} onOpenChange={setShowIOSGuide}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Install tm-youtube on iOS</DialogTitle>
+              <DialogDescription>
+                Safari installs web apps from the Share sheet.
+              </DialogDescription>
+            </DialogHeader>
+            <ol className="mt-3 space-y-2 text-xs text-muted-foreground">
+              <li>1. Tap the Share icon in the Safari toolbar.</li>
+              <li>2. Scroll down and select Add to Home Screen.</li>
+              <li>3. Confirm by tapping Add.</li>
+            </ol>
+            <div className="mt-4 flex justify-end">
+              <Button size="sm" onClick={() => setShowIOSGuide(false)}>
+                Done
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
+  return null;
+}
+
+export function useOnlineStatus() {
+  return React.useSyncExternalStore(
+    subscribeOnline,
+    () => (typeof navigator !== 'undefined' ? navigator.onLine : true),
+    () => true
+  );
+}
+
+export function OfflineIndicator() {
+  const isOnline = useOnlineStatus();
+  const { t } = useT();
+  if (isOnline) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="inline-flex items-center gap-1.5 rounded-[6px] border border-warning/35 bg-warning/10 px-2 py-1 text-[11px] font-medium text-warning whitespace-nowrap shrink-0"
+    >
+      <WifiOff className="h-3 w-3" aria-hidden="true" />
+      <span>{t.header.offline}</span>
+    </div>
+  );
+}
+
+export function ServiceWorkerRegistrar() {
+  const [waitingWorker, setWaitingWorker] = React.useState<ServiceWorker | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        if (reg.waiting) {
+          setWaitingWorker(reg.waiting);
+        }
+        reg.addEventListener('updatefound', () => {
+          const newWorker = reg.installing;
+          if (!newWorker) return;
+          newWorker.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              setWaitingWorker(newWorker);
+            }
+          });
+        });
+      })
+      .catch(() => undefined);
+  }, []);
+
+  if (!waitingWorker) return null;
+
+  return (
+    <div className="fixed right-4 top-16 z-[60] flex items-center gap-2 rounded-[8px] border border-border bg-card px-3 py-2 shadow-lg">
+      <span className="text-xs font-medium text-foreground">App update ready</span>
+      <Button
+        size="xs"
+        onClick={() => {
+          waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+          window.location.reload();
+        }}
+      >
+        <RefreshCw className="h-3 w-3" aria-hidden="true" />
+        Reload
+      </Button>
+    </div>
+  );
+}
