@@ -24,7 +24,7 @@ import { JobStatusBadge } from '@/components/shared/status-badge';
 import { EmptyState } from '@/components/shared/empty-state';
 import { formatBytes, formatDuration, formatRelativeDate } from '@/lib/formatters';
 import { db, type DownloadJobRecord, type TrackRecord, type YouTubeBookmarkRecord } from '@/storage/db/mediaDb';
-import { isAudioDownload } from '@/modules/downloader/transfer/transferManager';
+import { ensureAudioTrack, isAudioDownload } from '@/modules/downloader/transfer/transferManager';
 import { getStorageSummary, type StorageSummary } from '@/storage/opfs/opfsStorage';
 import {
   StandaloneVideoModal,
@@ -354,8 +354,7 @@ export default function HomePage() {
                             variant="ghost"
                             aria-label={`Play ${job.sourceTitle}`}
                             onClick={() => {
-                              const trackId = `trk_${job.id}`;
-                              void db.tracks.get(trackId).then((track) => {
+                              void ensureAudioTrack(job).then((track) => {
                                 if (track) void audioPlaybackService.playTrack(track, [track]);
                               });
                             }}

@@ -1,5 +1,5 @@
 import { sanitizeFilename } from '@/lib/formatters';
-import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
+import { db, type DownloadJobRecord, type TrackRecord } from '@/storage/db/mediaDb';
 import {
   deleteOpfsFile,
   exportOpfsFileToDevice,
@@ -630,6 +630,36 @@ export function isAudioDownload(job: Pick<DownloadJobRecord, 'audioOnly' | 'outp
   );
 }
 
+async function putAudioTrack(job: DownloadJobRecord, opfsKey: string, fileSizeBytes: number) {
+  // yt-dlp names audio-only tracks .webm/.mkv, which the MIME table labels as video.
+  const mimeType = (job.outputMimeType || 'audio/mpeg').replace(/^video\//, 'audio/');
+  await db.tracks.put({
+    id: `trk_${job.id}`,
+    title: job.sourceTitle,
+    artist:
+      job.creator ?? (job.providerId === 'rss-podcast' ? 'Podcast Episode' : 'Downloaded Audio'),
+    artworkUrl: job.thumbnailUrl,
+    durationSeconds: job.durationSeconds,
+    mimeType,
+    sourceType: 'opfs-file',
+    sourceProviderId: job.providerId,
+    opfsKey,
+    fileSizeBytes,
+    rights: 'user-owned',
+    createdAt: Date.now(),
+  });
+}
+
+/** Audio jobs saved before the track fix have no library track; make one on demand. */
+export async function ensureAudioTrack(job: DownloadJobRecord): Promise<TrackRecord | undefined> {
+  if (!isAudioDownload(job) || !job.opfsKey) return undefined;
+  const id = `trk_${job.id}`;
+  const existing = await db.tracks.get(id);
+  if (existing) return existing;
+  await putAudioTrack(job, job.opfsKey, job.bytesDownloaded);
+  return db.tracks.get(id);
+}
+
 async function finalizeJob(
   job: DownloadJobRecord,
   opfsKey: string,
@@ -648,24 +678,7 @@ async function finalizeJob(
 
   // Add completed audio/video OPFS files to the local Library automatically
   if (isAudioDownload(job)) {
-    // yt-dlp names audio-only tracks .webm/.mkv, which the MIME table labels as video.
-    const mimeType = (job.outputMimeType || 'audio/mpeg').replace(/^video\//, 'audio/');
-    await db.tracks.put({
-      id: `trk_${job.id}`,
-      title: job.sourceTitle,
-      artist:
-        job.creator ??
-        (job.providerId === 'rss-podcast' ? 'Podcast Episode' : 'Downloaded Audio'),
-      artworkUrl: job.thumbnailUrl,
-      durationSeconds: job.durationSeconds,
-      mimeType,
-      sourceType: 'opfs-file',
-      sourceProviderId: job.providerId,
-      opfsKey,
-      fileSizeBytes: bytesDownloaded,
-      rights: 'user-owned',
-      createdAt: now,
-    });
+    await putAudioTrack(job, opfsKey, bytesDownloaded);
   }
 }
 

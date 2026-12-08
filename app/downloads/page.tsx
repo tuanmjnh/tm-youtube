@@ -65,6 +65,7 @@ import {
   exportDownloadToDevice,
   getActiveMetrics,
   getDownloadJobCapabilities,
+  ensureAudioTrack,
   isAudioDownload,
   pauseDownload,
   retryDownload,
@@ -511,7 +512,7 @@ function DownloadsPageInner() {
                             size="xs"
                             variant="outline"
                             onClick={() => {
-                              void db.tracks.get(`trk_${job.id}`).then((track) => {
+                              void ensureAudioTrack(job).then((track) => {
                                 if (track) void audioPlaybackService.playTrack(track, [track]);
                               });
                             }}
