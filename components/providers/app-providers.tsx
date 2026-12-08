@@ -11,10 +11,17 @@ import { ensureDefaultSeedData } from '@/storage/db/mediaDb';
 import { reconcileInterruptedJobs } from '@/modules/downloader/transfer/transferManager';
 import { usePreferencesStore } from '@/stores/preferences-store';
 
+const emptySubscribe = () => () => {};
+
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const locale = usePreferencesStore((s) => s.locale);
   const accentColor = usePreferencesStore((s) => s.accentColor);
   const compactDensity = usePreferencesStore((s) => s.compactDensity);
+  const mounted = React.useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   const [queryClient] = React.useState(
     () =>
@@ -29,10 +36,15 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   );
 
   React.useEffect(() => {
-    void usePreferencesStore.persist.rehydrate();
-    audioPlaybackService.init();
+    const rafId = window.requestAnimationFrame(() => {
+      void usePreferencesStore.persist.rehydrate();
+      audioPlaybackService.init();
+    });
     void ensureDefaultSeedData();
     void reconcileInterruptedJobs();
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   React.useEffect(() => {
@@ -52,15 +64,17 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
           {children}
-          <ServiceWorkerRegistrar />
-          <Toaster
-            position="bottom-right"
-            richColors
-            closeButton
-            toastOptions={{
-              className: 'rounded-[8px] border border-border text-[13px]',
-            }}
-          />
+          {mounted && <ServiceWorkerRegistrar />}
+          {mounted && (
+            <Toaster
+              position="bottom-right"
+              richColors
+              closeButton
+              toastOptions={{
+                className: 'rounded-[8px] border border-border text-[13px]',
+              }}
+            />
+          )}
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

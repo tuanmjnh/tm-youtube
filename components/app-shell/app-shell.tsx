@@ -21,6 +21,14 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { IconButton } from '@/components/shared/icon-button';
 import { OfflineIndicator, PWAInstallButton } from '@/components/shared/pwa-controls';
 import { CommandPalette } from '@/components/shared/command-palette';
@@ -34,14 +42,24 @@ function isRouteActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  appVersion = '0.1.0',
+}: {
+  children: React.ReactNode;
+  appVersion?: string;
+}) {
   const pathname = usePathname();
-  const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed);
-  const toggleSidebar = useUiStore((s) => s.toggleSidebar);
+  const sidebarMode = usePreferencesStore((s) => s.sidebarMode);
+  const setSidebarMode = usePreferencesStore((s) => s.setSidebarMode);
   const setCommandOpen = useUiStore((s) => s.setCommandOpen);
   const setSettingsSlideoverOpen = useUiStore((s) => s.setSettingsSlideoverOpen);
   const compactDensity = usePreferencesStore((s) => s.compactDensity);
   const { t } = useT();
+  const [legalDialog, setLegalDialog] = React.useState<'privacy' | 'terms' | null>(null);
+
+  const isIconMode = sidebarMode === 'icon';
+  const isHiddenMode = sidebarMode === 'hidden';
 
   const primaryNav = [
     { href: '/', label: t.nav.home, icon: Home },
@@ -63,119 +81,193 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <CommandPalette />
       <SettingsSlideover />
 
+      {/* Privacy & Terms Dialog triggered from sidebar footer */}
+      <Dialog open={legalDialog !== null} onOpenChange={(open) => !open && setLegalDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {legalDialog === 'privacy' ? t.sidebarFooter.privacyTitle : t.sidebarFooter.termsTitle}
+            </DialogTitle>
+            <DialogDescription className="pt-2 text-[13px] leading-relaxed">
+              {legalDialog === 'privacy' ? t.sidebarFooter.privacyBody : t.sidebarFooter.termsBody}
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Desktop & Landscape Tablet Collapsible Sidebar */}
-        <aside
-          aria-label="Primary sidebar navigation"
-          className={cn(
-            'hidden md:flex flex-col shrink-0 border-r border-border bg-card/60 transition-[width] duration-150 min-h-0',
-            sidebarCollapsed ? 'w-16' : 'w-56 lg:w-60'
-          )}
-        >
-          <div className="flex h-13 shrink-0 items-center justify-between border-b border-border px-3">
-            <Link
-              href="/"
+        {/* Desktop & Landscape Tablet 3-Mode Sidebar (full / icon / hidden) */}
+        {!isHiddenMode && (
+          <aside
+            aria-label="Primary sidebar navigation"
+            className={cn(
+              'hidden md:flex flex-col shrink-0 border-r border-border bg-card/60 transition-[width] duration-150 min-h-0',
+              isIconMode ? 'w-16' : 'w-56 lg:w-60'
+            )}
+          >
+            <div
               className={cn(
-                'flex items-center gap-2 font-semibold tracking-tight text-foreground whitespace-nowrap shrink-0',
-                sidebarCollapsed && 'justify-center w-full'
+                'flex h-13 shrink-0 items-center border-b border-border px-3',
+                isIconMode ? 'justify-center px-2' : 'justify-between'
               )}
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-primary text-primary-foreground shrink-0">
-                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              </span>
-              {!sidebarCollapsed && <span className="text-[15px]">tm-youtube</span>}
-            </Link>
-            {!sidebarCollapsed && (
-              <IconButton
-                icon={PanelLeftClose}
-                label={t.header.collapseSidebar}
-                tooltip={t.header.collapseSidebar}
-                size="icon-sm"
-                onClick={toggleSidebar}
-              />
-            )}
-          </div>
-
-          <nav className="flex-1 min-h-0 overflow-y-auto px-2 py-3 space-y-5">
-            <div className="space-y-0.5">
-              {!sidebarCollapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">
-                  {t.nav.workspace}
-                </p>
-              )}
-              {primaryNav.map((item) => {
-                const Icon = item.icon;
-                const active = isRouteActive(pathname, item.href);
-                return (
+              {isIconMode ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => setSidebarMode('full')}
+                      aria-label={t.header.expandSidebar}
+                      className="flex h-8 w-8 items-center justify-center rounded-[6px] hover:bg-accent/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-primary text-primary-foreground shrink-0">
+                        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                      </span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">{t.header.expandSidebar}</TooltipContent>
+                </Tooltip>
+              ) : (
+                <>
                   <Link
-                    key={item.href}
-                    href={item.href}
-                    title={sidebarCollapsed ? item.label : undefined}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap',
-                      sidebarCollapsed && 'justify-center px-0',
-                      active
-                        ? 'bg-accent text-foreground'
-                        : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
-                    )}
+                    href="/"
+                    className="flex items-center gap-2 font-semibold tracking-tight text-foreground whitespace-nowrap shrink-0"
                   >
-                    <Icon className={cn('h-4 w-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
-                    {!sidebarCollapsed && <span>{item.label}</span>}
+                    <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-primary text-primary-foreground shrink-0">
+                      <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    </span>
+                    <span className="text-[15px]">tm-youtube</span>
                   </Link>
-                );
-              })}
-            </div>
-
-            <div className="space-y-0.5">
-              {!sidebarCollapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">
-                  {t.nav.toolsSystem}
-                </p>
+                  <IconButton
+                    icon={PanelLeftClose}
+                    label={t.header.collapseSidebar}
+                    tooltip={t.header.collapseSidebar}
+                    size="icon-sm"
+                    onClick={() => setSidebarMode('icon')}
+                  />
+                </>
               )}
-              {secondaryNav.map((item) => {
-                const Icon = item.icon;
-                const active =
-                  item.href === '/settings'
-                    ? pathname === '/settings'
-                    : isRouteActive(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={sidebarCollapsed ? item.label : undefined}
-                    className={cn(
-                      'flex items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap',
-                      sidebarCollapsed && 'justify-center px-0',
-                      active
-                        ? 'bg-accent text-foreground'
-                        : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
-                    )}
-                  >
-                    <Icon className={cn('h-4 w-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
-                    {!sidebarCollapsed && <span>{item.label}</span>}
-                  </Link>
-                );
-              })}
             </div>
-          </nav>
 
-          {sidebarCollapsed && (
-            <div className="shrink-0 border-t border-border p-2 flex justify-center">
-              <IconButton
-                icon={PanelLeftOpen}
-                label={t.header.expandSidebar}
-                tooltip={t.header.expandSidebar}
-                size="icon-sm"
-                onClick={toggleSidebar}
-              />
+            <nav className="flex-1 min-h-0 overflow-y-auto px-2 py-3 space-y-5">
+              <div className="space-y-0.5">
+                {!isIconMode && (
+                  <p className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">
+                    {t.nav.workspace}
+                  </p>
+                )}
+                {primaryNav.map((item) => {
+                  const Icon = item.icon;
+                  const active = isRouteActive(pathname, item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      title={isIconMode ? item.label : undefined}
+                      aria-label={isIconMode ? item.label : undefined}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap',
+                        isIconMode && 'justify-center px-0',
+                        active
+                          ? 'bg-accent text-foreground'
+                          : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                      )}
+                    >
+                      <Icon className={cn('h-4 w-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
+                      {!isIconMode && <span>{item.label}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-0.5">
+                {!isIconMode && (
+                  <p className="px-2.5 pb-1 text-[11px] font-medium text-muted-foreground">
+                    {t.nav.toolsSystem}
+                  </p>
+                )}
+                {secondaryNav.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === '/settings'
+                      ? pathname === '/settings'
+                      : isRouteActive(pathname, item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      title={isIconMode ? item.label : undefined}
+                      aria-label={isIconMode ? item.label : undefined}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap',
+                        isIconMode && 'justify-center px-0',
+                        active
+                          ? 'bg-accent text-foreground'
+                          : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                      )}
+                    >
+                      <Icon className={cn('h-4 w-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
+                      {!isIconMode && <span>{item.label}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            </nav>
+
+            {/* Sidebar Footer: Privacy · Terms + Version from package.json (no app name) */}
+            <div
+              className={cn(
+                'shrink-0 border-t border-border',
+                isIconMode ? 'px-2 py-2.5 flex justify-center' : 'px-3 py-2.5 space-y-1'
+              )}
+            >
+              {!isIconMode && (
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <button
+                    type="button"
+                    onClick={() => setLegalDialog('privacy')}
+                    className="hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    {t.sidebarFooter.privacy}
+                  </button>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    onClick={() => setLegalDialog('terms')}
+                    className="hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    {t.sidebarFooter.terms}
+                  </button>
+                </div>
+              )}
+              <p
+                className={cn(
+                  'font-mono tabular-nums text-muted-foreground/80 leading-none',
+                  isIconMode ? 'text-[10px]' : 'text-[11px]'
+                )}
+              >
+                v{appVersion}
+              </p>
             </div>
-          )}
-        </aside>
+          </aside>
+        )}
 
         {/* Right Content Column: min-h-0 ensures internal scroll container fills height cleanly */}
         <div className="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
           <header className="glass-header z-20 flex h-12 md:h-13 shrink-0 items-center justify-between gap-3 px-4 md:px-6">
             <div className="flex items-center gap-2.5 min-w-0">
+              {isHiddenMode && (
+                <IconButton
+                  icon={PanelLeftOpen}
+                  label={t.header.showSidebar}
+                  tooltip={t.header.showSidebar}
+                  size="icon-sm"
+                  variant="outline"
+                  onClick={() => setSidebarMode('full')}
+                  className="hidden md:inline-flex shrink-0"
+                />
+              )}
+
               <Link
                 href="/"
                 className="flex md:hidden items-center gap-2 font-semibold tracking-tight text-foreground whitespace-nowrap shrink-0"

@@ -10,6 +10,7 @@ import '@fontsource/jetbrains-mono/500.css';
 import './globals.css';
 import { AppProviders } from '@/components/providers/app-providers';
 import { AppShell } from '@/components/app-shell/app-shell';
+import packageJson from '@/package.json';
 
 export const viewport: Viewport = {
   themeColor: [
@@ -53,7 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <AppProviders>
-          <AppShell>{children}</AppShell>
+          <AppShell appVersion={packageJson.version}>{children}</AppShell>
         </AppProviders>
       </body>
     </html>

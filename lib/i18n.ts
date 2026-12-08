@@ -39,6 +39,15 @@ export interface TranslationDictionary {
     switchTheme: string;
     collapseSidebar: string;
     expandSidebar: string;
+    showSidebar: string;
+  };
+  sidebarFooter: {
+    privacy: string;
+    terms: string;
+    privacyTitle: string;
+    privacyBody: string;
+    termsTitle: string;
+    termsBody: string;
   };
   settings: {
     title: string;
@@ -51,6 +60,11 @@ export interface TranslationDictionary {
     appearanceDesc: string;
     accentTitle: string;
     accentDesc: string;
+    sidebarModeTitle: string;
+    sidebarModeDesc: string;
+    sidebarFull: string;
+    sidebarIcon: string;
+    sidebarHidden: string;
     densityTitle: string;
     densityDesc: string;
     compactDensity: string;
@@ -267,8 +281,19 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       install: 'Install',
       quickSettings: 'Quick settings',
       switchTheme: 'Switch theme',
-      collapseSidebar: 'Collapse sidebar',
+      collapseSidebar: 'Collapse to icons',
       expandSidebar: 'Expand sidebar',
+      showSidebar: 'Show sidebar menu',
+    },
+    sidebarFooter: {
+      privacy: 'Privacy',
+      terms: 'Terms',
+      privacyTitle: 'Local-First Privacy',
+      privacyBody:
+        'Your audio library, playlists, OPFS downloaded files, and YouTube bookmarks stay strictly on your device in IndexedDB and Origin Private File System. No tracking cookies or personal telemetry are collected.',
+      termsTitle: 'Usage Terms & Compliance',
+      termsBody:
+        'YouTube videos play exclusively inside the official YouTube Embedded Player without downloading or background audio extraction. The transfer queue only handles direct user-permitted files, RSS podcasts, and non-DRM HLS streams.',
     },
     settings: {
       title: 'Settings',
@@ -281,6 +306,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       appearanceDesc: 'Choose Light, Dark, or follow your operating system.',
       accentTitle: 'App Accent Color',
       accentDesc: 'Personalize primary buttons, active indicators, and focus rings.',
+      sidebarModeTitle: 'Sidebar Menu',
+      sidebarModeDesc: 'Choose full labels, icon rail, or completely hidden on desktop.',
+      sidebarFull: 'Full',
+      sidebarIcon: 'Icon',
+      sidebarHidden: 'Hidden',
       densityTitle: 'Interface Density',
       densityDesc: 'Use tighter spacing for dense lists and desktop workflows.',
       compactDensity: 'Compact spacing mode',
@@ -495,8 +525,19 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       install: 'Cài đặt App',
       quickSettings: 'Cài đặt nhanh',
       switchTheme: 'Đổi giao diện',
-      collapseSidebar: 'Thu gọn thanh bên',
+      collapseSidebar: 'Thu gọn thành icon',
       expandSidebar: 'Mở rộng thanh bên',
+      showSidebar: 'Hiện thanh điều hướng',
+    },
+    sidebarFooter: {
+      privacy: 'Bảo mật',
+      terms: 'Điều khoản',
+      privacyTitle: 'Bảo mật dữ liệu cục bộ',
+      privacyBody:
+        'Thư viện nhạc, playlist, file tải trong OPFS và link YouTube đã lưu đều nằm hoàn toàn trên thiết bị của bạn (IndexedDB và Origin Private File System). Ứng dụng không theo dõi hay thu thập dữ liệu cá nhân.',
+      termsTitle: 'Điều khoản sử dụng & Tuân thủ',
+      termsBody:
+        'Video YouTube chỉ phát qua Trình phát nhúng YouTube chính thức, không tải về hay tách âm thanh nền. Hàng đợi tải xuống chỉ hỗ trợ tệp được cấp phép trực tiếp, RSS Podcast và luồng HLS không DRM.',
     },
     settings: {
       title: 'Cài đặt',
@@ -509,6 +550,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       appearanceDesc: 'Chọn Sáng, Tối hoặc tự động theo hệ điều hành.',
       accentTitle: 'Màu chủ đạo ứng dụng',
       accentDesc: 'Cá nhân hóa màu nút chính, trạng thái đang chọn và đường viền focus.',
+      sidebarModeTitle: 'Thanh điều hướng bên',
+      sidebarModeDesc: 'Chọn hiển thị đầy đủ, thu gọn dạng icon hoặc ẩn hoàn toàn trên desktop.',
+      sidebarFull: 'Đầy đủ',
+      sidebarIcon: 'Icon',
+      sidebarHidden: 'Ẩn hẳn',
       densityTitle: 'Mật độ giao diện',
       densityDesc: 'Thu gọn khoảng cách để hiển thị nhiều dữ liệu hơn trên màn hình.',
       compactDensity: 'Chế độ hiển thị gọn',
