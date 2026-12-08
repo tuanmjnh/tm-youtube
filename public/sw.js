@@ -71,12 +71,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Immutable Next static assets & icons: cache-first
-  if (
-    url.pathname.startsWith('/_next/static/') ||
-    url.pathname.startsWith('/icons/') ||
-    url.pathname === '/icon.svg'
-  ) {
+  // Next chunks: network-first, cached only as the offline fallback. Chunk URLs are not
+  // content-hashed in dev, so cache-first would pin old JS and break hydration.
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => undefined);
+          }
+          return res;
+        })
+        .catch(async () => (await caches.match(req)) || Response.error())
+    );
+    return;
+  }
+
+  // Icons: cache-first
+  if (url.pathname.startsWith('/icons/') || url.pathname === '/icon.svg') {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

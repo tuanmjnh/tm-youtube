@@ -1,11 +1,16 @@
 {
-  "name": "ai-studio-applet",
+  "name": "tm-youtube",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "next dev -p 5003",
     "build": "next build",
     "start": "next start",
+    "pages:build": "npx --yes -p @opennextjs/cloudflare@^1.20.19 -p wrangler@^4 opennextjs-cloudflare build",
+    "preview": "npx --yes -p @opennextjs/cloudflare@^1.20.19 -p wrangler@^4 opennextjs-cloudflare preview",
+    "deploy": "npx --yes -p @opennextjs/cloudflare@^1.20.19 -p wrangler@^4 opennextjs-cloudflare deploy",
+    "cf-build": "npx --yes -p @opennextjs/cloudflare@^1.20.19 -p wrangler@^4 opennextjs-cloudflare build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

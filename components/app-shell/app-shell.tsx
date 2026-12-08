@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import * as React from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Download,
   FolderOpen,
@@ -13,68 +13,170 @@ import {
   PanelLeftOpen,
   Play,
   Radio,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
   Youtube,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { IconButton } from '@/components/shared/icon-button';
-import { OfflineIndicator, PWAInstallButton } from '@/components/shared/pwa-controls';
-import { CommandPalette } from '@/components/shared/command-palette';
-import { SettingsSlideover } from '@/components/shared/settings-slideover';
-import { GlobalAudioPlayer } from '@/components/media/global-audio-player';
-import { usePreferencesStore, useT } from '@/stores/preferences-store';
-import { useUiStore } from '@/stores/ui-store';
+} from "@/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { IconButton } from "@/components/shared/icon-button";
+import { OfflineIndicator } from "@/components/shared/pwa-controls";
+import { CommandPalette } from "@/components/shared/command-palette";
+import { SettingsSlideover } from "@/components/shared/settings-slideover";
+import { GlobalAudioPlayer } from "@/components/media/global-audio-player";
+import { usePreferencesStore, useT } from "@/stores/preferences-store";
+import { useUiStore } from "@/stores/ui-store";
 
 function isRouteActive(pathname: string, href: string): boolean {
-  if (href === '/') return pathname === '/';
+  if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+// Tablet landscape has no room for the labelled sidebar, so it degrades to the icon rail.
+const TABLET_RAIL_MEDIA_QUERY = "(min-width: 768px) and (max-width: 1023px)";
+
+function subscribeTabletRail(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const mql = window.matchMedia(TABLET_RAIL_MEDIA_QUERY);
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+function getTabletRailSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia(TABLET_RAIL_MEDIA_QUERY).matches;
 }
 
 export function AppShell({
   children,
-  appVersion = '0.1.0',
+  appVersion = "0.1.0",
 }: {
   children: React.ReactNode;
   appVersion?: string;
 }) {
   const pathname = usePathname();
-  const sidebarMode = usePreferencesStore((s) => s.sidebarMode);
+  const storedSidebarMode = usePreferencesStore((s) => s.sidebarMode);
   const setSidebarMode = usePreferencesStore((s) => s.setSidebarMode);
+  const cycleSidebarMode = usePreferencesStore((s) => s.cycleSidebarMode);
   const setCommandOpen = useUiStore((s) => s.setCommandOpen);
-  const setSettingsSlideoverOpen = useUiStore((s) => s.setSettingsSlideoverOpen);
+  const setSettingsSlideoverOpen = useUiStore(
+    (s) => s.setSettingsSlideoverOpen,
+  );
   const compactDensity = usePreferencesStore((s) => s.compactDensity);
   const { t } = useT();
-  const [legalDialog, setLegalDialog] = React.useState<'privacy' | 'terms' | null>(null);
+  const [legalDialog, setLegalDialog] = React.useState<
+    "privacy" | "terms" | null
+  >(null);
 
-  const isIconMode = sidebarMode === 'icon';
-  const isHiddenMode = sidebarMode === 'hidden';
+  const isTabletRailViewport = React.useSyncExternalStore(
+    subscribeTabletRail,
+    getTabletRailSnapshot,
+    () => false,
+  );
+  const sidebarMode =
+    isTabletRailViewport && storedSidebarMode === "full"
+      ? "icon"
+      : storedSidebarMode;
+  const isIconMode = sidebarMode === "icon";
+  const isHiddenMode = sidebarMode === "hidden";
+
+  const handleSidebarToggle = React.useCallback(() => {
+    if (isTabletRailViewport) {
+      setSidebarMode(isIconMode ? "hidden" : "full");
+      return;
+    }
+    cycleSidebarMode();
+  }, [cycleSidebarMode, isIconMode, isTabletRailViewport, setSidebarMode]);
+
+  // Ctrl/⌘+B cycles the 3 sidebar modes, matching tm-admin.
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "b") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        target?.isContentEditable
+      )
+        return;
+      e.preventDefault();
+      handleSidebarToggle();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleSidebarToggle]);
 
   const primaryNav = [
-    { href: '/', label: t.nav.home, icon: Home },
-    { href: '/youtube', label: t.nav.youtube, icon: Youtube },
-    { href: '/music', label: t.nav.music, icon: Music },
-    { href: '/downloads', label: t.nav.downloads, icon: Download },
-    { href: '/library', label: t.nav.library, icon: FolderOpen },
+    { href: "/", label: t.nav.home, icon: Home },
+    { href: "/youtube", label: t.nav.youtube, icon: Youtube },
+    { href: "/music", label: t.nav.music, icon: Music },
+    { href: "/downloads", label: t.nav.downloads, icon: Download },
+    { href: "/library", label: t.nav.library, icon: FolderOpen },
   ];
 
   const secondaryNav = [
-    { href: '/music/podcasts', label: t.nav.podcasts, icon: Radio },
-    { href: '/settings/storage', label: t.nav.storage, icon: HardDrive },
-    { href: '/settings/providers', label: t.nav.providers, icon: ShieldCheck },
-    { href: '/settings', label: t.nav.settings, icon: Settings },
+    { href: "/music/podcasts", label: t.nav.podcasts, icon: Radio },
+    { href: "/settings/storage", label: t.nav.storage, icon: HardDrive },
+    { href: "/settings/providers", label: t.nav.providers, icon: ShieldCheck },
+    { href: "/settings", label: t.nav.settings, icon: Settings },
   ];
+
+  const renderNavLink = (
+    item: {
+      href: string;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+    },
+    active: boolean,
+  ) => {
+    const Icon = item.icon;
+    const link = (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-label={isIconMode ? item.label : undefined}
+        className={cn(
+          "flex items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap",
+          isIconMode && "justify-center px-0",
+          active
+            ? "bg-accent text-foreground"
+            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+        )}
+      >
+        <Icon
+          className={cn("h-4 w-4 shrink-0", active && "text-primary")}
+          aria-hidden="true"
+        />
+        {!isIconMode && <span>{item.label}</span>}
+      </Link>
+    );
+
+    if (!isIconMode) return link;
+
+    return (
+      <Tooltip key={item.href}>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">{item.label}</TooltipContent>
+      </Tooltip>
+    );
+  };
 
   return (
     <div className="app-viewport bg-background text-foreground">
@@ -82,14 +184,21 @@ export function AppShell({
       <SettingsSlideover />
 
       {/* Privacy & Terms Dialog triggered from sidebar footer */}
-      <Dialog open={legalDialog !== null} onOpenChange={(open) => !open && setLegalDialog(null)}>
+      <Dialog
+        open={legalDialog !== null}
+        onOpenChange={(open) => !open && setLegalDialog(null)}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {legalDialog === 'privacy' ? t.sidebarFooter.privacyTitle : t.sidebarFooter.termsTitle}
+              {legalDialog === "privacy"
+                ? t.sidebarFooter.privacyTitle
+                : t.sidebarFooter.termsTitle}
             </DialogTitle>
             <DialogDescription className="pt-2 text-[13px] leading-relaxed">
-              {legalDialog === 'privacy' ? t.sidebarFooter.privacyBody : t.sidebarFooter.termsBody}
+              {legalDialog === "privacy"
+                ? t.sidebarFooter.privacyBody
+                : t.sidebarFooter.termsBody}
             </DialogDescription>
           </DialogHeader>
         </DialogContent>
@@ -101,14 +210,14 @@ export function AppShell({
           <aside
             aria-label="Primary sidebar navigation"
             className={cn(
-              'hidden md:flex flex-col shrink-0 border-r border-border bg-card/60 transition-[width] duration-150 min-h-0',
-              isIconMode ? 'w-16' : 'w-56 lg:w-60'
+              "hidden md:flex flex-col shrink-0 border-r border-border bg-card/60 transition-[width] duration-150 min-h-0",
+              isIconMode ? "w-16" : "w-56 lg:w-60",
             )}
           >
             <div
               className={cn(
-                'flex h-13 shrink-0 items-center border-b border-border px-3',
-                isIconMode ? 'justify-center px-2' : 'justify-between'
+                "flex h-13 shrink-0 items-center border-b border-border px-3",
+                isIconMode ? "justify-center px-2" : "justify-between",
               )}
             >
               {isIconMode ? (
@@ -116,16 +225,21 @@ export function AppShell({
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      onClick={() => setSidebarMode('full')}
-                      aria-label={t.header.expandSidebar}
+                      onClick={handleSidebarToggle}
+                      aria-label={t.header.hideSidebar}
                       className="flex h-8 w-8 items-center justify-center rounded-[6px] hover:bg-accent/70 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-primary text-primary-foreground shrink-0">
-                        <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                        <Play
+                          className="h-3.5 w-3.5 fill-current"
+                          aria-hidden="true"
+                        />
                       </span>
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent side="right">{t.header.expandSidebar}</TooltipContent>
+                  <TooltipContent side="right">
+                    {t.header.hideSidebar}
+                  </TooltipContent>
                 </Tooltip>
               ) : (
                 <>
@@ -134,16 +248,19 @@ export function AppShell({
                     className="flex items-center gap-2 font-semibold tracking-tight text-foreground whitespace-nowrap shrink-0"
                   >
                     <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-primary text-primary-foreground shrink-0">
-                      <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                      <Play
+                        className="h-3.5 w-3.5 fill-current"
+                        aria-hidden="true"
+                      />
                     </span>
-                    <span className="text-[15px]">tm-youtube</span>
+                    <span className="text-[15px]">TM Youtube</span>
                   </Link>
                   <IconButton
                     icon={PanelLeftClose}
                     label={t.header.collapseSidebar}
                     tooltip={t.header.collapseSidebar}
                     size="icon-sm"
-                    onClick={() => setSidebarMode('icon')}
+                    onClick={handleSidebarToggle}
                   />
                 </>
               )}
@@ -156,28 +273,9 @@ export function AppShell({
                     {t.nav.workspace}
                   </p>
                 )}
-                {primaryNav.map((item) => {
-                  const Icon = item.icon;
-                  const active = isRouteActive(pathname, item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      title={isIconMode ? item.label : undefined}
-                      aria-label={isIconMode ? item.label : undefined}
-                      className={cn(
-                        'flex items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap',
-                        isIconMode && 'justify-center px-0',
-                        active
-                          ? 'bg-accent text-foreground'
-                          : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
-                      )}
-                    >
-                      <Icon className={cn('h-4 w-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
-                      {!isIconMode && <span>{item.label}</span>}
-                    </Link>
-                  );
-                })}
+                {primaryNav.map((item) =>
+                  renderNavLink(item, isRouteActive(pathname, item.href)),
+                )}
               </div>
 
               <div className="space-y-0.5">
@@ -186,68 +284,96 @@ export function AppShell({
                     {t.nav.toolsSystem}
                   </p>
                 )}
-                {secondaryNav.map((item) => {
-                  const Icon = item.icon;
-                  const active =
-                    item.href === '/settings'
-                      ? pathname === '/settings'
-                      : isRouteActive(pathname, item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      title={isIconMode ? item.label : undefined}
-                      aria-label={isIconMode ? item.label : undefined}
-                      className={cn(
-                        'flex items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap',
-                        isIconMode && 'justify-center px-0',
-                        active
-                          ? 'bg-accent text-foreground'
-                          : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
-                      )}
-                    >
-                      <Icon className={cn('h-4 w-4 shrink-0', active && 'text-primary')} aria-hidden="true" />
-                      {!isIconMode && <span>{item.label}</span>}
-                    </Link>
-                  );
-                })}
+                {secondaryNav.map((item) =>
+                  renderNavLink(
+                    item,
+                    item.href === "/settings"
+                      ? pathname === "/settings"
+                      : isRouteActive(pathname, item.href),
+                  ),
+                )}
               </div>
             </nav>
 
-            {/* Sidebar Footer: Privacy · Terms + Version from package.json (no app name) */}
+            {/* Sidebar Footer: Privacy · Terms + Version (rail mode shows icon buttons, like tm-admin) */}
             <div
               className={cn(
-                'shrink-0 border-t border-border',
-                isIconMode ? 'px-2 py-2.5 flex justify-center' : 'px-3 py-2.5 space-y-1'
+                "shrink-0 border-t border-border text-center",
+                isIconMode ? "px-2 py-2.5" : "px-3 py-2.5 space-y-1",
               )}
             >
-              {!isIconMode && (
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <button
-                    type="button"
-                    onClick={() => setLegalDialog('privacy')}
-                    className="hover:text-foreground transition-colors cursor-pointer"
-                  >
-                    {t.sidebarFooter.privacy}
-                  </button>
-                  <span aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={() => setLegalDialog('terms')}
-                    className="hover:text-foreground transition-colors cursor-pointer"
-                  >
-                    {t.sidebarFooter.terms}
-                  </button>
+              {isIconMode ? (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => setLegalDialog("privacy")}
+                          aria-label={t.sidebarFooter.privacyTitle}
+                          className="flex h-7 w-[26px] items-center justify-center rounded-[6px] border border-border bg-muted/50 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                        >
+                          <ShieldCheck
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">
+                        {t.sidebarFooter.privacyTitle}
+                      </TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => setLegalDialog("terms")}
+                          aria-label={t.sidebarFooter.termsTitle}
+                          className="flex h-7 w-[26px] items-center justify-center rounded-[6px] border border-border bg-muted/50 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                        >
+                          <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">
+                        {t.sidebarFooter.termsTitle}
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-default font-mono text-[10px] tabular-nums text-muted-foreground/80 leading-none">
+                        v{appVersion}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">v{appVersion}</TooltipContent>
+                  </Tooltip>
                 </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => setLegalDialog("privacy")}
+                      className="hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      {t.sidebarFooter.privacy}
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                    <button
+                      type="button"
+                      onClick={() => setLegalDialog("terms")}
+                      className="hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      {t.sidebarFooter.terms}
+                    </button>
+                  </div>
+                  <p className="font-mono tabular-nums text-muted-foreground/80 leading-none text-[11px]">
+                    v{appVersion}
+                  </p>
+                </>
               )}
-              <p
-                className={cn(
-                  'font-mono tabular-nums text-muted-foreground/80 leading-none',
-                  isIconMode ? 'text-[10px]' : 'text-[11px]'
-                )}
-              >
-                v{appVersion}
-              </p>
             </div>
           </aside>
         )}
@@ -263,7 +389,7 @@ export function AppShell({
                   tooltip={t.header.showSidebar}
                   size="icon-sm"
                   variant="outline"
-                  onClick={() => setSidebarMode('full')}
+                  onClick={() => setSidebarMode("full")}
                   className="hidden md:inline-flex shrink-0"
                 />
               )}
@@ -275,7 +401,7 @@ export function AppShell({
                 <span className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-primary text-primary-foreground">
                   <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                 </span>
-                <span className="text-sm">tm-youtube</span>
+                <span className="text-sm">TM Youtube</span>
               </Link>
 
               <Button
@@ -304,7 +430,6 @@ export function AppShell({
                   onClick={() => setCommandOpen(true)}
                 />
               </div>
-              <PWAInstallButton />
               <IconButton
                 icon={SlidersHorizontal}
                 label={t.header.quickSettings}
@@ -320,8 +445,10 @@ export function AppShell({
           <main className="scroll-region">
             <div
               className={cn(
-                'mx-auto w-full max-w-[1440px]',
-                compactDensity ? 'px-3 py-3 md:px-4 md:py-4' : 'px-4 py-4 md:px-6 md:py-5'
+                "mx-auto w-full max-w-[1440px]",
+                compactDensity
+                  ? "px-3 py-3 md:px-4 md:py-4"
+                  : "px-4 py-4 md:px-6 md:py-5",
               )}
             >
               {children}
@@ -347,8 +474,10 @@ export function AppShell({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors min-h-[44px]',
-                  active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                  "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors min-h-[44px]",
+                  active
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />

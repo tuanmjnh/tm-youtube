@@ -87,6 +87,7 @@ export function usePWAInstall() {
 export function PWAInstallButton() {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = React.useState(false);
+  const [showManualGuide, setShowManualGuide] = React.useState(false);
   const { t } = useT();
 
   if (isInstalled) return null;
@@ -110,7 +111,7 @@ export function PWAInstallButton() {
         <Dialog open={showIOSGuide} onOpenChange={setShowIOSGuide}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Install tm-youtube on iOS</DialogTitle>
+              <DialogTitle>Install TM Youtube on iOS</DialogTitle>
               <DialogDescription>
                 Safari installs web apps from the Share sheet.
               </DialogDescription>
@@ -131,7 +132,22 @@ export function PWAInstallButton() {
     );
   }
 
-  return null;
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setShowManualGuide(true)}>
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{t.header.install}</span>
+      </Button>
+      <Dialog open={showManualGuide} onOpenChange={setShowManualGuide}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t.settings.pwaTitle}</DialogTitle>
+            <DialogDescription>{t.settings.pwaManual}</DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }
 
 export function useOnlineStatus() {
@@ -164,6 +180,22 @@ export function ServiceWorkerRegistrar() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    // sw.js serves /_next/static/* cache-first, but dev chunk URLs are not content-hashed,
+    // so a stale cache pins old JS and breaks hydration. Unregister it in dev instead.
+    if (process.env.NODE_ENV !== 'production') {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+        .catch(() => undefined);
+      if (typeof caches !== 'undefined') {
+        void caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+          .catch(() => undefined);
+      }
+      return;
+    }
 
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })

@@ -11,6 +11,7 @@ interface PreferencesState {
   accentColor: AccentColorId;
   compactDensity: boolean;
   sidebarMode: SidebarMode;
+  cycleSidebarMode: () => void;
   setLocale: (locale: Locale) => void;
   setAccentColor: (accent: AccentColorId) => void;
   setCompactDensity: (compact: boolean) => void;
@@ -24,6 +25,10 @@ export const usePreferencesStore = create<PreferencesState>()(
       accentColor: 'cobalt',
       compactDensity: false,
       sidebarMode: 'full',
+      cycleSidebarMode: () =>
+        set((s) => ({
+          sidebarMode: s.sidebarMode === 'full' ? 'icon' : s.sidebarMode === 'icon' ? 'hidden' : 'full',
+        })),
       setLocale: (locale) => set({ locale }),
       setAccentColor: (accentColor) => set({ accentColor }),
       setCompactDensity: (compactDensity) => set({ compactDensity }),

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { AppearanceControls } from '@/components/shared/appearance-controls';
+import { PWAInstallButton, usePWAInstall } from '@/components/shared/pwa-controls';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useT } from '@/stores/preferences-store';
 import { useUiStore } from '@/stores/ui-store';
@@ -21,6 +22,7 @@ export function SettingsSlideover() {
   const open = useUiStore((s) => s.settingsSlideoverOpen);
   const setOpen = useUiStore((s) => s.setSettingsSlideoverOpen);
   const { t } = useT();
+  const { isInstallable, isInstalled } = usePWAInstall();
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -32,6 +34,21 @@ export function SettingsSlideover() {
 
         <div className="mt-4 flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
           <AppearanceControls compact />
+
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-xs font-semibold text-foreground">{t.settings.pwaTitle}</p>
+            <p className="text-[11px] text-muted-foreground">{t.settings.pwaDesc}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-muted-foreground">
+                {isInstalled
+                  ? t.settings.pwaStandalone
+                  : isInstallable
+                    ? t.settings.pwaReady
+                    : t.settings.pwaManual}
+              </span>
+              <PWAInstallButton />
+            </div>
+          </div>
 
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-xs font-semibold text-foreground">{t.nav.toolsSystem}</p>
