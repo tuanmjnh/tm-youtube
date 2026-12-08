@@ -55,6 +55,7 @@ import { JobStatusBadge, StatusBadge } from '@/components/shared/status-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatDuration, formatRelativeDate, formatSpeed } from '@/lib/formatters';
 import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
+import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import type { MediaFormatDescriptor, MediaSourceDescriptor } from '@/modules/downloader/domain/types';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import {
@@ -64,6 +65,7 @@ import {
   exportDownloadToDevice,
   getActiveMetrics,
   getDownloadJobCapabilities,
+  isAudioDownload,
   pauseDownload,
   retryDownload,
   setWakeLockPreference,
@@ -485,6 +487,7 @@ function DownloadsPageInner() {
                         )}
                         {job.status === 'completed' &&
                           job.opfsKey &&
+                          !isAudioDownload(job) &&
                           (job.outputMimeType?.startsWith('video/') ||
                             /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(job.outputName)) && (
                             <Button
@@ -503,6 +506,20 @@ function DownloadsPageInner() {
                               <span>{t.video.playVideo}</span>
                             </Button>
                           )}
+                        {job.status === 'completed' && job.opfsKey && isAudioDownload(job) && (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={() => {
+                              void db.tracks.get(`trk_${job.id}`).then((track) => {
+                                if (track) void audioPlaybackService.playTrack(track, [track]);
+                              });
+                            }}
+                          >
+                            <Play className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.music.play}</span>
+                          </Button>
+                        )}
                         {caps.canExport && (
                           <Button
                             size="xs"

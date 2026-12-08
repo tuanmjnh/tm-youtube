@@ -23,7 +23,7 @@
    - Vẫn quản lý và phát audio độc lập từ file người dùng, URL audio trực tiếp do nhà phát hành cung cấp, podcast/RSS enclosure và các nguồn audio được phép.
    - Bổ sung khu vực **Search YouTube Music** để tìm và khám phá video âm nhạc.
    - Khi người dùng chọn kết quả YouTube, mở trang YouTube Viewer chính thức (`/youtube/watch/[videoId]`). Không gửi kết quả đó vào `audioPlaybackService`, `GlobalAudioPlayer`, audio queue hay sleep timer.
-   - Kết quả YouTube có thể được lưu thành YouTube bookmark/collection, không tạo `TrackRecord` audio.
+   - Kết quả YouTube có thể được lưu thành YouTube bookmark/collection. Chỉ khi người dùng **tải file audio về máy** (OPFS), file đó mới trở thành `TrackRecord` và phát được trong Music — kết quả tìm kiếm không tự biến thành track.
 
 3. **Downloader**
    - Tiếp tục hỗ trợ URL media trực tiếp, Podcast/RSS và HLS VOD không DRM.
@@ -160,7 +160,8 @@ Giữ trải nghiệm hiện tại của Music library, nhưng thêm chế độ
 - Kết quả có thumbnail, title, channel, views, published date, duration.
 - Nút chính: **Watch on YouTube** / **Open Official Player**.
 - Có thể có action **Save YouTube link** vào YouTube bookmarks/collection.
-- Không có nút **Play Audio**, không add vào audio queue, không tạo `TrackRecord`, không gọi `audioPlaybackService.playTrack()`.
+- Không có nút **Play Audio** trên kết quả tìm kiếm, không add vào audio queue, không tự tạo `TrackRecord`, không gọi `audioPlaybackService.playTrack()`.
+- Nút **Lưu âm thanh** tải luồng audio-only về OPFS; đó là lúc file trở thành `TrackRecord` và có nút Play trong Music/Thư viện/Trang chủ.
 - Nếu người dùng bấm Play trên kết quả YouTube, mở `/youtube/watch/[videoId]`; phát trong iframe player đang hiển thị.
 - Nếu muốn nghe nhạc nền, UI giải thích cần chọn file audio/podcast/direct audio source được phép; không chuyển ngầm YouTube video sang audio.
 
@@ -385,7 +386,7 @@ Không cung cấp:
 - `Add to audio queue`.
 - `Download MP3`/`Download video`.
 - Background playback.
-- Lưu YouTube result thành `TrackRecord`.
+- Lưu YouTube result thành `TrackRecord` (chỉ sau khi tải file audio về OPFS).
 
 ### 5.4. Playlist separation
 
@@ -709,7 +710,7 @@ Test URL variants:
 - Search YouTube Music via Data API.
 - Select result -> `/youtube/watch/[videoId]`.
 - `audioPlaybackService` never receives YouTube URL.
-- YouTube search result never written as a `TrackRecord`.
+- YouTube search result never written as a `TrackRecord`; only a downloaded audio file becomes one.
 - Existing local file, RSS, direct audio still play.
 - YouTube URL manually submitted to direct-audio modal is rejected.
 

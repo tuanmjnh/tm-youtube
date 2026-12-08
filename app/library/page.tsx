@@ -21,7 +21,7 @@ import {
   type TrackRecord,
   type YouTubeBookmarkRecord,
 } from '@/storage/db/mediaDb';
-import { exportDownloadToDevice } from '@/modules/downloader/transfer/transferManager';
+import { exportDownloadToDevice, isAudioDownload } from '@/modules/downloader/transfer/transferManager';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import {
   StandaloneVideoModal,
@@ -187,6 +187,7 @@ export default function LibraryPage() {
                           tone={file.exportedToDevice ? 'neutral' : 'success'}
                         />
                         {file.opfsKey &&
+                          !isAudioDownload(file) &&
                           (file.outputMimeType?.startsWith('video/') ||
                             /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(file.outputName)) && (
                             <Button

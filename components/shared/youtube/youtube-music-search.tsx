@@ -3,7 +3,8 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Loader2, Music, Play, ShieldCheck, Youtube } from 'lucide-react';
+import { Download, Loader2, Music, Play, ShieldCheck, Youtube } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Artwork } from '@/components/shared/artwork';
 import { EmptyState } from '@/components/shared/empty-state';
@@ -15,6 +16,11 @@ import type {
   YouTubeVideoResponse,
 } from '@/modules/youtube/domain/types';
 import { findCuratedVideo } from '@/modules/youtube/services/youtubeCatalog';
+import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
+import {
+  createDownloadJob,
+  startDownload,
+} from '@/modules/downloader/transfer/transferManager';
 import {
   YOUTUBE_REGION_BY_LOCALE,
   youtubeExternalUrl,
@@ -199,10 +205,60 @@ export function YouTubeMusicSearch({
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
+              <SaveAudioButton videoId={video.videoId} />
             </div>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Saves the track as OPFS audio so it joins the Music library and plays with no
+ * server round-trip afterwards.
+ */
+function SaveAudioButton({ videoId }: { videoId: string }) {
+  const { t } = useT();
+  const [busy, setBusy] = React.useState(false);
+
+  const handleSave = async () => {
+    setBusy(true);
+    try {
+      const descriptor = await inspectMediaSource(
+        youtubeExternalUrl(videoId),
+        new AbortController().signal
+      );
+      const audioFormats = descriptor.formats
+        .filter((f) => f.audioCodec && !f.videoCodec)
+        .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
+      const format = audioFormats[0];
+      if (!format) throw new Error(t.music.saveAudioUnavailable);
+
+      const job = await createDownloadJob(descriptor, format);
+      await startDownload(job.id, format.segmentUrls);
+      toast.success(t.music.saveAudioQueued);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t.music.saveAudioUnavailable);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      aria-label={t.music.saveAudio}
+      title={t.music.saveAudio}
+      disabled={busy}
+      onClick={() => void handleSave()}
+    >
+      {busy ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+      ) : (
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+      )}
+    </Button>
   );
 }

@@ -66,6 +66,12 @@ export interface DownloadJobRecord {
   formatLabel?: string;
   outputName: string;
   outputMimeType?: string;
+  /** Carried onto the library track so YouTube audio keeps its artwork and length. */
+  thumbnailUrl?: string;
+  durationSeconds?: number;
+  creator?: string;
+  /** Set from the source format: an audio-only webm/mkv still becomes a library track. */
+  audioOnly?: boolean;
   status: DownloadJobStatus;
   bytesDownloaded: number;
   totalBytes?: number;

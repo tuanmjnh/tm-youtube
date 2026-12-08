@@ -320,7 +320,15 @@ function MusicPageInner() {
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as 'library' | 'youtube')}>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          const next = value as 'library' | 'youtube';
+          setTab(next);
+          // Audio saved from the YouTube tab lands in the library while it is unmounted.
+          if (next === 'library') void loadData();
+        }}
+      >
         <TabsList>
           <TabsTrigger value="library">{t.music.tabLibrary}</TabsTrigger>
           <TabsTrigger value="youtube">{t.music.tabYoutube}</TabsTrigger>

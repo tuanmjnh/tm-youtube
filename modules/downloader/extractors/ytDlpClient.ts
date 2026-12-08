@@ -33,6 +33,13 @@ const ENGINE_URL = '/vendor/yt-dlp-wasm/src/browser.mjs';
 const CORS_PROXY = process.env.NEXT_PUBLIC_YTDLP_PROXY_URL;
 const CORS_PROXY_KEY = process.env.NEXT_PUBLIC_YTDLP_PROXY_KEY;
 
+// Runtime assets (Pyodide, ffmpeg-core, the yt-dlp wheel) load from jsDelivr by default.
+// Point these at cdn.jsdelivr.net/gh/<you>/<repo>@<ref>/... to serve them from your own GitHub
+// repo; undefined keeps the versions the package pins. ffmpegCoreURL is a directory.
+const PYODIDE_URL = process.env.NEXT_PUBLIC_YTDLP_PYODIDE_URL;
+const FFMPEG_CORE_URL = process.env.NEXT_PUBLIC_YTDLP_FFMPEG_CORE_URL;
+const WHEEL_URL = process.env.NEXT_PUBLIC_YTDLP_WHEEL_URL;
+
 export interface ClientEngineProgress {
   bytesDownloaded: number;
   totalBytes?: number;
@@ -67,6 +74,9 @@ function getHandle(): Promise<BrowserYtDlp> {
       return (await createYtDlp({
         corsProxy: proxyUrl(),
         corsProxyKey: CORS_PROXY_KEY,
+        pyodideIndexURL: PYODIDE_URL,
+        ffmpegCoreURL: FFMPEG_CORE_URL,
+        wheelURL: WHEEL_URL,
       })) as unknown as BrowserYtDlp;
     })();
     handlePromise.catch(() => {

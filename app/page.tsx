@@ -24,7 +24,12 @@ import { JobStatusBadge } from '@/components/shared/status-badge';
 import { EmptyState } from '@/components/shared/empty-state';
 import { formatBytes, formatDuration, formatRelativeDate } from '@/lib/formatters';
 import { db, type DownloadJobRecord, type TrackRecord, type YouTubeBookmarkRecord } from '@/storage/db/mediaDb';
+import { isAudioDownload } from '@/modules/downloader/transfer/transferManager';
 import { getStorageSummary, type StorageSummary } from '@/storage/opfs/opfsStorage';
+import {
+  StandaloneVideoModal,
+  type StandaloneVideoTarget,
+} from '@/modules/video/components/standalone-video-modal';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import { usePlayerStore } from '@/stores/player-store';
@@ -38,6 +43,7 @@ export default function HomePage() {
   const [recentJobs, setRecentJobs] = React.useState<DownloadJobRecord[]>([]);
   const [bookmarks, setBookmarks] = React.useState<YouTubeBookmarkRecord[]>([]);
   const [storage, setStorage] = React.useState<StorageSummary | null>(null);
+  const [videoTarget, setVideoTarget] = React.useState<StandaloneVideoTarget | null>(null);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const playerStatus = usePlayerStore((s) => s.status);
@@ -304,24 +310,62 @@ export default function HomePage() {
               />
             ) : (
               <div className="divide-y divide-border">
-                {recentJobs.map((job) => (
-                  <Link
-                    key={job.id}
-                    href="/downloads"
-                    className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0 rounded-[6px] hover:bg-accent/40 transition-colors"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium">{job.sourceTitle}</p>
-                      <p className="truncate font-mono text-[11px] tabular-nums text-muted-foreground">
-                        {formatBytes(job.bytesDownloaded)}
-                        {job.totalBytes ? ` / ${formatBytes(job.totalBytes)}` : ''}
-                        {' · '}
-                        {formatRelativeDate(job.updatedAt)}
-                      </p>
+                {recentJobs.map((job) => {
+                  const isVideo =
+                    !isAudioDownload(job) &&
+                    (job.outputMimeType?.startsWith('video/') ||
+                      /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(job.outputName));
+                  const isPlayable = job.status === 'completed' && Boolean(job.opfsKey);
+                  return (
+                    <div
+                      key={job.id}
+                      className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                    >
+                      <Link href="/downloads" className="min-w-0 flex-1 hover:text-primary">
+                        <p className="truncate text-[13px] font-medium">{job.sourceTitle}</p>
+                        <p className="truncate font-mono text-[11px] tabular-nums text-muted-foreground">
+                          {formatBytes(job.bytesDownloaded)}
+                          {job.totalBytes ? ` / ${formatBytes(job.totalBytes)}` : ''}
+                          {' · '}
+                          {formatRelativeDate(job.updatedAt)}
+                        </p>
+                      </Link>
+                      <JobStatusBadge status={job.status} />
+                      {isPlayable &&
+                        (isVideo ? (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            aria-label={`Play ${job.sourceTitle}`}
+                            onClick={() =>
+                              setVideoTarget({
+                                title: job.sourceTitle,
+                                opfsKey: job.opfsKey,
+                                isHls: false,
+                                mimeType: job.outputMimeType,
+                              })
+                            }
+                          >
+                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        ) : (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            aria-label={`Play ${job.sourceTitle}`}
+                            onClick={() => {
+                              const trackId = `trk_${job.id}`;
+                              void db.tracks.get(trackId).then((track) => {
+                                if (track) void audioPlaybackService.playTrack(track, [track]);
+                              });
+                            }}
+                          >
+                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        ))}
                     </div>
-                    <JobStatusBadge status={job.status} />
-                  </Link>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>
@@ -367,13 +411,24 @@ export default function HomePage() {
               ) : (
                 <div className="space-y-1.5">
                   {bookmarks.map((bm) => (
-                    <Link
-                      key={bm.id}
-                      href={`/youtube/watch/${encodeURIComponent(bm.videoId)}`}
-                      className="block truncate rounded-[6px] px-2 py-1 text-xs text-foreground hover:bg-accent transition-colors"
-                    >
-                      {bm.title}
-                    </Link>
+                    <div key={bm.id} className="flex items-center gap-1">
+                      <Link
+                        href={`/youtube/watch/${encodeURIComponent(bm.videoId)}`}
+                        className="block min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-xs text-foreground hover:bg-accent transition-colors"
+                      >
+                        {bm.title}
+                      </Link>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        aria-label={`${t.youtube.watch}: ${bm.title}`}
+                        onClick={() =>
+                          router.push(`/youtube/watch/${encodeURIComponent(bm.videoId)}`)
+                        }
+                      >
+                        <Play className="h-3 w-3" aria-hidden="true" />
+                      </Button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -381,6 +436,8 @@ export default function HomePage() {
           </CardContent>
         </Card>
       </div>
+
+      <StandaloneVideoModal target={videoTarget} onClose={() => setVideoTarget(null)} />
     </div>
   );
 }

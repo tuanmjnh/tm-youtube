@@ -225,6 +225,9 @@ export interface TranslationDictionary {
     youtubeSearchTitle: string;
     youtubeSearchDesc: string;
     youtubeSearchPlaceholder: string;
+    saveAudio: string;
+    saveAudioQueued: string;
+    saveAudioUnavailable: string;
   };
   downloads: {
     title: string;
@@ -532,6 +535,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       youtubeSearchDesc:
         "Results open in the official YouTube player. They never enter the audio queue or background playback.",
       youtubeSearchPlaceholder: "Song, artist, album, live performance...",
+      saveAudio: "Save audio to library",
+      saveAudioQueued: "Saving audio to your library...",
+      saveAudioUnavailable: "This video exposes no audio-only stream.",
     },
     downloads: {
       title: "Downloads & OPFS Queue",
@@ -849,6 +855,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       youtubeSearchDesc:
         "Kết quả mở trong trình phát YouTube chính thức. Video không bao giờ vào hàng đợi âm thanh hay phát nền.",
       youtubeSearchPlaceholder: "Tên bài hát, nghệ sĩ, album, live performance...",
+      saveAudio: "Lưu âm thanh vào thư viện",
+      saveAudioQueued: "Đang lưu âm thanh vào thư viện...",
+      saveAudioUnavailable: "Video này không có luồng âm thanh riêng.",
     },
     downloads: {
       title: "Tải xuống & Hàng đợi OPFS",

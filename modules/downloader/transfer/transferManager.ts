@@ -162,6 +162,10 @@ export async function createDownloadJob(
     formatLabel: format.label,
     outputName,
     outputMimeType: format.mimeType,
+    creator: source.creator,
+    thumbnailUrl: source.thumbnailUrl,
+    durationSeconds: source.durationSeconds,
+    audioOnly: Boolean(format.audioCodec && !format.videoCodec),
     status: 'queued',
     bytesDownloaded: 0,
     totalBytes: format.fileSizeBytes,
@@ -617,6 +621,15 @@ async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: stri
   }
 }
 
+/** An audio-only download becomes a Music library track, whatever container it landed in. */
+export function isAudioDownload(job: Pick<DownloadJobRecord, 'audioOnly' | 'outputMimeType' | 'outputName'>): boolean {
+  return (
+    Boolean(job.audioOnly) ||
+    Boolean(job.outputMimeType?.startsWith('audio/')) ||
+    /\.(mp3|m4a|aac|ogg|opus|wav|flac|weba)$/i.test(job.outputName)
+  );
+}
+
 async function finalizeJob(
   job: DownloadJobRecord,
   opfsKey: string,
@@ -634,16 +647,18 @@ async function finalizeJob(
   });
 
   // Add completed audio/video OPFS files to the local Library automatically
-  const isAudio =
-    job.outputMimeType?.startsWith('audio/') ||
-    /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(job.outputName);
-
-  if (isAudio) {
+  if (isAudioDownload(job)) {
+    // yt-dlp names audio-only tracks .webm/.mkv, which the MIME table labels as video.
+    const mimeType = (job.outputMimeType || 'audio/mpeg').replace(/^video\//, 'audio/');
     await db.tracks.put({
       id: `trk_${job.id}`,
       title: job.sourceTitle,
-      artist: job.providerId === 'rss-podcast' ? 'Podcast Episode' : 'Downloaded Audio',
-      mimeType: job.outputMimeType || 'audio/mpeg',
+      artist:
+        job.creator ??
+        (job.providerId === 'rss-podcast' ? 'Podcast Episode' : 'Downloaded Audio'),
+      artworkUrl: job.thumbnailUrl,
+      durationSeconds: job.durationSeconds,
+      mimeType,
       sourceType: 'opfs-file',
       sourceProviderId: job.providerId,
       opfsKey,

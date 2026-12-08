@@ -45,7 +45,7 @@ Copy `.env.example` to `.env.local` and configure optional server-side variables
 
 - YouTube content plays only in the official IFrame player on the discovery/watch pages; nothing is auto-played in the audio queue.
 - `/youtube` is a discovery home (most-popular feed, category chips, autocomplete with local recent searches, paginated search).
-- `/music` has a YouTube Music Search tab; results open `/youtube/watch/[videoId]` and never enter the audio queue or `TrackRecord`.
+- `/music` has a YouTube Music Search tab; results open `/youtube/watch/[videoId]` and never enter the audio queue or `TrackRecord`. Its **Save audio** button downloads the audio-only stream into OPFS, and that file then becomes a library track playable from Music, Library and Home.
 - `/downloads` accepts YouTube and 1000+ other sites: yt-dlp runs in the tab (Pyodide + ffmpeg.wasm in a Worker, needs JSPI) and writes straight into OPFS. The server routes `/api/downloader/{inspect,fetch}` are the fallback for browsers without JSPI; the in-tab engine reaches the network through `/api/ytdlp-proxy` (same-origin, SSRF-guarded) or a Cloudflare Worker you host.
 
 ## Downloader setup

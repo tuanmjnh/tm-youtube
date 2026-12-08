@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveHlsSegments } from '@/modules/downloader/providers/hlsProvider';
-import { resolveHttpResumePlan, shouldFallbackToServer } from '@/modules/downloader/transfer/transferManager';
+import { resolveHttpResumePlan, isAudioDownload, shouldFallbackToServer } from '@/modules/downloader/transfer/transferManager';
 import { probeVideoDecodingSupport } from '@/modules/video/playback/hlsVideoAdapter';
 
 describe('HTTP Range Resume, HLS Variant Segments & MediaCapabilities', () => {
@@ -84,5 +84,13 @@ describe('HTTP Range Resume, HLS Variant Segments & MediaCapabilities', () => {
     expect(shouldFallbackToServer(new Error('proxy blocked'))).toBe(true);
     expect(shouldFallbackToServer(new DOMException('Aborted', 'AbortError'))).toBe(false);
     expect(shouldFallbackToServer(new DOMException('full', 'QuotaExceededError'))).toBe(false);
+  });
+
+  it('treats an audio-only .webm/.mkv download as a Music track', () => {
+    expect(
+      isAudioDownload({ audioOnly: true, outputMimeType: 'video/webm', outputName: 'Song.webm' })
+    ).toBe(true);
+    expect(isAudioDownload({ outputMimeType: 'audio/webm', outputName: 'Song.webm' })).toBe(true);
+    expect(isAudioDownload({ outputMimeType: 'video/mp4', outputName: 'Clip.mp4' })).toBe(false);
   });
 });
