@@ -107,6 +107,32 @@ export class DirectHttpProvider implements SourceProvider {
       corsBlocked = true;
     }
 
+    // A watch page is not a media file; let the yt-dlp extractor handle it.
+    if (contentType?.toLowerCase().includes('text/html')) {
+      return {
+        id: `src_${Date.now()}`,
+        providerId: this.id,
+        canonicalUrl: input.toString(),
+        title: input.hostname,
+        mediaType: 'unknown',
+        transport: 'unknown',
+        formats: [],
+        capabilities: {
+          canPlay: false,
+          canDownload: false,
+          canResume: false,
+          requiresMux: false,
+          requiresProxy: false,
+          requiresHelper: false,
+        },
+        policy: {
+          status: 'restricted',
+          code: 'FORMAT_UNSUPPORTED',
+          reasonMessage: 'This URL is an HTML page, not a media file.',
+        },
+      };
+    }
+
     const ext = inferExtension(input, contentType);
     const rawName = decodeURIComponent(
       input.pathname.split('/').filter(Boolean).pop() || `media-${Date.now()}${ext ? `.${ext}` : ''}`

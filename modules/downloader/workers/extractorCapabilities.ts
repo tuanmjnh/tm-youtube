@@ -1,5 +1,3 @@
-import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
-
 export interface RuntimeCapabilities {
   hasWebWorker: boolean;
   hasJspi: boolean;
@@ -15,8 +13,7 @@ export interface WasmAdapterComplianceEntry {
   id: 'yt-dlp-wasm' | 'ffmpeg-wasm';
   name: string;
   license: string;
-  status: 'gated' | 'lazy-worker-only';
-  youtubeBlocked: true;
+  status: 'active' | 'lazy-worker-only';
   requiresJspi: boolean;
   notes: string;
 }
@@ -60,20 +57,18 @@ export function getLicenseComplianceMatrix(): WasmAdapterComplianceEntry[] {
   return [
     {
       id: 'yt-dlp-wasm',
-      name: 'Optional Extractor Worker (yt-dlp-wasm)',
+      name: 'yt-dlp Extractor (browser Pyodide, server fallback)',
       license: 'AGPL-3.0-or-later / Unlicense (review required)',
-      status: 'gated',
-      youtubeBlocked: true,
+      status: 'active',
       requiresJspi: true,
       notes:
-        'Loaded lazily inside a Dedicated Worker only when JSPI (WebAssembly.Suspending) is available and license review passes. YouTube URLs are unconditionally blocked.',
+        'Runs in a Dedicated Worker in this tab (Pyodide + ffmpeg.wasm) and writes the merged file straight into OPFS. Browsers without JSPI fall back to /api/downloader/inspect + /api/downloader/fetch.',
     },
     {
       id: 'ffmpeg-wasm',
       name: 'Optional Remux / Trim Worker (ffmpeg.wasm)',
       license: 'LGPL-2.1 (lazy worker bundle)',
       status: 'lazy-worker-only',
-      youtubeBlocked: true,
       requiresJspi: false,
       notes:
         'Prefers stream-copy (-c copy), runs max 1 worker at a time, and respects deviceMemory thresholds.',
@@ -94,15 +89,6 @@ export function evaluateTranscodeGuardrail(params: {
   capabilities: RuntimeCapabilities;
   overrideThresholdMb?: number;
 }): TranscodeGuardrailResult {
-  if (params.sourceUrl && isYouTubeUrl(params.sourceUrl)) {
-    return {
-      allowed: false,
-      preferStreamCopy: false,
-      maxAllowedMb: 0,
-      reason: 'YOUTUBE_OFFICIAL_PLAYER_ONLY',
-    };
-  }
-
   const maxAllowedMb =
     typeof params.overrideThresholdMb === 'number' && params.overrideThresholdMb > 0
       ? params.overrideThresholdMb

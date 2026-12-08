@@ -1,0 +1,43 @@
+'use client';
+
+import { cn } from '@/lib/utils';
+import type { YouTubeCategory } from '@/modules/youtube/domain/types';
+
+export function YouTubeCategoryChips({
+  categories,
+  selectedId,
+  onSelect,
+  allLabel,
+}: {
+  categories: YouTubeCategory[];
+  selectedId: string | null;
+  onSelect: (categoryId: string | null) => void;
+  allLabel: string;
+}) {
+  if (categories.length === 0) return null;
+
+  return (
+    <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="YouTube categories">
+      {[{ id: '', title: allLabel }, ...categories].map((category) => {
+        const id = category.id || null;
+        const active = selectedId === id;
+        return (
+          <button
+            key={category.id || 'all'}
+            type="button"
+            onClick={() => onSelect(id)}
+            aria-pressed={active}
+            className={cn(
+              'shrink-0 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors',
+              active
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border bg-card text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+            )}
+          >
+            {category.title}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

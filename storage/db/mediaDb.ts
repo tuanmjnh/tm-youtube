@@ -59,6 +59,8 @@ export interface DownloadJobRecord {
   id: string;
   sourceUrl: string;
   providerId: string;
+  /** yt-dlp only: 'client' downloads in the browser, 'server' streams from /api/downloader/fetch. */
+  engine?: 'client' | 'server';
   sourceTitle: string;
   formatId: string;
   formatLabel?: string;
@@ -131,6 +133,8 @@ export interface YouTubeBookmarkRecord {
   channelId?: string;
   thumbnailUrl?: string;
   durationLabel?: string;
+  /** YouTube API data may only be cached for a limited period. */
+  metadataFetchedAt?: number;
   addedAt: number;
 }
 
@@ -180,6 +184,15 @@ class MediaDatabase extends Dexie {
       podcastFeeds: 'id, feedUrl, updatedAt',
       appSettings: 'key, updatedAt',
     });
+
+    this.version(2).stores({
+      youtubeSearchHistory: 'id, query, searchedAt',
+    });
+
+    // Recent searches moved to localStorage (tiny preference, not media data).
+    this.version(3).stores({
+      youtubeSearchHistory: null,
+    });
   }
 }
 
@@ -221,25 +234,33 @@ export async function ensureDefaultSeedData(): Promise<void> {
         updatedAt: now,
       },
       {
-        id: 'yt-dlp-wasm',
-        displayName: 'yt-dlp-wasm Worker Adapter',
-        enabled: false,
-        policyStatus: 'needs-review',
-        updatedAt: now,
-      },
-      {
-        id: 'youtube',
-        displayName: 'YouTube (Official Player Only)',
-        enabled: false,
-        policyStatus: 'blocked',
+        id: 'yt-dlp',
+        displayName: 'yt-dlp Extractor (YouTube + 1000 sites)',
+        enabled: true,
+        policyStatus: 'allowed',
         updatedAt: now,
       },
     ]);
   }
+
+  // One-time migration: the old blocked "youtube"/"yt-dlp-wasm" seed rows.
+  const hasNewRow = await db.providerConfigs.get('yt-dlp');
+  if (!hasNewRow) {
+    const legacy = await db.providerConfigs.get('youtube');
+    if (legacy) {
+      await db.providerConfigs.bulkDelete(['youtube', 'yt-dlp-wasm']).catch(() => undefined);
+      await db.providerConfigs.put({
+        id: 'yt-dlp',
+        displayName: 'yt-dlp Extractor (YouTube + 1000 sites)',
+        enabled: true,
+        policyStatus: 'allowed',
+        updatedAt: Date.now(),
+      });
+    }
+  }
 }
 
 export async function toggleProviderEnabled(id: string, enabled: boolean): Promise<void> {
-  if (id === 'youtube') return;
   await db.providerConfigs.update(id, { enabled, updatedAt: Date.now() });
 }
 

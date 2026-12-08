@@ -33,6 +33,8 @@ export interface MediaFormatDescriptor {
 export interface MediaSourceDescriptor {
   id: string;
   providerId: string;
+  /** yt-dlp only: where the extraction and download run. */
+  engine?: 'client' | 'server';
   canonicalUrl: string;
   title: string;
   creator?: string;

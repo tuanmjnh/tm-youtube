@@ -87,11 +87,4 @@ export const YouTubePolicyGuard = {
   isYouTubeUrl,
   isYouTubeHost,
   parseYouTubeUrl,
-  assertNotYouTubeForDownload(rawUrl: string): void {
-    if (isYouTubeUrl(rawUrl)) {
-      throw new Error(
-        'YOUTUBE_OFFICIAL_PLAYER_ONLY: YouTube URLs must open in the official YouTube viewer and cannot be downloaded or extracted to Music.'
-      );
-    }
-  },
 };

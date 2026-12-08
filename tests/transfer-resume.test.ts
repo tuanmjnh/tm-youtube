@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveHlsSegments } from '@/modules/downloader/providers/hlsProvider';
-import { resolveHttpResumePlan } from '@/modules/downloader/transfer/transferManager';
+import { resolveHttpResumePlan, shouldFallbackToServer } from '@/modules/downloader/transfer/transferManager';
 import { probeVideoDecodingSupport } from '@/modules/video/playback/hlsVideoAdapter';
 
 describe('HTTP Range Resume, HLS Variant Segments & MediaCapabilities', () => {
@@ -78,5 +78,11 @@ describe('HTTP Range Resume, HLS Variant Segments & MediaCapabilities', () => {
     });
     expect(report.supported).toBe(true);
     expect(typeof report.smooth).toBe('boolean');
+  });
+
+  it('only falls back to the server route for real engine failures', () => {
+    expect(shouldFallbackToServer(new Error('proxy blocked'))).toBe(true);
+    expect(shouldFallbackToServer(new DOMException('Aborted', 'AbortError'))).toBe(false);
+    expect(shouldFallbackToServer(new DOMException('full', 'QuotaExceededError'))).toBe(false);
   });
 });

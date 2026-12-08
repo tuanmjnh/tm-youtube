@@ -1,7 +1,5 @@
 'use client';
 
-import { YouTubePolicyGuard } from '@/modules/youtube/policies/youtubePolicyGuard';
-
 export interface WorkerProbeResult {
   hasJspiInWorker: boolean;
   hasOpfsInWorker: boolean;
@@ -118,7 +116,6 @@ export class WorkerRpcClient {
     rawUrl: string,
     signal?: AbortSignal
   ): Promise<{ url: string; policyCleared: boolean }> {
-    YouTubePolicyGuard.assertNotYouTubeForDownload(rawUrl);
     return this.call<{ url: string; policyCleared: boolean }>(
       'inspect-url',
       { url: rawUrl },

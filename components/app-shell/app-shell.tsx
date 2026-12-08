@@ -445,7 +445,7 @@ export function AppShell({
           <main className="scroll-region">
             <div
               className={cn(
-                "mx-auto w-full max-w-[1440px]",
+                "mx-auto w-full max-w-[1440px] 2xl:max-w-[1800px]",
                 compactDensity
                   ? "px-3 py-3 md:px-4 md:py-4"
                   : "px-4 py-4 md:px-6 md:py-5",

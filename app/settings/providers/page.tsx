@@ -92,12 +92,11 @@ export default function ProvidersSettingsPage() {
         <CardHeader>
           <CardTitle>Capability &amp; Compliance Matrix</CardTitle>
           <CardDescription>
-            Every download adapter is capability-scoped and policy-gated. YouTube is permanently blocked from the generic downloader.
+            Every download adapter is capability-scoped and policy-gated.
           </CardDescription>
         </CardHeader>
         <CardContent className="divide-y divide-border">
           {providers.map((prov) => {
-            const isLocked = prov.id === 'youtube';
             return (
               <div key={prov.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0 space-y-1">
@@ -128,7 +127,6 @@ export default function ProvidersSettingsPage() {
 
                 <Switch
                   checked={prov.enabled}
-                  disabled={isLocked}
                   aria-label={`Toggle ${prov.displayName}`}
                   onCheckedChange={(checked) => void toggleProvider(prov, checked)}
                 />
@@ -234,7 +232,10 @@ export default function ProvidersSettingsPage() {
                     <p className="text-xs font-semibold text-foreground">{item.name}</p>
                     <div className="flex items-center gap-1.5">
                       <StatusBadge label={item.license} tone="neutral" />
-                      <StatusBadge label="YouTube Blocked" tone="danger" />
+                      <StatusBadge
+                        label={item.status}
+                        tone={item.status === 'active' ? 'success' : 'warning'}
+                      />
                     </div>
                   </div>
                   <p className="text-[11px] text-muted-foreground">{item.notes}</p>

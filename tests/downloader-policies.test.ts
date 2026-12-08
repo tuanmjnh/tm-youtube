@@ -5,15 +5,16 @@ import {
 } from '@/modules/downloader/policies/policyRegistry';
 import { checkHlsManifestEncryption } from '@/modules/downloader/providers/hlsProvider';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
+import { YtDlpProvider } from '@/modules/downloader/providers/ytDlpProvider';
 import { getDownloadJobCapabilities } from '@/modules/downloader/transfer/transferManager';
 import type { DownloadJobRecord } from '@/storage/db/mediaDb';
 
 describe('Downloader Policy Registry & Provider Isolation', () => {
-  it('blocks YouTube URLs from downloader evaluation', () => {
+  it('allows YouTube watch pages through the policy gate (handled by the yt-dlp extractor)', () => {
     const res = evaluateSourcePolicy('https://www.youtube.com/watch?v=aqz-KE-bpKQ');
-    expect(res.allowed).toBe(false);
-    expect(res.status).toBe('blocked');
-    expect(res.code).toBe('YOUTUBE_OFFICIAL_PLAYER_ONLY');
+    expect(res.allowed).toBe(true);
+    expect(res.status).toBe('allowed');
+    expect(res.code).toBe('ALLOWED');
   });
 
   it('blocks private IPv4/IPv6/loopback hosts to prevent SSRF', () => {
@@ -61,16 +62,14 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
     expect(checkHlsManifestEncryption('#EXTM3U\n#EXTINF:6,\nseg0.ts')).toBe(false);
   });
 
-  it('inspectMediaSource blocks YouTube and respects disabled provider flags', async () => {
-    const controller = new AbortController();
-    const ytDesc = await inspectMediaSource(
-      'https://youtu.be/aqz-KE-bpKQ',
-      controller.signal,
-      async () => true
-    );
-    expect(ytDesc.policy.code).toBe('YOUTUBE_OFFICIAL_PLAYER_ONLY');
-    expect(ytDesc.capabilities.canDownload).toBe(false);
+  it('routes YouTube page URLs to the yt-dlp extractor and respects disabled provider flags', async () => {
+    const ytProvider = new YtDlpProvider();
+    expect(ytProvider.match(new URL('https://youtu.be/aqz-KE-bpKQ'))).toBe(true);
+    expect(ytProvider.match(new URL('https://www.youtube.com/watch?v=aqz-KE-bpKQ'))).toBe(true);
+    // Direct media files stay with DirectHttpProvider.
+    expect(ytProvider.match(new URL('https://cdn.example.org/episode.mp3'))).toBe(false);
 
+    const controller = new AbortController();
     const disabledDesc = await inspectMediaSource(
       'https://cdn.example.org/stream/master.m3u8',
       controller.signal,

@@ -21,6 +21,7 @@ import { Progress } from '@/components/ui/progress';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { formatBytes, formatRelativeDate } from '@/lib/formatters';
 import { db } from '@/storage/db/mediaDb';
+import { clearYouTubeSearchHistory } from '@/modules/youtube/services/youtubeLibraryService';
 import {
   clearAllOpfsMedia,
   clearOpfsTempFragments,
@@ -158,6 +159,7 @@ export default function StorageSettingsPage() {
                         db.history.clear(),
                         db.youtubeBookmarks.clear(),
                       ]);
+                      clearYouTubeSearchHistory();
                       toast.success('Cleared all local app storage');
                       await refresh();
                     }}

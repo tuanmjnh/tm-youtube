@@ -19,9 +19,21 @@ describe('YouTubePolicyGuard & Isolation Boundary', () => {
   });
 
   it('detects YouTube URLs reliably and ignores non-YouTube URLs', () => {
-    expect(isYouTubeUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(true);
-    expect(isYouTubeUrl('https://youtu.be/dQw4w9WgXcQ')).toBe(true);
+    const blocked = [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'http://youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://m.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://music.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+      'https://YOUTU.BE/dQw4w9WgXcQ',
+      'https://youtu.be/dQw4w9WgXcQ?si=abc123',
+      '  https://www.youtube.com/shorts/dQw4w9WgXcQ  ',
+    ];
+    for (const url of blocked) {
+      expect(isYouTubeUrl(url), url).toBe(true);
+    }
     expect(isYouTubeUrl('https://cdn.example.com/audio/podcast.mp3')).toBe(false);
+    expect(isYouTubeUrl('https://mytube.example.com/watch?v=dQw4w9WgXcQ')).toBe(false);
     expect(isYouTubeUrl('not a valid url')).toBe(false);
   });
 
@@ -57,15 +69,8 @@ describe('YouTubePolicyGuard & Isolation Boundary', () => {
     });
   });
 
-  it('throws YOUTUBE_OFFICIAL_PLAYER_ONLY when downloader attempts to accept a YouTube URL', () => {
-    expect(() =>
-      YouTubePolicyGuard.assertNotYouTubeForDownload('https://www.youtube.com/watch?v=aqz-KE-bpKQ')
-    ).toThrowError(/YOUTUBE_OFFICIAL_PLAYER_ONLY/);
-    expect(() =>
-      YouTubePolicyGuard.assertNotYouTubeForDownload('https://youtu.be/aqz-KE-bpKQ')
-    ).toThrowError(/YOUTUBE_OFFICIAL_PLAYER_ONLY/);
-    expect(() =>
-      YouTubePolicyGuard.assertNotYouTubeForDownload('https://cdn.example.com/episode.mp3')
-    ).not.toThrow();
+  it('no longer throws for YouTube URLs from the downloader (extractor handles them)', () => {
+    expect(YouTubePolicyGuard).not.toHaveProperty('assertNotYouTubeForDownload');
+    expect(isYouTubeUrl('https://www.youtube.com/watch?v=aqz-KE-bpKQ')).toBe(true);
   });
 });

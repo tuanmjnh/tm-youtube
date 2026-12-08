@@ -1,0 +1,88 @@
+import { db } from '@/storage/db/mediaDb';
+import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
+
+const RECENT_SEARCHES_KEY = 'tm_youtube_recent_searches';
+const MAX_HISTORY = 30;
+const DEFAULT_LIMIT = 8;
+
+function readRecentSearches(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(RECENT_SEARCHES_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 1);
+  } catch {
+    return [];
+  }
+}
+
+export function getRecentYouTubeSearches(limit = DEFAULT_LIMIT): string[] {
+  return readRecentSearches().slice(0, Math.max(limit, 0));
+}
+
+/** Returns the updated list (newest first) so callers can skip a re-read. */
+export function addYouTubeSearchQuery(query: string): string[] {
+  const normalized = query.trim();
+  if (typeof window === 'undefined' || normalized.length < 2) return readRecentSearches();
+
+  const list = [
+    normalized,
+    ...readRecentSearches().filter((item) => item.toLowerCase() !== normalized.toLowerCase()),
+  ].slice(0, MAX_HISTORY);
+
+  try {
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list));
+  } catch {
+    // Private mode or quota: search still works, history just isn't persisted.
+  }
+  return list;
+}
+
+export function clearYouTubeSearchHistory(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(RECENT_SEARCHES_KEY);
+  } catch {
+    // Nothing to clear if storage is blocked.
+  }
+}
+
+export function isYouTubeBookmarked(videoId: string): Promise<boolean> {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  return db.youtubeBookmarks
+    .where('videoId')
+    .equals(videoId)
+    .first()
+    .then(Boolean)
+    .catch(() => false);
+}
+
+export async function saveYouTubeBookmark(video: YouTubeVideoItem): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const existing = await db.youtubeBookmarks.where('videoId').equals(video.videoId).first();
+  if (existing) return true;
+
+  await db.youtubeBookmarks.put({
+    id: `ytbm_${video.videoId}`,
+    videoId: video.videoId,
+    title: video.title,
+    channelTitle: video.channelTitle,
+    channelId: video.channelId,
+    thumbnailUrl: video.thumbnailUrl,
+    durationLabel: video.durationLabel,
+    metadataFetchedAt: video.metadataFetchedAt || undefined,
+    addedAt: Date.now(),
+  });
+  return true;
+}
+
+export async function toggleYouTubeBookmark(video: YouTubeVideoItem): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const existing = await db.youtubeBookmarks.where('videoId').equals(video.videoId).first();
+  if (existing) {
+    await db.youtubeBookmarks.delete(existing.id);
+    return false;
+  }
+  await saveYouTubeBookmark(video);
+  return true;
+}

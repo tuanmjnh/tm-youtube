@@ -153,6 +153,9 @@ export interface TranslationDictionary {
     title: string;
     subtitle: string;
     isolatedBadge: string;
+    isolatedLabel: string;
+    noticeLabel: string;
+    openInMusic: string;
     searchPlaceholder: string;
     searchWatch: string;
     backToYoutube: string;
@@ -167,6 +170,31 @@ export interface TranslationDictionary {
     errorTitle: string;
     errorDesc: string;
     watch: string;
+    exploreHeading: string;
+    exploreDesc: string;
+    resultsFor: string;
+    loadMore: string;
+    loadingMore: string;
+    recentSearches: string;
+    searchSuggestions: string;
+    matchingVideos: string;
+    noSuggestions: string;
+    clearHistory: string;
+    clearHistoryTitle: string;
+    clearHistoryDesc: string;
+    confirmClear: string;
+    cancel: string;
+    copyLink: string;
+    share: string;
+    linkCopied: string;
+    removed: string;
+    views: string;
+    categoryAll: string;
+    unavailableTitle: string;
+    unavailableDesc: string;
+    noticeApiKeyMissing: string;
+    noticeCuratedFallback: string;
+    noticeVideoUnavailable: string;
   };
   music: {
     title: string;
@@ -192,6 +220,11 @@ export interface TranslationDictionary {
     deletePlaylist: string;
     removeFromPlaylist: string;
     playlistEmpty: string;
+    tabLibrary: string;
+    tabYoutube: string;
+    youtubeSearchTitle: string;
+    youtubeSearchDesc: string;
+    youtubeSearchPlaceholder: string;
   };
   downloads: {
     title: string;
@@ -414,6 +447,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       subtitle:
         "Discovery and playback through the official YouTube Embedded Player only.",
       isolatedBadge: "Isolated from Music & Downloader",
+      isolatedLabel: "Isolation policy",
+      noticeLabel: "Data source notice",
+      openInMusic: "Open as music",
       searchPlaceholder:
         "Search YouTube videos or paste a youtube.com / youtu.be link...",
       searchWatch: "Search / Watch",
@@ -432,6 +468,36 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorDesc:
         "Check your network connection or paste a direct YouTube video link above.",
       watch: "Watch",
+      exploreHeading: "Popular in your region",
+      exploreDesc: "Public videos from the YouTube Data API, not personalized recommendations.",
+      resultsFor: "Results for",
+      loadMore: "Load more",
+      loadingMore: "Loading...",
+      recentSearches: "Recent searches",
+      searchSuggestions: "Search suggestions",
+      matchingVideos: "Matching videos",
+      noSuggestions: "No matching suggestions",
+      clearHistory: "Clear history",
+      clearHistoryTitle: "Clear recent searches?",
+      clearHistoryDesc:
+        "This removes the search terms saved in this browser. It does not affect bookmarks saved in the app.",
+      confirmClear: "Clear",
+      cancel: "Cancel",
+      copyLink: "Copy link",
+      share: "Share",
+      linkCopied: "Link copied",
+      removed: "Removed",
+      views: "views",
+      categoryAll: "All",
+      unavailableTitle: "Video unavailable",
+      unavailableDesc:
+        "This video may be private, removed, or not embeddable. Try another video.",
+      noticeApiKeyMissing:
+        "Live YouTube search is not configured on this server. Showing a fixed set of official YouTube videos; paste any YouTube link or video ID to open it in the official player.",
+      noticeCuratedFallback:
+        "YouTube Data API is unavailable right now. Showing a fixed set of official YouTube videos; paste any YouTube link or video ID to open it in the official player.",
+      noticeVideoUnavailable:
+        "Metadata for this video is unavailable. The official embedded player below may still work.",
     },
     music: {
       title: "Music & Podcasts",
@@ -460,6 +526,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       deletePlaylist: "Delete playlist",
       removeFromPlaylist: "Remove from playlist",
       playlistEmpty: "This playlist has no tracks yet.",
+      tabLibrary: "My Library",
+      tabYoutube: "YouTube Music Search",
+      youtubeSearchTitle: "Search music on YouTube",
+      youtubeSearchDesc:
+        "Results open in the official YouTube player. They never enter the audio queue or background playback.",
+      youtubeSearchPlaceholder: "Song, artist, album, live performance...",
     },
     downloads: {
       title: "Downloads & OPFS Queue",
@@ -472,8 +544,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       needsAttention: "Needs attention",
       inspectTitle: "Inspect Permitted Media URL",
       inspectDesc:
-        "Supports CORS-enabled direct files (MP3/MP4/WebM), Podcast RSS feeds, and public non-DRM HLS playlists.",
-      urlPlaceholder: "https://example.com/media/sample.mp3 or .m3u8 / .xml",
+        "Supports YouTube and 1000+ video sites, CORS-enabled direct files (MP3/MP4/WebM), Podcast RSS feeds, and public non-DRM HLS playlists.",
+      urlPlaceholder: "https://www.youtube.com/watch?v=... or a direct .mp3 / .m3u8 / .xml URL",
       inspectBtn: "Inspect URL",
       inspectingBtn: "Inspecting...",
       startOpfsDownload: "Start OPFS Download",
@@ -536,7 +608,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       unavailable: "Unavailable",
       complianceTitle: "Optional WASM License & Isolation Gate",
       complianceDesc:
-        "Heavy optional modules stay lazy inside Dedicated Workers and never run against YouTube URLs.",
+        "yt-dlp runs in a Dedicated Worker inside this tab (Pyodide + ffmpeg.wasm); the server route is only a fallback for older browsers.",
     },
     podcasts: {
       placeholder: "Paste a publisher podcast RSS/Atom feed URL...",
@@ -692,6 +764,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       subtitle:
         "Tìm kiếm và xem video qua Trình phát nhúng YouTube chính thức.",
       isolatedBadge: "Tách biệt khỏi Âm nhạc & Tải xuống",
+      isolatedLabel: "Chính sách tách biệt",
+      noticeLabel: "Thông báo nguồn dữ liệu",
+      openInMusic: "Mở dạng nhạc",
       searchPlaceholder:
         "Tìm video YouTube hoặc dán link youtube.com / youtu.be...",
       searchWatch: "Tìm / Xem",
@@ -710,6 +785,36 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorDesc:
         "Kiểm tra kết nối mạng hoặc dán trực tiếp link video YouTube ở trên.",
       watch: "Xem ngay",
+      exploreHeading: "Đang phổ biến tại khu vực của bạn",
+      exploreDesc: "Video công khai từ YouTube Data API, không phải gợi ý cá nhân hóa.",
+      resultsFor: "Kết quả cho",
+      loadMore: "Tải thêm",
+      loadingMore: "Đang tải...",
+      recentSearches: "Tìm kiếm gần đây",
+      searchSuggestions: "Gợi ý tìm kiếm",
+      matchingVideos: "Video phù hợp",
+      noSuggestions: "Không có gợi ý phù hợp",
+      clearHistory: "Xóa lịch sử",
+      clearHistoryTitle: "Xóa lịch sử tìm kiếm gần đây?",
+      clearHistoryDesc:
+        "Thao tác này sẽ xóa các từ khóa đã lưu trong trình duyệt này, không ảnh hưởng đến video đã lưu trong ứng dụng.",
+      confirmClear: "Xóa",
+      cancel: "Hủy",
+      copyLink: "Sao chép link",
+      share: "Chia sẻ",
+      linkCopied: "Đã sao chép link",
+      removed: "Đã bỏ lưu",
+      views: "lượt xem",
+      categoryAll: "Tất cả",
+      unavailableTitle: "Video không khả dụng",
+      unavailableDesc:
+        "Video có thể ở chế độ riêng tư, đã bị xóa hoặc không cho phép nhúng. Hãy thử video khác.",
+      noticeApiKeyMissing:
+        "Tìm kiếm YouTube trực tuyến chưa được cấu hình trên máy chủ này. Đang hiển thị một số video YouTube chính thức cố định; bạn vẫn có thể dán link hoặc ID video YouTube để mở bằng trình phát chính thức.",
+      noticeCuratedFallback:
+        "YouTube Data API hiện không khả dụng. Đang hiển thị một số video YouTube chính thức cố định; bạn vẫn có thể dán link hoặc ID video YouTube để mở bằng trình phát chính thức.",
+      noticeVideoUnavailable:
+        "Không tải được thông tin video này. Trình phát nhúng chính thức bên dưới vẫn có thể hoạt động.",
     },
     music: {
       title: "Âm nhạc & Podcast",
@@ -738,6 +843,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       deletePlaylist: "Xóa playlist",
       removeFromPlaylist: "Bỏ khỏi playlist",
       playlistEmpty: "Playlist này chưa có bài hát nào.",
+      tabLibrary: "Thư viện của tôi",
+      tabYoutube: "Tìm nhạc YouTube",
+      youtubeSearchTitle: "Tìm nhạc trên YouTube",
+      youtubeSearchDesc:
+        "Kết quả mở trong trình phát YouTube chính thức. Video không bao giờ vào hàng đợi âm thanh hay phát nền.",
+      youtubeSearchPlaceholder: "Tên bài hát, nghệ sĩ, album, live performance...",
     },
     downloads: {
       title: "Tải xuống & Hàng đợi OPFS",
@@ -750,8 +861,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       needsAttention: "Cần kiểm tra",
       inspectTitle: "Kiểm tra URL Media hợp lệ",
       inspectDesc:
-        "Hỗ trợ file trực tiếp có CORS (MP3/MP4/WebM), RSS Podcast và luồng HLS công khai không DRM.",
-      urlPlaceholder: "https://example.com/media/sample.mp3 hoặc .m3u8 / .xml",
+        "Hỗ trợ YouTube và hơn 1000 trang video, file trực tiếp có CORS (MP3/MP4/WebM), RSS Podcast và luồng HLS công khai không DRM.",
+      urlPlaceholder: "https://www.youtube.com/watch?v=... hoặc URL .mp3 / .m3u8 / .xml trực tiếp",
       inspectBtn: "Kiểm tra URL",
       inspectingBtn: "Đang kiểm tra...",
       startOpfsDownload: "Tải vào OPFS",
@@ -814,7 +925,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       unavailable: "Không hỗ trợ",
       complianceTitle: "Cổng kiểm soát bản quyền WASM & Cô lập",
       complianceDesc:
-        "Module WASM tùy chọn chỉ tải lười trong Dedicated Worker và luôn chặn URL YouTube.",
+        "yt-dlp chạy trong Dedicated Worker ngay trên tab này (Pyodide + ffmpeg.wasm); route phía server chỉ là phương án dự phòng cho trình duyệt cũ.",
     },
     podcasts: {
       placeholder: "Dán URL RSS/Atom Podcast công khai...",

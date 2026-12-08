@@ -8,6 +8,7 @@ Full architectural specifications and UI design system guidelines live in [`/doc
 
 - [`docs/TM-Media-PWA-Architecture-v1.md`](./docs/TM-Media-PWA-Architecture-v1.md)
 - [`docs/TM-Media-PWA-UI-Design-System-v1.md`](./docs/TM-Media-PWA-UI-Design-System-v1.md)
+- [`docs/TM-Youtube-Discovery-Music-Search-Downloader-Upgrade-v1.md`](./docs/TM-Youtube-Discovery-Music-Search-Downloader-Upgrade-v1.md)
 - [`docs/decisions/001-initial-architecture-and-deployment.md`](./docs/decisions/001-initial-architecture-and-deployment.md)
 
 ## Development
@@ -38,7 +39,20 @@ pnpm build
 
 Copy `.env.example` to `.env.local` and configure optional server-side variables:
 
-- `YOUTUBE_API_KEY`: Optional server-only YouTube Data API v3 key for live search via `/api/youtube/search`.
+- `YOUTUBE_API_KEY`: Optional server-only YouTube Data API v3 key. Enables live data for `/api/youtube/search`, `/api/youtube/home`, `/api/youtube/video/[videoId]`, `/api/youtube/categories` and `/api/youtube/suggest`. Without it, every endpoint returns clearly labeled curated official embeds.
+
+## YouTube scope
+
+- YouTube content plays only in the official IFrame player on the discovery/watch pages; nothing is auto-played in the audio queue.
+- `/youtube` is a discovery home (most-popular feed, category chips, autocomplete with local recent searches, paginated search).
+- `/music` has a YouTube Music Search tab; results open `/youtube/watch/[videoId]` and never enter the audio queue or `TrackRecord`.
+- `/downloads` accepts YouTube and 1000+ other sites: yt-dlp runs in the tab (Pyodide + ffmpeg.wasm in a Worker, needs JSPI) and writes straight into OPFS. The server routes `/api/downloader/{inspect,fetch}` are the fallback for browsers without JSPI; the in-tab engine reaches the network through `/api/ytdlp-proxy` (same-origin, SSRF-guarded) or a Cloudflare Worker you host.
+
+## Downloader setup
+
+`pnpm install` runs `scripts/sync-ytdlp-vendor.mjs`, which copies the yt-dlp-wasm browser runtime into `public/vendor/` (git-ignored). Re-run it with `pnpm sync:ytdlp` after upgrading the package.
+
+Optional, to keep proxying off this server: set `NEXT_PUBLIC_YTDLP_PROXY_URL` (and `NEXT_PUBLIC_YTDLP_PROXY_KEY` if the proxy requires it). The key is public — it ships in the page — so only use a rotateable value.
 
 ## Deployment & CI/CD
 

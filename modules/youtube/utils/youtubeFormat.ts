@@ -1,0 +1,45 @@
+import { formatDuration } from '@/lib/formatters';
+import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
+
+export const YOUTUBE_REGION_BY_LOCALE: Record<'vi' | 'en', string> = {
+  vi: 'VN',
+  en: 'US',
+};
+
+export function youtubeWatchHref(videoId: string): string {
+  return `/youtube/watch/${encodeURIComponent(videoId)}`;
+}
+
+export function youtubeExternalUrl(videoId: string): string {
+  return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+}
+
+export function videoDurationLabel(video: YouTubeVideoItem): string | undefined {
+  if (video.liveBroadcastContent === 'live') return 'LIVE';
+  if (video.durationLabel) return video.durationLabel;
+  if (video.durationSeconds !== undefined) return formatDuration(video.durationSeconds);
+  return undefined;
+}
+
+export function formatViewCount(viewCount: number | undefined, locale: string): string | undefined {
+  if (viewCount === undefined || !Number.isFinite(viewCount)) return undefined;
+  return new Intl.NumberFormat(locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(viewCount);
+}
+
+export function formatUploadDate(publishedAt: string | undefined, locale: string): string | undefined {
+  if (!publishedAt) return undefined;
+  const timestamp = Date.parse(publishedAt);
+  if (!Number.isFinite(timestamp)) return undefined;
+  const diffDays = Math.floor((Date.now() - timestamp) / 86_400_000);
+  if (diffDays >= 0 && diffDays < 30) {
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-diffDays, 'day');
+  }
+  return new Date(timestamp).toLocaleDateString(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}

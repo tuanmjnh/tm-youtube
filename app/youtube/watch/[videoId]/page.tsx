@@ -2,66 +2,87 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { ArrowLeft, Bookmark, BookmarkCheck, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useParams, useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  ExternalLink,
+  Music,
+  ShieldCheck,
+  Youtube,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Artwork } from '@/components/shared/artwork';
-import { db } from '@/storage/db/mediaDb';
+import { EmptyState } from '@/components/shared/empty-state';
+import { YouTubeNoticeBadges } from '@/components/shared/youtube/youtube-notice-badges';
+import { YouTubeVideoRow } from '@/components/shared/youtube/youtube-video-row';
+import type {
+  YouTubeSearchResponse,
+  YouTubeVideoResponse,
+} from '@/modules/youtube/domain/types';
 import {
-  findCuratedVideo,
-  OFFICIAL_CURATED_YOUTUBE_VIDEOS,
-} from '@/modules/youtube/services/youtubeCatalog';
+  isYouTubeBookmarked,
+  toggleYouTubeBookmark,
+} from '@/modules/youtube/services/youtubeLibraryService';
+import {
+  formatUploadDate,
+  formatViewCount,
+  videoDurationLabel,
+  youtubeExternalUrl,
+} from '@/modules/youtube/utils/youtubeFormat';
+import { findCuratedVideo, OFFICIAL_CURATED_YOUTUBE_VIDEOS } from '@/modules/youtube/services/youtubeCatalog';
 import { useT } from '@/stores/preferences-store';
 
 export default function YouTubeWatchPage() {
   const params = useParams<{ videoId: string }>();
-  const { t } = useT();
+  const router = useRouter();
+  const { t, locale } = useT();
   const rawVideoId = decodeURIComponent(params.videoId || '');
   const safeVideoId = /^[a-zA-Z0-9_-]{4,64}$/.test(rawVideoId) ? rawVideoId : '';
 
-  const curated = findCuratedVideo(safeVideoId);
   const [isBookmarked, setIsBookmarked] = React.useState(false);
+
+  const { data: videoData } = useQuery<YouTubeVideoResponse>({
+    queryKey: ['youtube-video', safeVideoId],
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`/api/youtube/video/${encodeURIComponent(safeVideoId)}`, { signal });
+      if (!res.ok) throw new Error('Failed to load video metadata');
+      return res.json();
+    },
+    enabled: Boolean(safeVideoId),
+    staleTime: 10 * 60_000,
+    retry: 0,
+  });
+
+  const video = videoData?.item ?? (safeVideoId ? findCuratedVideo(safeVideoId) : undefined);
+  const channelTitle = video?.channelTitle;
+
+  const { data: relatedData } = useQuery<YouTubeSearchResponse>({
+    queryKey: ['youtube-related', safeVideoId, channelTitle],
+    queryFn: async ({ signal }) => {
+      const q = encodeURIComponent(channelTitle ?? safeVideoId);
+      const res = await fetch(`/api/youtube/search?q=${q}&maxResults=10`, { signal });
+      if (!res.ok) throw new Error('Failed to load related videos');
+      return res.json();
+    },
+    enabled: Boolean(channelTitle),
+    staleTime: 10 * 60_000,
+    retry: 0,
+  });
 
   React.useEffect(() => {
     if (!safeVideoId) return;
     let active = true;
-    db.youtubeBookmarks
-      .where('videoId')
-      .equals(safeVideoId)
-      .first()
-      .then((found) => {
-        if (active) setIsBookmarked(Boolean(found));
-      })
-      .catch(() => undefined);
+    void isYouTubeBookmarked(safeVideoId).then((value) => {
+      if (active) setIsBookmarked(value);
+    });
     return () => {
       active = false;
     };
   }, [safeVideoId]);
-
-  const toggleBookmark = async () => {
-    if (!safeVideoId) return;
-    const existing = await db.youtubeBookmarks.where('videoId').equals(safeVideoId).first();
-    if (existing) {
-      await db.youtubeBookmarks.delete(existing.id);
-      setIsBookmarked(false);
-      toast.success('Removed from YouTube watch links');
-    } else {
-      await db.youtubeBookmarks.put({
-        id: `ytbm_${safeVideoId}`,
-        videoId: safeVideoId,
-        title: curated?.title || `YouTube Video (${safeVideoId})`,
-        channelTitle: curated?.channelTitle || 'YouTube',
-        channelId: curated?.channelId,
-        thumbnailUrl: `https://i.ytimg.com/vi/${safeVideoId}/hqdefault.jpg`,
-        durationLabel: curated?.durationLabel,
-        addedAt: Date.now(),
-      });
-      setIsBookmarked(true);
-      toast.success('Saved to YouTube watch links');
-    }
-  };
 
   if (!safeVideoId) {
     return (
@@ -74,30 +95,102 @@ export default function YouTubeWatchPage() {
         </Button>
         <Card>
           <CardHeader>
-            <CardTitle>Invalid YouTube Video ID</CardTitle>
+            <CardTitle>{t.youtube.unavailableTitle}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            The requested video identifier is invalid. Return to YouTube search to pick a video.
+            {t.youtube.unavailableDesc}
           </CardContent>
         </Card>
       </div>
     );
   }
 
+  const duration = video ? videoDurationLabel(video) : undefined;
+  const views = formatViewCount(video?.viewCount, locale);
+  const uploaded = formatUploadDate(video?.publishedAt, locale);
+  const meta = video
+    ? [video.channelTitle, views ? `${views} ${t.youtube.views}` : null, uploaded]
+        .filter(Boolean)
+        .join(' · ')
+    : `Video ID: ${safeVideoId}`;
   const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(safeVideoId)}?rel=0&modestbranding=1`;
+
+  const related = (relatedData?.items ?? [])
+    .filter((item) => item.videoId !== safeVideoId)
+    .slice(0, 6);
+  // Curated fallback list when the API is unavailable or related search returns only this video.
+  const relatedFallback =
+    related.length === 0
+      ? OFFICIAL_CURATED_YOUTUBE_VIDEOS.filter((item) => item.videoId !== safeVideoId)
+      : [];
+  const relatedItems = related.length > 0 ? related : relatedFallback;
+
+  const handleToggleBookmark = async () => {
+    if (!video) return;
+    const next = await toggleYouTubeBookmark(video);
+    setIsBookmarked(next);
+    toast.success(next ? t.youtube.saved : t.youtube.removed);
+  };
+
+  const noticeText = videoData?.notice
+    ? videoData.errorCode === 'YOUTUBE_API_KEY_MISSING'
+      ? t.youtube.noticeApiKeyMissing
+      : videoData.errorCode === 'YOUTUBE_VIDEO_UNAVAILABLE'
+        ? t.youtube.noticeVideoUnavailable
+        : t.youtube.noticeCuratedFallback
+    : undefined;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button size="sm" variant="outline" asChild>
-          <Link href="/youtube">
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.youtube.backToYoutube}</span>
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/youtube">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.youtube.backToYoutube}</span>
+            </Link>
+          </Button>
+          <YouTubeNoticeBadges
+            items={[
+              {
+                id: 'policy',
+                icon: ShieldCheck,
+                label: t.youtube.isolatedLabel,
+                title: t.youtube.isolatedBadge,
+                description: t.youtube.policyNotice,
+              },
+              ...(noticeText
+                ? [
+                    {
+                      id: 'source',
+                      icon: Youtube,
+                      label: t.youtube.noticeLabel,
+                      title: noticeText,
+                      description: t.youtube.exploreDesc,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
 
         <div className="flex items-center gap-2">
-          <Button size="sm" variant={isBookmarked ? 'secondary' : 'outline'} onClick={() => void toggleBookmark()}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              router.push(`/music?tab=youtube&videoId=${encodeURIComponent(safeVideoId)}`)
+            }
+          >
+            <Music className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.youtube.openInMusic}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant={isBookmarked ? 'secondary' : 'outline'}
+            onClick={() => void handleToggleBookmark()}
+            disabled={!video}
+          >
             {isBookmarked ? (
               <BookmarkCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             ) : (
@@ -106,11 +199,7 @@ export default function YouTubeWatchPage() {
             <span>{isBookmarked ? t.youtube.saved : t.youtube.saveLink}</span>
           </Button>
           <Button size="sm" variant="outline" asChild>
-            <a
-              href={`https://www.youtube.com/watch?v=${encodeURIComponent(safeVideoId)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href={youtubeExternalUrl(safeVideoId)} target="_blank" rel="noopener noreferrer">
               <span>{t.youtube.openInYoutube}</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
@@ -119,12 +208,12 @@ export default function YouTubeWatchPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Official Visible YouTube Embedded Player (no glass overlays or extraction controls) */}
+        {/* Official visible YouTube Embedded Player: no glass overlays, no extraction controls. */}
         <div className="lg:col-span-8 space-y-3">
           <div className="aspect-video w-full overflow-hidden rounded-[12px] border border-border bg-black">
             <iframe
               src={embedUrl}
-              title={curated?.title || `YouTube video ${safeVideoId}`}
+              title={video?.title || `YouTube video ${safeVideoId}`}
               className="h-full w-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
@@ -134,47 +223,31 @@ export default function YouTubeWatchPage() {
 
           <div className="rounded-[12px] border border-border bg-card p-4 space-y-2">
             <h1 className="text-base md:text-lg font-semibold text-foreground">
-              {curated?.title || `YouTube Video (${safeVideoId})`}
+              {video?.title || `YouTube Video (${safeVideoId})`}
             </h1>
             <p className="text-xs text-muted-foreground">
-              {curated?.channelTitle || 'Official YouTube Embedded Player'} · Video ID: {safeVideoId}
+              {meta}
+              {duration && ` · ${duration}`}
             </p>
-            {curated?.description && (
-              <p className="text-xs leading-relaxed text-muted-foreground pt-1">
-                {curated.description}
+            {video?.description && (
+              <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground pt-1">
+                {video.description}
               </p>
             )}
-            <div className="mt-2 flex items-center gap-2 rounded-[6px] border border-border bg-muted/50 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-              <span>{t.youtube.policyNotice}</span>
-            </div>
           </div>
         </div>
 
-        {/* Related Official YouTube Links */}
         <div className="lg:col-span-4 space-y-2.5">
           <h2 className="text-sm font-semibold text-foreground">{t.youtube.moreVideos}</h2>
-          <div className="space-y-2">
-            {OFFICIAL_CURATED_YOUTUBE_VIDEOS.filter((v) => v.videoId !== safeVideoId).map((item) => (
-              <Link
-                key={item.videoId}
-                href={`/youtube/watch/${encodeURIComponent(item.videoId)}`}
-                className="flex items-start gap-2.5 rounded-[10px] border border-border bg-card p-2 hover:bg-accent/50 transition-colors"
-              >
-                <Artwork
-                  src={item.thumbnailUrl}
-                  alt={item.title}
-                  kind="youtube"
-                  aspectRatio="video"
-                  className="w-28 rounded-[6px]"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-xs font-medium text-foreground">{item.title}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{item.channelTitle}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
+          {relatedItems.length === 0 ? (
+            <EmptyState icon={Youtube} title={t.youtube.emptyTitle} description={t.youtube.emptyDesc} />
+          ) : (
+            <div className="space-y-2">
+              {relatedItems.map((item) => (
+                <YouTubeVideoRow key={item.videoId} video={item} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

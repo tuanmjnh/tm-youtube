@@ -142,10 +142,21 @@ export async function createDownloadJob(
     `download_${now}${ext}`
   );
 
+  // yt-dlp in the browser keeps the bytes on the device; the server route exists for
+  // browsers without JSPI or when no CORS proxy is configured.
+  const engine = source.providerId === 'yt-dlp' ? (source.engine ?? 'server') : undefined;
+  const sourceUrl =
+    source.providerId === 'yt-dlp'
+      ? engine === 'client'
+        ? source.canonicalUrl
+        : `/api/downloader/fetch?url=${encodeURIComponent(source.canonicalUrl)}&format=${encodeURIComponent(format.id)}`
+      : format.directUrl || source.canonicalUrl;
+
   const job: DownloadJobRecord = {
     id,
-    sourceUrl: format.directUrl || source.canonicalUrl,
+    sourceUrl,
     providerId: source.providerId,
+    engine,
     sourceTitle: source.title,
     formatId: format.id,
     formatLabel: format.label,
@@ -160,7 +171,10 @@ export async function createDownloadJob(
     opfsKey: `${id}_${outputName}`,
     resumeData: resolvedSegments
       ? { segmentIndex: 0, segmentUrls: resolvedSegments, acceptsRanges: false }
-      : { nextByteOffset: 0, acceptsRanges: source.capabilities.canResume },
+      : source.providerId === 'yt-dlp'
+        ? // A server-side yt-dlp job restarts from zero on any request; a client job runs in one pass.
+          { acceptsRanges: false, nextByteOffset: 0 }
+        : { nextByteOffset: 0, acceptsRanges: source.capabilities.canResume },
   };
 
   await db.downloadJobs.put(job);
@@ -219,7 +233,158 @@ export function resolveHttpResumePlan(params: {
   return { offset, totalBytes, acceptsRanges, etag, lastModified };
 }
 
+// A canceled/paused job or a full disk must not be retried elsewhere.
+export function shouldFallbackToServer(err: unknown): boolean {
+  return !(err instanceof DOMException && (err.name === 'AbortError' || err.name === 'QuotaExceededError'));
+}
+
+async function markTransferError(jobId: string, err: unknown) {
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    const current = await db.downloadJobs.get(jobId);
+    if (current && current.status !== 'canceled') {
+      await db.downloadJobs.update(jobId, { status: 'paused', updatedAt: Date.now() });
+    }
+  } else if (err instanceof DOMException && err.name === 'QuotaExceededError') {
+    await db.downloadJobs.update(jobId, {
+      status: 'failed',
+      lastErrorCode: 'QUOTA_EXCEEDED',
+      lastErrorMessage: 'Browser storage quota exceeded. Free up space in Settings → Storage.',
+      updatedAt: Date.now(),
+    });
+  } else {
+    const message = err instanceof Error ? err.message : 'Download failed';
+    await db.downloadJobs.update(jobId, {
+      status: 'failed',
+      lastErrorCode: message.includes('Failed to fetch') ? 'CORS_OR_NETWORK_ERROR' : 'TRANSFER_FAILED',
+      lastErrorMessage: message,
+      updatedAt: Date.now(),
+    });
+  }
+}
+
+/**
+ * yt-dlp runs in the browser (Pyodide + ffmpeg.wasm), so the bytes never leave the
+ * device. They arrive as one buffer, so progress is reported but cannot be chunked.
+ */
+async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
+  if (!isOpfsSupported()) {
+    await db.downloadJobs.update(job.id, {
+      status: 'failed',
+      lastErrorCode: 'OPFS_UNSUPPORTED',
+      lastErrorMessage: 'Origin Private File System (OPFS) is unavailable in this browser context.',
+      updatedAt: Date.now(),
+    });
+    emitChange();
+    return;
+  }
+
+  const controller = new AbortController();
+  activeControllers.set(job.id, controller);
+  await acquireWakeLockIfNeeded();
+  const opfsKey = job.opfsKey || `${job.id}_${job.outputName}`;
+
+  let fallbackToServer = false;
+  try {
+    await db.downloadJobs.update(job.id, {
+      status: 'downloading',
+      lastErrorCode: undefined,
+      lastErrorMessage: undefined,
+      updatedAt: Date.now(),
+    });
+    emitChange();
+
+    const { downloadInBrowser } = await import('../extractors/ytDlpClient');
+
+    let lastPersist = 0;
+    let totalBytes = job.totalBytes;
+    const files = await downloadInBrowser(job.sourceUrl, job.formatId, (p) => {
+      // A canceled job must not be flipped back to 'downloading' by a late progress event.
+      if (controller.signal.aborted) return;
+      const now = Date.now();
+      if (now - lastPersist < 350 && !p.merging) return;
+      lastPersist = now;
+      totalBytes = p.totalBytes ?? totalBytes;
+      if (p.speedBytesPerSec) {
+        activeMetrics.set(job.id, { speedBytesPerSec: p.speedBytesPerSec });
+      }
+      void db.downloadJobs
+        .update(job.id, {
+          status: p.merging ? 'merging' : 'downloading',
+          // Merge progress reports 0 bytes; keep the last real count.
+          bytesDownloaded: p.bytesDownloaded || job.bytesDownloaded,
+          totalBytes,
+          progressRatio: p.totalBytes ? Math.min(p.bytesDownloaded / p.totalBytes, 0.95) : undefined,
+          updatedAt: now,
+        })
+        .then(emitChange);
+    });
+
+    if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+    // shortcut: yt-dlp-wasm has no abort API, so cancel/pause only discards the result
+    // after the download finishes. Stream into OPFS chunk by chunk if that becomes a problem.
+
+    const file = files[0];
+    if (!file || file.data.byteLength === 0) {
+      throw new Error('yt-dlp finished without producing a file.');
+    }
+
+    await db.downloadJobs.update(job.id, { status: 'merging', progressRatio: 0.98, updatedAt: Date.now() });
+    emitChange();
+
+    const writable = await openOpfsWritable(opfsKey);
+    try {
+      await writable.write(file.data);
+      await writable.close();
+    } catch (err) {
+      await writable.abort().catch(() => undefined);
+      throw err;
+    }
+
+    await finalizeJob(
+      { ...job, outputMimeType: file.mimeType || job.outputMimeType, outputName: file.name || job.outputName },
+      opfsKey,
+      file.data.byteLength,
+      file.data.byteLength
+    );
+  } catch (err) {
+    // The in-tab engine can die on a blocked proxy or a huge file; hand the job to the
+    // server route once instead of failing it.
+    if (!controller.signal.aborted && shouldFallbackToServer(err)) {
+      console.warn('yt-dlp in-browser download failed, retrying on the server:', err);
+      await db.downloadJobs.update(job.id, {
+        engine: 'server',
+        sourceUrl: `/api/downloader/fetch?url=${encodeURIComponent(job.sourceUrl)}&format=${encodeURIComponent(job.formatId)}`,
+        resumeData: { acceptsRanges: false, nextByteOffset: 0 },
+        updatedAt: Date.now(),
+      });
+      fallbackToServer = true;
+    } else {
+      await markTransferError(job.id, err);
+    }
+  } finally {
+    activeControllers.delete(job.id);
+    activeMetrics.delete(job.id);
+    const latest = await db.downloadJobs.get(job.id).catch(() => undefined);
+    if (latest?.status === 'canceled') {
+      await removeOpfsTempJobDir(job.id);
+    }
+    await releaseWakeLockIfIdle();
+    emitChange();
+  }
+
+  // Started after cleanup so this job id owns exactly one active controller.
+  if (fallbackToServer) {
+    const fallbackJob = await db.downloadJobs.get(job.id).catch(() => undefined);
+    if (fallbackJob) void runProgressiveTransfer(fallbackJob);
+  }
+}
+
 async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: string[]): Promise<void> {
+  if (job.providerId === 'yt-dlp' && job.engine === 'client') {
+    return runClientYtDlpTransfer(job);
+  }
+
   if (!isOpfsSupported()) {
     await db.downloadJobs.update(job.id, {
       status: 'failed',
@@ -259,7 +424,6 @@ async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: stri
 
     const activeSegments =
       segmentUrls && segmentUrls.length > 0 ? segmentUrls : job.resumeData?.segmentUrls;
-
     if (activeSegments && activeSegments.length > 0) {
       // Non-DRM HLS segment-by-segment staging in per-job OPFS temp directory
       const savedIndex = job.resumeData?.segmentIndex ?? 0;
@@ -440,30 +604,7 @@ async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: stri
 
     await finalizeJob(job, opfsKey, bytesDownloaded, totalBytes);
   } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      const current = await db.downloadJobs.get(job.id);
-      if (current && current.status !== 'canceled') {
-        await db.downloadJobs.update(job.id, {
-          status: 'paused',
-          updatedAt: Date.now(),
-        });
-      }
-    } else if (err instanceof DOMException && err.name === 'QuotaExceededError') {
-      await db.downloadJobs.update(job.id, {
-        status: 'failed',
-        lastErrorCode: 'QUOTA_EXCEEDED',
-        lastErrorMessage: 'Browser storage quota exceeded. Free up space in Settings → Storage.',
-        updatedAt: Date.now(),
-      });
-    } else {
-      const message = err instanceof Error ? err.message : 'Download failed';
-      await db.downloadJobs.update(job.id, {
-        status: 'failed',
-        lastErrorCode: message.includes('Failed to fetch') ? 'CORS_OR_NETWORK_ERROR' : 'TRANSFER_FAILED',
-        lastErrorMessage: message,
-        updatedAt: Date.now(),
-      });
-    }
+    await markTransferError(job.id, err);
   } finally {
     activeControllers.delete(job.id);
     activeMetrics.delete(job.id);

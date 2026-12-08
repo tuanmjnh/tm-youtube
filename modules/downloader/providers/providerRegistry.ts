@@ -3,12 +3,14 @@ import { evaluateSourcePolicy } from '../policies/policyRegistry';
 import { DirectHttpProvider } from './directHttpProvider';
 import { HlsProvider } from './hlsProvider';
 import { RssPodcastProvider } from './rssPodcastProvider';
+import { YtDlpProvider } from './ytDlpProvider';
 import type { MediaSourceDescriptor, SourceProvider } from '../domain/types';
 
 const PROVIDERS: SourceProvider[] = [
   new HlsProvider(),
   new RssPodcastProvider(),
   new DirectHttpProvider(),
+  new YtDlpProvider(),
 ];
 
 export function listRegisteredProviders(): SourceProvider[] {
@@ -35,9 +37,9 @@ export async function inspectMediaSource(
   if (!policy.allowed || !policy.parsedUrl) {
     return {
       id: `blocked_${Date.now()}`,
-      providerId: policy.code === 'YOUTUBE_OFFICIAL_PLAYER_ONLY' ? 'youtube' : 'policy-gate',
+      providerId: 'policy-gate',
       canonicalUrl: rawUrl.trim(),
-      title: policy.code === 'YOUTUBE_OFFICIAL_PLAYER_ONLY' ? 'YouTube Video (Official Player Only)' : 'Blocked Source',
+      title: 'Blocked Source',
       mediaType: 'unknown',
       transport: 'unknown',
       formats: [],
@@ -59,7 +61,32 @@ export async function inspectMediaSource(
   }
 
   const parsedUrl = policy.parsedUrl;
-  const provider = PROVIDERS.find((p) => p.match(parsedUrl)) ?? PROVIDERS[PROVIDERS.length - 1];
+  const provider = PROVIDERS.find((p) => p.match(parsedUrl));
+  if (!provider) {
+    return {
+      id: `unsupported_${Date.now()}`,
+      providerId: 'policy-gate',
+      canonicalUrl: parsedUrl.toString(),
+      title: 'Unsupported Source',
+      mediaType: 'unknown',
+      transport: 'unknown',
+      formats: [],
+      capabilities: {
+        canPlay: false,
+        canDownload: false,
+        canResume: false,
+        requiresMux: false,
+        requiresProxy: false,
+        requiresHelper: false,
+      },
+      policy: {
+        status: 'blocked',
+        code: 'FORMAT_UNSUPPORTED',
+        reasonMessage: 'No provider can handle this URL.',
+      },
+      warnings: policy.warnings,
+    };
+  }
 
   const isEnabled = await checkProviderEnabled(provider.id);
   if (!isEnabled) {
@@ -88,7 +115,19 @@ export async function inspectMediaSource(
     };
   }
 
-  const descriptor = await provider.inspect(parsedUrl, signal);
+  // Providers that match everything (Direct HTTP) can still report "no media found";
+  // fall through so the yt-dlp extractor gets a turn on site pages.
+  let descriptor = await provider.inspect(parsedUrl, signal);
+  if (descriptor.formats.length === 0) {
+    for (const fallback of PROVIDERS) {
+      if (fallback === provider || !fallback.match(parsedUrl)) continue;
+      const candidate = await fallback.inspect(parsedUrl, signal);
+      if (candidate.formats.length > 0) {
+        descriptor = candidate;
+        break;
+      }
+    }
+  }
 
   if (policy.warnings.length > 0) {
     descriptor.warnings = [...(descriptor.warnings ?? []), ...policy.warnings];

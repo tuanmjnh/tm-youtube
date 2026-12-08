@@ -33,6 +33,8 @@ const nextConfig: NextConfig = {
   },
   output: "standalone",
   transpilePackages: ["motion"],
+  // Pyodide + the yt-dlp wheel must stay on disk: bundling them breaks the wasm/wheel lookups.
+  serverExternalPackages: ["@project516/yt-dlp-wasm", "pyodide"],
   async headers() {
     return [
       {

@@ -1,4 +1,3 @@
-import { isYouTubeHost } from '@/modules/youtube/policies/youtubePolicyGuard';
 import type { PolicyEvaluation } from '../domain/types';
 
 const PRIVATE_OR_LOCAL_PATTERNS = [
@@ -53,18 +52,6 @@ export function evaluateSourcePolicy(rawUrl: string): PolicyEvaluation {
       code: 'INVALID_URL',
       message: `Unsupported protocol "${parsed.protocol}". Only https:// and http:// URLs are supported.`,
       warnings: [],
-    };
-  }
-
-  if (isYouTubeHost(parsed.hostname)) {
-    return {
-      allowed: false,
-      status: 'blocked',
-      code: 'YOUTUBE_OFFICIAL_PLAYER_ONLY',
-      message:
-        'YouTube URLs play exclusively inside the official YouTube Embedded Player and cannot be downloaded or extracted.',
-      warnings: [],
-      parsedUrl: parsed,
     };
   }
 

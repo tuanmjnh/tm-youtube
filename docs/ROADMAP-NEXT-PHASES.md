@@ -58,24 +58,25 @@ Tham chiếu: *Architecture §7.3, §8.4, §15.1, Phase 5* và *UI Design System
 
 ---
 
-## Giai đoạn C — Worker `yt-dlp-wasm` & FFmpeg WASM Lazy-Loading
+## Giai đoạn C — yt-dlp Extractor (đã triển khai, client-side + server fallback)
 
 Tham chiếu: *Architecture §8.1, §8.5, §14, Phase 0 & Phase 6*.
 
-1. **Cổng pháp lý & Kiến trúc Worker RPC**:
+**Trạng thái:** hoàn tất. Extractor chạy **trong browser** (Dedicated Worker: Pyodide + `@project516/yt-dlp-wasm` + ffmpeg.wasm) khi tab có JSPI; bytes không rời thiết bị và được ghi thẳng vào OPFS. `/api/downloader/{inspect,fetch}` giữ làm **fallback** cho trình duyệt cũ hoặc khi init client lỗi. YouTube được phép tải (guard `YOUTUBE_OFFICIAL_PLAYER_ONLY` đã xoá).
+
+1. **Kiến trúc đã chốt**:
+   - Engine client ưu tiên; `isClientEngineSupported()` kiểm tra `WebAssembly.Suspending` + `promising`; lần init lỗi thì tắt hẳn trong session để không tải lại 43 MB WASM.
+   - Runtime yt-dlp-wasm phục vụ same-origin từ `public/vendor/` (`scripts/sync-ytdlp-vendor.mjs` chạy ở postinstall); `yt_dlp` trong browser đi qua proxy `/api/ytdlp-proxy` (same-origin, `Sec-Fetch-Site` gate + `assertSafeRemoteUrl`), hoặc Cloudflare Worker qua `NEXT_PUBLIC_YTDLP_PROXY_URL`.
+   - `ytDlpMap.ts` map info dict → descriptor dùng chung cho cả hai engine; `BEST_MERGED_FORMAT_ID = 'bestvideo*+bestaudio/best'` đứng đầu, merge bằng ffmpeg.wasm (client) hoặc ffmpeg server; format list dedupe theo `container|height|hasAudio`.
+   - `YtDlpProvider` là provider cuối chuỗi, match mọi URL không phải direct media path và fallback khi provider trước trả `formats.length === 0`.
+2. **Còn lại**:
    - Rà soát giấy phép AGPL-3.0-or-later / Unlicense của `yt-dlp-wasm` + Pyodide trước khi phân phối production; bổ sung bước kiểm tra license/SBOM trong CI.
-   - Chạy `yt-dlp-wasm` trong **Dedicated Web Worker** riêng biệt, giao tiếp qua RPC (hỗ trợ progress, cancel, terminate để giải phóng RAM).
-   - Feature-detect **JSPI** (JavaScript Promise Integration); nếu trình duyệt chưa hỗ trợ, hiển thị thông báo rõ ràng kèm phương án thay thế hợp lệ.
-2. **Chính sách & Giới hạn bộ nhớ trên Android**:
-   - Bắt buộc kiểm tra `policyRegistry` trước mọi lệnh trích xuất; **không** cho phép YouTube đi qua worker này.
-   - Áp đặt giới hạn dung lượng khuyến nghị trên thiết bị di động (`maxRecommendedBrowserFileBytes`), cảnh báo trước khi tải/xử lý file lớn.
-3. **FFmpeg WASM (Remux / Stream-Copy theo nhu cầu)**:
-   - Chỉ lazy-load FFmpeg WASM khi định dạng yêu cầu ghép luồng video + audio tách rời; ưu tiên stream-copy/remux thay vì transcode nặng CPU/PIN.
-   - Giới hạn tối đa **1 worker xử lý tại một thời điểm** trên thiết bị di động; nếu ghép thất bại, giữ lại các luồng gốc hợp lệ trong OPFS để người dùng tự xuất.
+   - File client nằm trong RAM tab một lần trước khi ghi OPFS → video rất dài có thể vượt bộ nhớ; chưa đo trên Android thật.
+   - Chưa test quota/429 YouTube và chưa test trên thiết bị Android thật.
 
 **Tiêu chí nghiệm thu (Acceptance)**:
-- WASM assets của Pyodide / FFmpeg không nằm trong initial cache của Service Worker và không xuất hiện ở chunk khởi động ban đầu.
-- Quá trình khởi tạo, trích xuất, hủy và giải phóng worker vượt qua kiểm thử trên cả desktop và thiết bị di động.
+- WASM assets của Pyodide / FFmpeg không nằm trong initial cache của Service Worker và không xuất hiện ở chunk khởi động ban đầu. ✅ (dynamic import trong worker khi người dùng thực sự tải; `public/vendor/` chỉ được fetch lúc đó)
+- Inspect + download + merge MP4 và audio-only M4A vào OPFS hoạt động end-to-end. ✅ (đã xác minh cả đường client: `job.engine = 'client'` → 465 KB MP4 trong OPFS)
 
 ---
 

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   FolderPlus,
   Link2,
@@ -32,9 +33,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Artwork } from '@/components/shared/artwork';
 import { EmptyState } from '@/components/shared/empty-state';
 import { IconButton } from '@/components/shared/icon-button';
+import { YouTubeMusicSearch } from '@/components/shared/youtube/youtube-music-search';
 import { formatBytes, formatDuration, sanitizeFilename } from '@/lib/formatters';
 import {
   addTrackToPlaylist,
@@ -50,13 +53,25 @@ import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
 
 export default function MusicPage() {
+  return (
+    <React.Suspense fallback={<div className="p-4 text-xs text-muted-foreground">Loading music...</div>}>
+      <MusicPageInner />
+    </React.Suspense>
+  );
+}
+
+function MusicPageInner() {
   const { t } = useT();
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'youtube' ? 'youtube' : 'library';
+  const initialVideoId = searchParams.get('videoId') ?? undefined;
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [tracks, setTracks] = React.useState<TrackRecord[]>([]);
   const [playlists, setPlaylists] = React.useState<PlaylistRecord[]>([]);
   const [playlistItems, setPlaylistItems] = React.useState<PlaylistItemRecord[]>([]);
   const [selectedPlaylistId, setSelectedPlaylistId] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState('');
+  const [tab, setTab] = React.useState<'library' | 'youtube'>(initialTab);
   const [urlModalOpen, setUrlModalOpen] = React.useState(false);
   const [playlistModalOpen, setPlaylistModalOpen] = React.useState(false);
 
@@ -272,8 +287,10 @@ export default function MusicPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileInputRef}
+          {tab === 'library' && (
+            <>
+              <input
+                ref={fileInputRef}
             type="file"
             accept="audio/*"
             multiple
@@ -298,8 +315,22 @@ export default function MusicPage() {
             <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.music.newPlaylist}</span>
           </Button>
+            </>
+          )}
         </div>
       </div>
+
+      <Tabs value={tab} onValueChange={(value) => setTab(value as 'library' | 'youtube')}>
+        <TabsList>
+          <TabsTrigger value="library">{t.music.tabLibrary}</TabsTrigger>
+          <TabsTrigger value="youtube">{t.music.tabYoutube}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {tab === 'youtube' ? (
+        <YouTubeMusicSearch initialVideoId={initialVideoId} />
+      ) : (
+        <>
 
       {/* Playlists Row */}
       {playlists.length > 0 && (
@@ -518,6 +549,8 @@ export default function MusicPage() {
           )}
         </CardContent>
       </Card>
+        </>
+      )}
 
       {/* Add Direct Audio URL Modal */}
       <Dialog open={urlModalOpen} onOpenChange={setUrlModalOpen}>

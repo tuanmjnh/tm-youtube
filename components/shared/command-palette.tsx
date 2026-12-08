@@ -2,27 +2,61 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { Command } from 'cmdk';
 import {
   Download,
   FolderOpen,
   Home,
   Music,
+  Play,
   Search,
   Settings,
   Youtube,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Artwork } from '@/components/shared/artwork';
+import type { YouTubeSuggestResponse } from '@/modules/youtube/domain/types';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
+import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
 import { useUiStore } from '@/stores/ui-store';
+
+const SUGGEST_DEBOUNCE_MS = 300;
 
 export function CommandPalette() {
   const router = useRouter();
   const open = useUiStore((s) => s.commandOpen);
   const setOpen = useUiStore((s) => s.setCommandOpen);
-  const { t } = useT();
+  const { t, locale } = useT();
   const [query, setQuery] = React.useState('');
+  const [debounced, setDebounced] = React.useState('');
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim()), SUGGEST_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const trimmed = debounced;
+  const isDirectVideo = Boolean(parseYouTubeUrl(trimmed)?.videoId) || /^[a-zA-Z0-9_-]{11}$/.test(trimmed);
+
+  // The header search must find videos, not just app routes.
+  const { data: videoData, isFetching } = useQuery<YouTubeSuggestResponse>({
+    queryKey: ['youtube-suggest-palette', trimmed],
+    queryFn: async ({ signal }) => {
+      const res = await fetch(
+        `/api/youtube/suggest?q=${encodeURIComponent(trimmed)}&regionCode=${encodeURIComponent(
+          locale === 'vi' ? 'VN' : 'US'
+        )}`,
+        { signal }
+      );
+      if (!res.ok) throw new Error('Failed to load YouTube suggestions');
+      return res.json();
+    },
+    enabled: open && trimmed.length >= 2 && !isDirectVideo,
+    staleTime: 5 * 60_000,
+    retry: 0,
+  });
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -106,10 +140,10 @@ export function CommandPalette() {
                 <span>{t.nav.settings}</span>
               </Command.Item>
             </Command.Group>
-            {query.trim().length > 1 && (() => {
-              const trimmed = query.trim();
+            {trimmed.length > 1 && (() => {
               const ytMatch = parseYouTubeUrl(trimmed);
               const isHttp = trimmed.startsWith('http://') || trimmed.startsWith('https://');
+              const videos = videoData?.videos ?? [];
               return (
                 <Command.Group heading="Quick Actions" className="mt-1 px-2 py-1 text-[11px] font-medium text-muted-foreground">
                   {ytMatch?.videoId ? (
@@ -147,6 +181,37 @@ export function CommandPalette() {
                 </Command.Group>
               );
             })()}
+            {(isFetching || (videoData?.videos?.length ?? 0) > 0) && trimmed.length > 1 && !isDirectVideo && (
+              <Command.Group heading={t.youtube.matchingVideos} className="mt-1 px-2 py-1 text-[11px] font-medium text-muted-foreground">
+                {isFetching && (videoData?.videos?.length ?? 0) === 0 && (
+                  <p className="px-2 py-2 text-xs text-muted-foreground">{t.youtube.loadingMore}</p>
+                )}
+                {(videoData?.videos ?? []).map((video) => (
+                  <Command.Item
+                    key={video.videoId}
+                    value={`${video.videoId} ${video.title} ${video.channelTitle}`}
+                    keywords={[trimmed]}
+                    onSelect={() => navigate(youtubeWatchHref(video.videoId))}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
+                  >
+                    <Artwork
+                      src={video.thumbnailUrl}
+                      alt={video.title}
+                      kind="youtube"
+                      aspectRatio="video"
+                      className="w-14 shrink-0 rounded-[4px]"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 block text-[12px] font-medium">{video.title}</span>
+                      <span className="line-clamp-1 block text-[11px] text-muted-foreground">
+                        {video.channelTitle}
+                      </span>
+                    </span>
+                    <Play className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Command.Item>
+                ))}
+              </Command.Group>
+            )}
           </Command.List>
         </Command>
       </DialogContent>

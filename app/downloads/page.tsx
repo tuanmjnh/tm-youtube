@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
@@ -19,7 +18,6 @@ import {
   Search,
   Trash2,
   XCircle,
-  Youtube,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -77,7 +75,6 @@ import {
   evaluateTranscodeGuardrail,
   type RuntimeCapabilities,
 } from '@/modules/downloader/workers/extractorCapabilities';
-import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import {
   StandaloneVideoModal,
   type StandaloneVideoTarget,
@@ -160,6 +157,9 @@ function DownloadsPageInner() {
     const paramUrl = searchParams.get('url');
     if (!paramUrl) return;
     let active = true;
+    queueMicrotask(() => {
+      if (active) setUrlInput(paramUrl);
+    });
     const controller = new AbortController();
     inspectMediaSource(paramUrl, controller.signal)
       .then((result) => {
@@ -214,10 +214,6 @@ function DownloadsPageInner() {
   const queuedCount = jobs.filter((j) => j.status === 'queued' || j.status === 'paused').length;
   const completedCount = jobs.filter((j) => j.status === 'completed').length;
   const attentionCount = jobs.filter((j) => j.status === 'failed').length;
-
-  const ytTarget = descriptor?.policy.code === 'YOUTUBE_OFFICIAL_PLAYER_ONLY'
-    ? parseYouTubeUrl(descriptor.canonicalUrl)
-    : null;
 
   const selectedFormat = descriptor
     ? descriptor.formats.find((f) => f.id === selectedFormatId) ?? descriptor.formats[0]
@@ -313,7 +309,13 @@ function DownloadsPageInner() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">{descriptor.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    Provider: {descriptor.providerId} · Transport: {descriptor.transport}
+                    Provider: {descriptor.providerId}
+                    {descriptor.engine === 'client'
+                      ? ' (in this browser)'
+                      : descriptor.engine === 'server'
+                        ? ' (server)'
+                        : ''}{' '}
+                    · Transport: {descriptor.transport}
                   </p>
                 </div>
                 <StatusBadge
@@ -358,15 +360,6 @@ function DownloadsPageInner() {
                 </div>
               )}
 
-              {ytTarget?.videoId && (
-                <Button size="sm" variant="outline" asChild>
-                  <Link href={`/youtube/watch/${encodeURIComponent(ytTarget.videoId)}`}>
-                    <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Open in Official YouTube Player</span>
-                  </Link>
-                </Button>
-              )}
-
               {descriptor.capabilities.canDownload && descriptor.formats.length > 0 && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-border">
                   <div className="flex flex-wrap gap-1.5">
@@ -388,8 +381,7 @@ function DownloadsPageInner() {
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {descriptor.capabilities.canPlay &&
-                      descriptor.mediaType !== 'audio' &&
-                      !ytTarget && (
+                      descriptor.mediaType !== 'audio' && (
                         <Button
                           size="sm"
                           variant="outline"

@@ -75,7 +75,7 @@ export function GlobalAudioPlayer() {
           />
         </div>
 
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-[1440px] 2xl:max-w-[1800px] items-center justify-between gap-3">
           {/* Left: Artwork + Title */}
           <button
             type="button"

@@ -4,7 +4,6 @@ import {
   evaluateTranscodeGuardrail,
   getLicenseComplianceMatrix,
 } from '@/modules/downloader/workers/extractorCapabilities';
-import { WorkerRpcClient } from '@/modules/downloader/workers/workerRpcClient';
 import { attachStandaloneVideoSource } from '@/modules/video/playback/hlsVideoAdapter';
 
 describe('Standalone Video & Worker RPC Guardrails', () => {
@@ -18,26 +17,10 @@ describe('Standalone Video & Worker RPC Guardrails', () => {
     ).rejects.toThrow(/YOUTUBE_OFFICIAL_PLAYER_ONLY/);
   });
 
-  it('blocks YouTube URLs inside WorkerRpcClient.inspectInWorker before spawning a worker', async () => {
-    const client = new WorkerRpcClient();
-    await expect(
-      client.inspectInWorker('https://youtu.be/dQw4w9WgXcQ')
-    ).rejects.toThrow(/YOUTUBE_OFFICIAL_PLAYER_ONLY/);
-    client.terminate();
-  });
-
   it('evaluates runtime capabilities and mobile WASM memory guardrails accurately', () => {
     const caps = detectRuntimeCapabilities();
     expect(caps.recommendedMaxConcurrentWorkers).toBe(1);
     expect(typeof caps.hasJspi).toBe('boolean');
-
-    const youtubeCheck = evaluateTranscodeGuardrail({
-      sourceUrl: 'https://youtube.com/live/abc12345',
-      estimatedBytes: 1024,
-      capabilities: caps,
-    });
-    expect(youtubeCheck.allowed).toBe(false);
-    expect(youtubeCheck.reason).toBe('YOUTUBE_OFFICIAL_PLAYER_ONLY');
 
     const mobileLowMemCaps = {
       ...caps,
@@ -53,7 +36,15 @@ describe('Standalone Video & Worker RPC Guardrails', () => {
     expect(oversizeCheck.preferStreamCopy).toBe(true);
     expect(oversizeCheck.maxAllowedMb).toBe(128);
 
+    const youtubeSize = evaluateTranscodeGuardrail({
+      sourceUrl: 'https://youtube.com/watch?v=abc12345',
+      estimatedBytes: 1024,
+      capabilities: caps,
+    });
+    expect(youtubeSize.allowed).toBe(true);
+
     const matrix = getLicenseComplianceMatrix();
-    expect(matrix.every((entry) => entry.youtubeBlocked)).toBe(true);
+    expect(matrix.map((entry) => entry.id)).toEqual(['yt-dlp-wasm', 'ffmpeg-wasm']);
+    expect(matrix[0].status).toBe('active');
   });
 });

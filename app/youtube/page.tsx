@@ -1,54 +1,99 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, Play, Search, ShieldCheck, Youtube } from 'lucide-react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Loader2, ShieldCheck, Sparkles, Youtube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Artwork } from '@/components/shared/artwork';
 import { EmptyState } from '@/components/shared/empty-state';
+import { YouTubeCategoryChips } from '@/components/shared/youtube/youtube-category-chips';
+import { YouTubeNoticeBadges } from '@/components/shared/youtube/youtube-notice-badges';
+import { YouTubeResultsSkeleton } from '@/components/shared/youtube/youtube-results-skeleton';
+import { YouTubeSearchAutocomplete } from '@/components/shared/youtube/youtube-search-autocomplete';
+import { YouTubeVideoCard } from '@/components/shared/youtube/youtube-video-card';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
-import type { YouTubeSearchResponse } from '@/modules/youtube/services/youtubeCatalog';
+import type {
+  YouTubeCategoriesResponse,
+  YouTubeSearchResponse,
+} from '@/modules/youtube/domain/types';
+import { YOUTUBE_REGION_BY_LOCALE, youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
+
+const PAGE_SIZE = 20;
 
 function YouTubeDiscoveryInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t } = useT();
+  const { t, locale } = useT();
+  const regionCode = YOUTUBE_REGION_BY_LOCALE[locale];
   const initialQ = searchParams.get('q') ?? '';
   const [inputValue, setInputValue] = React.useState(initialQ);
   const [activeQuery, setActiveQuery] = React.useState(initialQ);
+  const [categoryId, setCategoryId] = React.useState<string | null>(null);
 
-  const { data, isLoading, error } = useQuery<YouTubeSearchResponse>({
-    queryKey: ['youtube-search', activeQuery],
-    queryFn: async () => {
-      const res = await fetch(`/api/youtube/search?q=${encodeURIComponent(activeQuery)}`);
-      if (!res.ok) throw new Error('Failed to load YouTube results');
+  const { data: categories } = useQuery<YouTubeCategoriesResponse>({
+    queryKey: ['youtube-categories', regionCode],
+    queryFn: async ({ signal }) => {
+      const res = await fetch(`/api/youtube/categories?regionCode=${regionCode}`, { signal });
+      if (!res.ok) throw new Error('Failed to load YouTube categories');
       return res.json();
     },
+    staleTime: 60 * 60_000,
+    retry: 0,
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const val = inputValue.trim();
-    if (!val) {
+  const isSearch = activeQuery.length > 0;
+  const { data, isLoading, error, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useInfiniteQuery<YouTubeSearchResponse>({
+      queryKey: ['youtube-feed', isSearch ? activeQuery : 'home', categoryId, regionCode],
+      initialPageParam: undefined as string | undefined,
+      queryFn: async ({ pageParam, signal }) => {
+        const params = new URLSearchParams({ regionCode, maxResults: String(PAGE_SIZE) });
+        if (categoryId) params.set('videoCategoryId', categoryId);
+        if (typeof pageParam === 'string') params.set('pageToken', pageParam);
+        const endpoint = isSearch ? '/api/youtube/search' : '/api/youtube/home';
+        if (isSearch) params.set('q', activeQuery);
+        const res = await fetch(`${endpoint}?${params.toString()}`, { signal });
+        if (!res.ok) throw new Error('Failed to load YouTube results');
+        return res.json();
+      },
+      getNextPageParam: (lastPage) => lastPage.nextPageToken,
+    });
+
+  const items = React.useMemo(
+    () => data?.pages.flatMap((page) => page.items) ?? [],
+    [data]
+  );
+  const firstPage = data?.pages[0];
+
+  const handleSubmit = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
       setActiveQuery('');
+      setInputValue('');
+      router.replace('/youtube');
       return;
     }
 
-    const parsed = parseYouTubeUrl(val);
+    const parsed = parseYouTubeUrl(trimmed);
     if (parsed?.videoId) {
-      router.push(`/youtube/watch/${encodeURIComponent(parsed.videoId)}`);
+      router.push(youtubeWatchHref(parsed.videoId));
       return;
     }
-    if (/^[a-zA-Z0-9_-]{11}$/.test(val)) {
-      router.push(`/youtube/watch/${encodeURIComponent(val)}`);
+    if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+      router.push(youtubeWatchHref(trimmed));
       return;
     }
-    setActiveQuery(val);
+    setInputValue(trimmed);
+    setActiveQuery(trimmed);
+    router.replace(`/youtube?q=${encodeURIComponent(trimmed)}`);
   };
+
+  const noticeText = firstPage?.notice
+    ? firstPage.errorCode === 'YOUTUBE_API_KEY_MISSING'
+      ? t.youtube.noticeApiKeyMissing
+      : t.youtube.noticeCuratedFallback
+    : undefined;
 
   return (
     <div className="space-y-4">
@@ -61,122 +106,97 @@ function YouTubeDiscoveryInner() {
             {t.youtube.subtitle}
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 rounded-[6px] border border-border bg-card px-2.5 py-1 text-[11px] text-muted-foreground">
-          <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>{t.youtube.isolatedBadge}</span>
+        <YouTubeNoticeBadges
+          items={[
+            {
+              id: 'policy',
+              icon: ShieldCheck,
+              label: t.youtube.isolatedLabel,
+              title: t.youtube.isolatedBadge,
+              description: t.youtube.policyNotice,
+            },
+            ...(noticeText
+              ? [
+                  {
+                    id: 'source',
+                    icon: Youtube,
+                    label: t.youtube.noticeLabel,
+                    title: noticeText,
+                    description: t.youtube.exploreDesc,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </div>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          handleSubmit(inputValue);
+        }}
+        role="search"
+      >
+        <YouTubeSearchAutocomplete
+          value={inputValue}
+          onValueChange={setInputValue}
+          onSubmit={handleSubmit}
+          onSelectVideo={(video) => router.push(youtubeWatchHref(video.videoId))}
+          regionCode={regionCode}
+        />
+      </form>
+
+      <YouTubeCategoryChips
+        categories={categories?.items ?? []}
+        selectedId={categoryId}
+        onSelect={(id) => setCategoryId(id)}
+        allLabel={t.youtube.categoryAll}
+      />
+
+      <div className="flex items-center gap-2">
+        <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">
+            {isSearch
+              ? `${t.youtube.resultsFor} “${activeQuery}”`
+              : t.youtube.exploreHeading}
+          </h2>
+          {!isSearch && (
+            <p className="text-[11px] text-muted-foreground">{t.youtube.exploreDesc}</p>
+          )}
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <Input
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder={t.youtube.searchPlaceholder}
-            aria-label={t.youtube.searchPlaceholder}
-            className="pl-8"
-          />
-        </div>
-        <Button type="submit">
-          <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{t.youtube.searchWatch}</span>
-        </Button>
-      </form>
-
-      {data?.notice && (
-        <div className="rounded-[8px] border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-          {data.notice}
-        </div>
-      )}
-
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="overflow-hidden rounded-[12px] border border-border bg-card p-3 space-y-2.5 animate-pulse"
-            >
-              <div className="aspect-video w-full rounded-[8px] bg-muted" />
-              <div className="h-4 w-3/4 rounded bg-muted" />
-              <div className="h-3 w-1/2 rounded bg-muted" />
-            </div>
-          ))}
-        </div>
+        <YouTubeResultsSkeleton count={8} />
       ) : error ? (
-        <EmptyState
-          icon={Youtube}
-          title={t.youtube.errorTitle}
-          description={t.youtube.errorDesc}
-        />
-      ) : !data?.items.length ? (
-        <EmptyState
-          icon={Youtube}
-          title={t.youtube.emptyTitle}
-          description={t.youtube.emptyDesc}
-        />
+        <EmptyState icon={Youtube} title={t.youtube.errorTitle} description={t.youtube.errorDesc} />
+      ) : items.length === 0 ? (
+        <EmptyState icon={Youtube} title={t.youtube.emptyTitle} description={t.youtube.emptyDesc} />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.items.map((video) => (
-            <div
-              key={video.videoId}
-              className="group flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25"
-            >
-              <Link
-                href={`/youtube/watch/${encodeURIComponent(video.videoId)}`}
-                className="relative block"
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {items.map((video) => (
+              <YouTubeVideoCard key={video.videoId} video={video} />
+            ))}
+          </div>
+
+          {hasNextPage && (
+            <div className="flex justify-center pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void fetchNextPage()}
+                disabled={isFetchingNextPage}
               >
-                <Artwork
-                  src={video.thumbnailUrl}
-                  alt={video.title}
-                  kind="youtube"
-                  aspectRatio="video"
-                  size="full"
-                  className="rounded-none border-0 border-b border-border"
-                >
-                  {video.durationLabel && (
-                    <span className="absolute bottom-2 right-2 rounded-[4px] bg-black/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white tabular-nums">
-                      {video.durationLabel}
-                    </span>
-                  )}
-                </Artwork>
-              </Link>
-
-              <div className="flex flex-1 flex-col justify-between p-3 gap-3">
-                <div>
-                  <Link
-                    href={`/youtube/watch/${encodeURIComponent(video.videoId)}`}
-                    className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground hover:text-primary transition-colors"
-                  >
-                    {video.title}
-                  </Link>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {video.channelTitle} · {video.publishedAt}
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-border">
-                  <Button size="xs" asChild>
-                    <Link href={`/youtube/watch/${encodeURIComponent(video.videoId)}`}>
-                      <Play className="h-3 w-3" aria-hidden="true" />
-                      <span>{t.youtube.watch}</span>
-                    </Link>
-                  </Button>
-                  <Button size="xs" variant="ghost" asChild>
-                    <a
-                      href={`https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span>YouTube</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  </Button>
-                </div>
-              </div>
+                {isFetchingNextPage && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                )}
+                <span>{isFetchingNextPage ? t.youtube.loadingMore : t.youtube.loadMore}</span>
+              </Button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -184,7 +204,9 @@ function YouTubeDiscoveryInner() {
 
 export default function YouTubePage() {
   return (
-    <React.Suspense fallback={<div className="p-4 text-xs text-muted-foreground">Loading YouTube viewer...</div>}>
+    <React.Suspense
+      fallback={<div className="p-4 text-xs text-muted-foreground">Loading YouTube viewer...</div>}
+    >
       <YouTubeDiscoveryInner />
     </React.Suspense>
   );
