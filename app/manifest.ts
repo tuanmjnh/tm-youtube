@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'tm-youtube — Media Hub',
     short_name: 'TM YouTube',
     description:
-      'Local-first PWA media hub combining official YouTube viewing, independent Music playback, and policy-aware OPFS downloads.',
+      'Local-first PWA media hub: browse and watch YouTube, listen to audio in-app, and download permitted media into OPFS.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
