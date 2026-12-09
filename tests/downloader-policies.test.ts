@@ -116,5 +116,12 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
       canExport: true,
       canDeleteFile: true,
     });
+
+    // yt-dlp-wasm cannot abort: a client job keeps downloading after abort, so "pause"
+    // would silently throw the bytes away. Cancel stays (it discards the result).
+    expect(getDownloadJobCapabilities({ ...baseJob, engine: 'client' })).toMatchObject({
+      canPause: false,
+      canCancel: true,
+    });
   });
 });

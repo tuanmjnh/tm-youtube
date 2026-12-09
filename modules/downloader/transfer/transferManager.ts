@@ -88,7 +88,8 @@ export function getDownloadJobCapabilities(job: DownloadJobRecord): DownloadJobC
   const isCompleted = job.status === 'completed';
 
   return {
-    canPause: isDownloading,
+    // yt-dlp-wasm has no abort API, so pausing a client job only discards the finished buffer.
+    canPause: isDownloading && job.engine !== 'client',
     canResume: (isPausedOrInterrupted || job.status === 'queued' || job.status === 'ready') && !isCompleted,
     canCancel: isDownloading || job.status === 'queued' || job.status === 'paused',
     canRetry: job.status === 'failed' || job.status === 'canceled',
@@ -106,7 +107,10 @@ export async function reconcileInterruptedJobs(): Promise<void> {
         await db.downloadJobs.update(job.id, {
           status: 'paused',
           lastErrorCode: 'INTERRUPTED_BY_RELOAD',
-          lastErrorMessage: 'Transfer paused when app closed. Resume to continue.',
+          lastErrorMessage:
+            job.engine === 'client'
+              ? 'In-browser download stopped when the app closed. Resume restarts it.'
+              : 'Transfer paused when app closed. Resume to continue.',
           updatedAt: now,
         });
       }
