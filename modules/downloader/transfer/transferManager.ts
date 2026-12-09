@@ -13,6 +13,11 @@ import {
 } from '@/storage/opfs/opfsStorage';
 import { evaluateSourcePolicy } from '../policies/policyRegistry';
 import { resolveHlsSegments } from '../providers/hlsProvider';
+import {
+  detectRuntimeCapabilities,
+  evaluateTranscodeGuardrail,
+  type RuntimeCapabilities,
+} from '../workers/extractorCapabilities';
 import type {
   DownloadJobCapabilities,
   MediaFormatDescriptor,
@@ -242,6 +247,42 @@ export function shouldFallbackToServer(err: unknown): boolean {
   return !(err instanceof DOMException && (err.name === 'AbortError' || err.name === 'QuotaExceededError'));
 }
 
+/**
+ * yt-dlp-wasm returns the finished file as one buffer before OPFS sees it, so an
+ * oversized client job is an OOM risk; those jobs go to the server route instead.
+ * shortcut: the guard is only as good as the extractor's size hint — YouTube rarely
+ * reports filesize for the merged best format, so those jobs still run in-tab and
+ * rely on the catch-block fallback; extend to a duration×bitrate estimate if OOM
+ * reports appear.
+ */
+export function shouldRunClientTransfer(
+  job: Pick<DownloadJobRecord, 'totalBytes'>,
+  capabilities: RuntimeCapabilities
+): { run: boolean; maxAllowedMb: number; reason?: string } {
+  const guard = evaluateTranscodeGuardrail({
+    estimatedBytes: job.totalBytes ?? 0,
+    capabilities,
+  });
+  return {
+    run: guard.allowed,
+    maxAllowedMb: guard.maxAllowedMb,
+    // The shared guardrail's reason is about exporting from OPFS; here we downgrade instead.
+    reason: guard.allowed
+      ? undefined
+      : `File is larger than this device's ${guard.maxAllowedMb} MB in-browser limit; using the server instead.`,
+  };
+}
+
+/** A client job's sourceUrl is the canonical URL; the server route needs its own query form. */
+async function switchJobToServer(job: DownloadJobRecord) {
+  await db.downloadJobs.update(job.id, {
+    engine: 'server',
+    sourceUrl: `/api/downloader/fetch?url=${encodeURIComponent(job.sourceUrl)}&format=${encodeURIComponent(job.formatId)}`,
+    resumeData: { acceptsRanges: false, nextByteOffset: 0 },
+    updatedAt: Date.now(),
+  });
+}
+
 async function markTransferError(jobId: string, err: unknown) {
   if (err instanceof DOMException && err.name === 'AbortError') {
     const current = await db.downloadJobs.get(jobId);
@@ -279,6 +320,14 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
       updatedAt: Date.now(),
     });
     emitChange();
+    return;
+  }
+
+  const guard = shouldRunClientTransfer(job, detectRuntimeCapabilities());
+  if (!guard.run) {
+    await switchJobToServer(job);
+    const downgraded = await db.downloadJobs.get(job.id).catch(() => undefined);
+    if (downgraded) void runProgressiveTransfer(downgraded);
     return;
   }
 
@@ -356,12 +405,7 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
     // server route once instead of failing it.
     if (!controller.signal.aborted && shouldFallbackToServer(err)) {
       console.warn('yt-dlp in-browser download failed, retrying on the server:', err);
-      await db.downloadJobs.update(job.id, {
-        engine: 'server',
-        sourceUrl: `/api/downloader/fetch?url=${encodeURIComponent(job.sourceUrl)}&format=${encodeURIComponent(job.formatId)}`,
-        resumeData: { acceptsRanges: false, nextByteOffset: 0 },
-        updatedAt: Date.now(),
-      });
+      await switchJobToServer(job);
       fallbackToServer = true;
     } else {
       await markTransferError(job.id, err);
