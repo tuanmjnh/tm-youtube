@@ -2,6 +2,7 @@ import { db, type TrackRecord } from '@/storage/db/mediaDb';
 import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { createOpfsObjectUrl } from '@/storage/opfs/opfsStorage';
 import { usePlayerStore, type RepeatMode } from '@/stores/player-store';
+import { pruneHistory } from './historyMaintenance';
 
 /**
  * Persistent singleton audio playback service.
@@ -214,9 +215,10 @@ class AudioPlaybackService {
         await this.audio.play();
         const now = Date.now();
         await db.tracks.update(track.id, { lastPlayedAt: now }).catch(() => undefined);
+        // Keyed by track so replaying a song bumps it instead of stacking duplicate rows.
         await db.history
           .put({
-            id: `hist_${now}_${track.id}`,
+            id: `hist_${track.id}`,
             trackId: track.id,
             title: track.title,
             artist: track.artist,
@@ -224,6 +226,7 @@ class AudioPlaybackService {
             positionSeconds: startAtSeconds,
           })
           .catch(() => undefined);
+        await pruneHistory().catch(() => undefined);
       } catch {
         usePlayerStore.getState().patchState({
           status: 'paused',
