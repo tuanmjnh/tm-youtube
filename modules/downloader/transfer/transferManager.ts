@@ -330,6 +330,7 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
   const guard = shouldRunClientTransfer(job, detectRuntimeCapabilities());
   if (!guard.run) {
     await switchJobToServer(job);
+    emitChange();
     const downgraded = await db.downloadJobs.get(job.id).catch(() => undefined);
     if (downgraded) void runProgressiveTransfer(downgraded);
     return;
