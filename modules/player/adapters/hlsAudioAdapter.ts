@@ -6,6 +6,19 @@ export function isHlsSource(track: TrackRecord): boolean {
   return track.sourceType === 'hls-audio' || track.url?.toLowerCase().includes('.m3u8') === true;
 }
 
+/**
+ * hls.js picks the muxed variant when handed a master playlist, so an <audio> element would
+ * still download video segments. Pick the DEFAULT audio rendition from the master instead.
+ * Returns the original URL for media playlists, and when the master has no separate audio group.
+ */
+export function pickAudioRenditionUrl(master: string, fallback: string): string {
+  if (!master.includes('#EXT-X-STREAM-INF')) return fallback;
+  const tags = master.split(/\r?\n/).filter((line) => line.startsWith('#EXT-X-MEDIA:'));
+  const audio = tags.filter((line) => /TYPE=AUDIO/.test(line));
+  const preferred = audio.find((line) => /(^|,)DEFAULT=YES(,|$)/.test(line)) ?? audio[0];
+  return preferred?.match(/URI="([^"]+)"/)?.[1] ?? fallback;
+}
+
 export interface HlsAudioEngine {
   play(): Promise<void>;
   pause(): void;
@@ -46,17 +59,26 @@ export async function createHlsAudioEngine(
   const Hls = await loadHls();
   let detachNative = false;
   let hls: InstanceType<typeof Hls> | null = null;
+  const sourceUrl = track.url as string;
 
   if (Hls.isSupported()) {
+    let url = sourceUrl;
+    try {
+      // CORS-less masters just fall through to the master URL.
+      const master = await fetch(sourceUrl).then((res) => (res.ok ? res.text() : ''));
+      url = pickAudioRenditionUrl(master, sourceUrl);
+    } catch {
+      // Keep the master URL; hls.js will still play, possibly with muxed segments.
+    }
     hls = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 30 });
     hls.on(Hls.Events.MANIFEST_PARSED, () => emit({ type: 'status', status: 'loading' }));
     hls.on(Hls.Events.ERROR, (_event, data) => {
       if (data.fatal) fail(`HLS audio failed: ${data.details ?? data.type ?? 'unknown'}`);
     });
-    hls.loadSource(track.url as string);
+    hls.loadSource(url);
     hls.attachMedia(audio);
   } else if (audio.canPlayType('application/vnd.apple.mpegurl')) {
-    audio.src = track.url as string;
+    audio.src = sourceUrl;
     detachNative = true;
   } else {
     fail('HLS audio is not supported in this browser.');
