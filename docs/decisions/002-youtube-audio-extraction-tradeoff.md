@@ -13,6 +13,7 @@ YouTube resources are discovery/viewing only, through the official player:
 - Video viewing uses the visible YouTube Embedded Player. No raw stream extraction, no proxying, no audio-track isolation, no hidden or background playback.
 - Music listening leaves the app: the watch page links to `https://music.youtube.com/watch?v=…`.
 - The generic downloader blocks the whole YouTube host family (`youtube.com`, `youtu.be`, `m.`, `music.`, `gaming.`) in `modules/downloader/policies/policyRegistry.ts` before any provider is dispatched. `tests/downloader-policies.test.ts` asserts the block.
+- Jobs queued before the gate fail on resume/retry instead of reaching the extractor, and a finished YouTube audio job is never promoted to a Music track (`shouldCreateAudioTrack`).
 - The Music library only accepts permitted non-YouTube audio (local files, direct permitted URLs, podcast RSS/HLS). There is no YouTube search tab and no save-audio action in Music.
 
 Consequences:

@@ -1,7 +1,7 @@
 import type { MediaSourceDescriptor, ProviderCapabilities, SourceProvider } from '../domain/types';
 
 /**
- * Resolves pages that are not direct media files (YouTube, Vimeo, SoundCloud, 1000+ sites)
+ * Resolves pages that are not direct media files (Vimeo, SoundCloud, 1000+ sites)
  * through the yt-dlp extractor: in the browser when JSPI is available, else server-side.
  */
 // Direct media files are handled by DirectHttpProvider; everything else is a page to extract.

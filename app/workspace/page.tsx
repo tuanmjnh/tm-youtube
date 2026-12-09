@@ -24,7 +24,11 @@ import { JobStatusBadge } from '@/components/shared/status-badge';
 import { EmptyState } from '@/components/shared/empty-state';
 import { formatBytes, formatDuration, formatRelativeDate } from '@/lib/formatters';
 import { db, type DownloadJobRecord, type TrackRecord, type YouTubeBookmarkRecord } from '@/storage/db/mediaDb';
-import { ensureAudioTrack, isAudioDownload } from '@/modules/downloader/transfer/transferManager';
+import {
+  ensureAudioTrack,
+  isAudioDownload,
+  shouldCreateAudioTrack,
+} from '@/modules/downloader/transfer/transferManager';
 import { getStorageSummary, type StorageSummary } from '@/storage/opfs/opfsStorage';
 import {
   StandaloneVideoModal,
@@ -315,7 +319,10 @@ export default function WorkspacePage() {
                     !isAudioDownload(job) &&
                     (job.outputMimeType?.startsWith('video/') ||
                       /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(job.outputName));
-                  const isPlayable = job.status === 'completed' && Boolean(job.opfsKey);
+                  const isPlayable =
+                    job.status === 'completed' &&
+                    Boolean(job.opfsKey) &&
+                    (isVideo || shouldCreateAudioTrack(job));
                   return (
                     <div
                       key={job.id}

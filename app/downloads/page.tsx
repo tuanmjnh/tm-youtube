@@ -70,6 +70,7 @@ import {
   pauseDownload,
   retryDownload,
   setWakeLockPreference,
+  shouldCreateAudioTrack,
   startDownload,
   subscribeTransferUpdates,
 } from '@/modules/downloader/transfer/transferManager';
@@ -507,7 +508,7 @@ function DownloadsPageInner() {
                               <span>{t.video.playVideo}</span>
                             </Button>
                           )}
-                        {job.status === 'completed' && job.opfsKey && isAudioDownload(job) && (
+                        {job.status === 'completed' && job.opfsKey && shouldCreateAudioTrack(job) && (
                           <Button
                             size="xs"
                             variant="outline"

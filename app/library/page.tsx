@@ -21,7 +21,12 @@ import {
   type TrackRecord,
   type YouTubeBookmarkRecord,
 } from '@/storage/db/mediaDb';
-import { ensureAudioTrack, exportDownloadToDevice, isAudioDownload } from '@/modules/downloader/transfer/transferManager';
+import {
+  ensureAudioTrack,
+  exportDownloadToDevice,
+  isAudioDownload,
+  shouldCreateAudioTrack,
+} from '@/modules/downloader/transfer/transferManager';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import {
   StandaloneVideoModal,
@@ -186,7 +191,7 @@ export default function LibraryPage() {
                           label={file.exportedToDevice ? t.downloads.savedToDevice : t.downloads.storedInApp}
                           tone={file.exportedToDevice ? 'neutral' : 'success'}
                         />
-                        {isAudioDownload(file) && file.opfsKey && (
+                        {shouldCreateAudioTrack(file) && file.opfsKey && (
                           <Button
                             size="xs"
                             onClick={async () => {

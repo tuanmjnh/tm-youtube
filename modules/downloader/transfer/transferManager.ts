@@ -435,6 +435,19 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
 }
 
 async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: string[]): Promise<void> {
+  // Legacy jobs queued before the policy gate must not resume through the extractor.
+  if (isYouTubeUrl(job.sourceUrl)) {
+    await db.downloadJobs.update(job.id, {
+      status: 'failed',
+      lastErrorCode: 'YOUTUBE_OFFICIAL_PLAYER_ONLY',
+      lastErrorMessage:
+        'YouTube content is only available through the official YouTube player. Extraction and download are not supported.',
+      updatedAt: Date.now(),
+    });
+    emitChange();
+    return;
+  }
+
   if (job.providerId === 'yt-dlp' && job.engine === 'client') {
     return runClientYtDlpTransfer(job);
   }

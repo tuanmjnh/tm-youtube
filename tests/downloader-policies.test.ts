@@ -17,6 +17,8 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
       'https://m.youtube.com/watch?v=aqz-KE-bpKQ',
       'https://music.youtube.com/watch?v=aqz-KE-bpKQ',
       'https://gaming.youtube.com/watch?v=aqz-KE-bpKQ',
+      // Root-zone trailing dot must not slip past the host match.
+      'https://www.youtube.com./watch?v=aqz-KE-bpKQ',
     ]) {
       const res = evaluateSourcePolicy(url);
       expect(res.allowed, url).toBe(false);
@@ -74,6 +76,17 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
         sourceUrl: 'https://cdn.example.org/episode.mp3',
       })
     ).toBe(true);
+    // Server-engine jobs store the target inside the fetch proxy's url param.
+    expect(
+      shouldCreateAudioTrack({
+        audioOnly: true,
+        outputMimeType: 'audio/webm',
+        outputName: 'song.webm',
+        sourceUrl: `/api/downloader/fetch?url=${encodeURIComponent(
+          'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
+        )}`,
+      })
+    ).toBe(false);
   });
 
   it('blocks encrypted HLS manifests while allowing METHOD=NONE or unencrypted VOD', () => {

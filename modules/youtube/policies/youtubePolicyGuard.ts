@@ -10,14 +10,19 @@ const YOUTUBE_HOSTS = new Set([
 ]);
 
 export function isYouTubeHost(hostname: string): boolean {
-  const normalized = hostname.toLowerCase().trim();
+  // Root-zone trailing dots resolve to the same host; strip before matching.
+  const normalized = hostname.toLowerCase().trim().replace(/\.$/, '');
   if (YOUTUBE_HOSTS.has(normalized)) return true;
   return normalized.endsWith('.youtube.com') || normalized.endsWith('.youtube-nocookie.com');
 }
 
 export function isYouTubeUrl(rawUrl: string): boolean {
   try {
-    const parsed = new URL(rawUrl.trim());
+    const parsed = new URL(rawUrl.trim(), 'http://localhost');
+    // Server-engine jobs store the real target inside the fetch proxy's `url` param.
+    if (parsed.pathname === '/api/downloader/fetch') {
+      return isYouTubeUrl(parsed.searchParams.get('url') ?? '');
+    }
     return isYouTubeHost(parsed.hostname);
   } catch {
     return false;
