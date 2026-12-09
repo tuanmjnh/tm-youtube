@@ -12,8 +12,10 @@ export function createHtmlVideoAdapter(): PlaybackAdapter {
   let videoEl: HTMLVideoElement | null = null;
   let session: AttachedVideoSession | null = null;
   let objectUrl: string | null = null;
+  let destroyed = false;
 
   const cleanup = () => {
+    destroyed = true;
     session?.destroy();
     session = null;
     videoEl?.pause();
@@ -36,6 +38,7 @@ export function createHtmlVideoAdapter(): PlaybackAdapter {
       const target = source.target;
 
       cleanup();
+      destroyed = false;
 
       const wrapper = document.createElement('div');
       wrapper.className = 'aspect-video w-full';
@@ -47,31 +50,42 @@ export function createHtmlVideoAdapter(): PlaybackAdapter {
       host.appendChild(wrapper);
       videoEl = video;
 
-      video.addEventListener('playing', () => emit({ type: 'status', status: 'playing' }));
-      video.addEventListener('pause', () => emit({ type: 'status', status: 'paused' }));
-      video.addEventListener('waiting', () => emit({ type: 'status', status: 'buffering' }));
-      video.addEventListener('ended', () => emit({ type: 'status', status: 'ended' }));
-      video.addEventListener('timeupdate', () =>
+      const emitProgress = () =>
         emit({
           type: 'progress',
           positionSeconds: video.currentTime || 0,
           durationSeconds: Number.isFinite(video.duration) ? video.duration : 0,
-        })
-      );
+        });
+
+      video.addEventListener('loadedmetadata', emitProgress);
+      video.addEventListener('durationchange', emitProgress);
+      video.addEventListener('playing', () => emit({ type: 'status', status: 'playing' }));
+      video.addEventListener('pause', () => emit({ type: 'status', status: 'paused' }));
+      video.addEventListener('waiting', () => emit({ type: 'status', status: 'buffering' }));
+      video.addEventListener('ended', () => emit({ type: 'status', status: 'ended' }));
+      video.addEventListener('timeupdate', emitProgress);
 
       let src = target.src;
       if (!src && target.opfsKey) {
         const url = await createOpfsObjectUrl(target.opfsKey);
+        if (destroyed) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
         objectUrl = url;
         src = url ?? undefined;
       }
       if (!src) throw new Error('Video source is unavailable.');
+      if (destroyed) return;
 
       session = await attachStandaloneVideoSource(video, {
         src,
         isHls: target.isHls ?? src.includes('.m3u8'),
         onError: (message) => emit({ type: 'error', message }),
       });
+      if (destroyed) {
+        cleanup();
+      }
     },
 
     async play() {

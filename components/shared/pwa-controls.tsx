@@ -191,7 +191,13 @@ export function ServiceWorkerRegistrar() {
       if (typeof caches !== 'undefined') {
         void caches
           .keys()
-          .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+          .then((keys) =>
+            Promise.all(
+              keys
+                .filter((key) => key.startsWith('tm-youtube-shell-'))
+                .map((key) => caches.delete(key))
+            )
+          )
           .catch(() => undefined);
       }
       return;

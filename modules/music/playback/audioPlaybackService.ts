@@ -1,7 +1,6 @@
 import { db, type TrackRecord } from '@/storage/db/mediaDb';
 import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { createOpfsObjectUrl } from '@/storage/opfs/opfsStorage';
-import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { usePlayerStore, type RepeatMode } from '@/stores/player-store';
 import { pruneHistory } from './historyMaintenance';
 
@@ -18,6 +17,22 @@ class AudioPlaybackService {
   private initialized = false;
   private expectingAutoplay = false;
   private localFilesCache = new Map<string, File>();
+  private restoreHandler: ((track: TrackRecord) => void) | null = null;
+  private pendingRestoreTrack: TrackRecord | null = null;
+
+  setRestoreHandler(handler: ((track: TrackRecord) => void) | null): void {
+    this.restoreHandler = handler;
+    if (
+      handler &&
+      this.pendingRestoreTrack &&
+      !usePlayerStore.getState().sourceKind &&
+      !usePlayerStore.getState().currentSource
+    ) {
+      const track = this.pendingRestoreTrack;
+      this.pendingRestoreTrack = null;
+      handler(track);
+    }
+  }
 
   registerLocalFile(trackId: string, file: File): void {
     this.localFilesCache.set(trackId, file);
@@ -31,12 +46,16 @@ class AudioPlaybackService {
     audio.preload = 'metadata';
     this.audio = audio;
 
+    const isAudioActive = () => usePlayerStore.getState().sourceKind === 'audio';
+
     audio.addEventListener('loadstart', () => {
+      if (!isAudioActive()) return;
       if (this.expectingAutoplay) {
         usePlayerStore.getState().patchState({ status: 'loading', lastError: null });
       }
     });
     audio.addEventListener('loadedmetadata', () => {
+      if (!isAudioActive()) return;
       const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
       const patch: Partial<ReturnType<typeof usePlayerStore.getState>> = {
         durationSeconds: dur,
@@ -47,16 +66,19 @@ class AudioPlaybackService {
       usePlayerStore.getState().patchState(patch);
     });
     audio.addEventListener('waiting', () => {
+      if (!isAudioActive()) return;
       if (!audio.paused) {
         usePlayerStore.getState().patchState({ status: 'buffering' });
       }
     });
     audio.addEventListener('playing', () => {
+      if (!isAudioActive()) return;
       this.expectingAutoplay = false;
       usePlayerStore.getState().patchState({ status: 'playing', lastError: null });
       this.syncMediaSessionState('playing');
     });
     audio.addEventListener('pause', () => {
+      if (!isAudioActive()) return;
       const current = usePlayerStore.getState().status;
       if (current !== 'ended' && current !== 'error') {
         usePlayerStore.getState().patchState({ status: 'paused' });
@@ -65,11 +87,13 @@ class AudioPlaybackService {
       void this.persistPlaybackState(true);
     });
     audio.addEventListener('durationchange', () => {
+      if (!isAudioActive()) return;
       const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
       usePlayerStore.getState().patchState({ durationSeconds: dur });
       this.syncMediaSessionPosition();
     });
     audio.addEventListener('timeupdate', () => {
+      if (!isAudioActive()) return;
       const pos = audio.currentTime || 0;
       usePlayerStore.getState().patchState({ positionSeconds: pos });
       const now = Date.now();
@@ -80,9 +104,11 @@ class AudioPlaybackService {
       }
     });
     audio.addEventListener('ended', () => {
+      if (!isAudioActive()) return;
       void this.handleTrackEnded();
     });
     audio.addEventListener('error', () => {
+      if (!isAudioActive()) return;
       usePlayerStore.getState().patchState({
         status: 'error',
         lastError: 'Unable to play this audio source. Verify file availability or network connection.',
@@ -114,9 +140,11 @@ class AudioPlaybackService {
         ? await db.tracks.get(saved.currentTrackId)
         : undefined;
 
+      const storeState = usePlayerStore.getState();
+      const otherSourceActive = Boolean(storeState.sourceKind || storeState.currentSource);
+
       usePlayerStore.getState().patchState({
         currentTrack: currentTrack ?? null,
-        positionSeconds: saved.positionSeconds ?? 0,
         volume: saved.volume ?? 0.9,
         muted: saved.muted ?? false,
         repeat: saved.repeat ?? 'off',
@@ -124,11 +152,25 @@ class AudioPlaybackService {
         queueIds: saved.queueTrackIds ?? [],
         originalQueueIds: saved.originalQueueTrackIds ?? [],
         queueIndex: saved.queueIndex ?? -1,
-        status: currentTrack ? 'paused' : 'idle',
+        ...(!otherSourceActive
+          ? {
+              positionSeconds: saved.positionSeconds ?? 0,
+              durationSeconds: currentTrack?.durationSeconds ?? 0,
+              status: currentTrack ? 'paused' : 'idle',
+            }
+          : {}),
       });
 
-      if (currentTrack) {
+      if (currentTrack && !otherSourceActive) {
         await this.loadTrackSource(currentTrack, saved.positionSeconds ?? 0, false);
+        const afterState = usePlayerStore.getState();
+        if (!afterState.sourceKind && !afterState.currentSource) {
+          if (this.restoreHandler) {
+            this.restoreHandler(currentTrack);
+          } else {
+            this.pendingRestoreTrack = currentTrack;
+          }
+        }
       }
     } catch {
       // Ignore restore errors
@@ -192,11 +234,14 @@ class AudioPlaybackService {
     const resolvedUrl = await this.resolvePlayableUrl(track);
     if (!resolvedUrl) {
       this.expectingAutoplay = false;
-      usePlayerStore.getState().patchState({
-        currentTrack: track,
-        status: 'error',
-        lastError: 'Local audio file is no longer cached in this browser session.',
-      });
+      const activeKind = usePlayerStore.getState().sourceKind;
+      if (autoplay || !activeKind || activeKind === 'audio') {
+        usePlayerStore.getState().patchState({
+          currentTrack: track,
+          status: 'error',
+          lastError: 'Local audio file is no longer cached in this browser session.',
+        });
+      }
       return;
     }
 
@@ -233,16 +278,44 @@ class AudioPlaybackService {
     }
   }
 
-  async playTrack(track: TrackRecord, queue?: TrackRecord[]): Promise<void> {
+  async playTrack(
+    track: TrackRecord,
+    queue?: TrackRecord[],
+    options?: { resumePosition?: boolean }
+  ): Promise<void> {
     if (track.url && isYouTubeUrl(track.url)) {
       throw new Error('YOUTUBE_OFFICIAL_PLAYER_ONLY: YouTube URLs cannot play in Music.');
     }
-    // One engine at a time: audio takes over from a visible video/embed surface.
-    // Guarded on sourceKind so the audio adapter's own playTrack call cannot teardown itself.
-    const surface = usePlayerStore.getState().sourceKind;
-    if (surface && surface !== 'audio') playerCoordinator.stopPlayback();
     this.init();
     const state = usePlayerStore.getState();
+
+    // If explicitly resuming the currently loaded paused track (e.g. after watching a video),
+    // restore its audio session and Media Session without resetting positionSeconds back to 0.
+    if (
+      options?.resumePosition &&
+      state.currentTrack?.id === track.id &&
+      this.audio
+    ) {
+      this.registerMediaSession(track);
+      const startAt = state.positionSeconds > 0 ? state.positionSeconds : 0;
+      if (this.audio.src) {
+        if (Math.abs((this.audio.currentTime || 0) - startAt) > 0.5) {
+          this.audio.currentTime = startAt;
+        }
+        this.expectingAutoplay = true;
+        await this.audio.play().catch(() => {
+          this.expectingAutoplay = false;
+          usePlayerStore.getState().patchState({
+            status: 'blocked',
+            lastError: 'Tap Play to start audio playback.',
+          });
+        });
+        return;
+      }
+      await this.loadTrackSource(track, startAt, true);
+      await this.persistPlaybackState(true);
+      return;
+    }
 
     let queueIds = state.queueIds;
     let originalQueueIds = state.originalQueueIds;
@@ -278,18 +351,45 @@ class AudioPlaybackService {
     await this.persistPlaybackState(true);
   }
 
+  /**
+   * Pause the audio element when handing off to another source (e.g. YouTube/video),
+   * keeping currentTrack, queue, and position intact for manual resume later.
+   */
+  pauseForHandoff(): void {
+    this.expectingAutoplay = false;
+    if (this.audio && !this.audio.paused) {
+      this.audio.pause();
+    }
+    this.syncMediaSessionState('none');
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = null;
+      } catch {
+        // Ignore read-only MediaSession environments
+      }
+    }
+    void this.persistPlaybackState(true);
+  }
+
+  async resumeCurrentTrack(): Promise<void> {
+    const state = usePlayerStore.getState();
+    if (!state.currentTrack) return;
+    await this.playTrack(state.currentTrack, undefined, { resumePosition: true });
+  }
+
   async togglePlayPause(): Promise<void> {
     if (!this.audio) return;
     const state = usePlayerStore.getState();
     if (!state.currentTrack) return;
 
     if (this.audio.paused) {
+      this.registerMediaSession(state.currentTrack);
       if (!this.audio.src) {
         await this.loadTrackSource(state.currentTrack, state.positionSeconds, true);
       } else {
         await this.audio.play().catch(() => {
           usePlayerStore.getState().patchState({
-            status: 'paused',
+            status: 'blocked',
             lastError: 'Browser prevented playback; tap Play again.',
           });
         });
@@ -451,8 +551,11 @@ class AudioPlaybackService {
 
     usePlayerStore.getState().patchState({
       currentTrack: track,
+      currentSource:
+        state.sourceKind === 'audio' ? { kind: 'audio', id: track.id, track } : state.currentSource,
       queueIndex: nextIndex,
       positionSeconds: 0,
+      durationSeconds: track.durationSeconds ?? 0,
     });
     await this.loadTrackSource(track, 0, true);
     await this.persistPlaybackState(true);
@@ -477,8 +580,11 @@ class AudioPlaybackService {
 
     usePlayerStore.getState().patchState({
       currentTrack: track,
+      currentSource:
+        state.sourceKind === 'audio' ? { kind: 'audio', id: track.id, track } : state.currentSource,
       queueIndex: prevIndex,
       positionSeconds: 0,
+      durationSeconds: track.durationSeconds ?? 0,
     });
     await this.loadTrackSource(track, 0, true);
     await this.persistPlaybackState(true);

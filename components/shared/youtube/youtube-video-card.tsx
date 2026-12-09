@@ -27,9 +27,18 @@ import {
   youtubeExternalUrl,
   youtubePlayerHref,
 } from '@/modules/youtube/utils/youtubeFormat';
+import {
+  isModifiedMouseEvent,
+  triggerYouTubeVideoSelection,
+  warmYouTubeIframeApi,
+} from '@/modules/youtube/utils/selectYouTubeVideo';
 import { useT } from '@/stores/preferences-store';
 
-export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
+export const YouTubeVideoCard = React.memo(function YouTubeVideoCard({
+  video,
+}: {
+  video: YouTubeVideoItem;
+}) {
   const { t, locale } = useT();
   const search = useSearchParams().toString();
   const [saved, setSaved] = React.useState(false);
@@ -99,9 +108,23 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
     await copyLink();
   };
 
+  const handleWatchClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (isModifiedMouseEvent(event)) return;
+    triggerYouTubeVideoSelection(video);
+  };
+
   return (
-    <div className="group flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25">
-      <Link href={youtubePlayerHref(video.videoId, search)} scroll={false} className="relative block">
+    <div
+      className="group flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25"
+      onPointerEnter={warmYouTubeIframeApi}
+    >
+      <Link
+        href={youtubePlayerHref(video.videoId, search)}
+        scroll={false}
+        onClick={handleWatchClick}
+        onFocus={warmYouTubeIframeApi}
+        className="relative block"
+      >
         <Artwork
           src={video.thumbnailUrl}
           alt={video.title}
@@ -123,6 +146,7 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
           <Link
             href={youtubePlayerHref(video.videoId, search)}
             scroll={false}
+            onClick={handleWatchClick}
             className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground transition-colors hover:text-primary"
           >
             {video.title}
@@ -133,7 +157,11 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
         <div className="flex items-center justify-between gap-2 border-t border-border pt-1">
           <div className="flex items-center gap-1">
             <Button size="xs" asChild>
-              <Link href={youtubePlayerHref(video.videoId, search)} scroll={false}>
+              <Link
+                href={youtubePlayerHref(video.videoId, search)}
+                scroll={false}
+                onClick={handleWatchClick}
+              >
                 <Play className="h-3 w-3" aria-hidden="true" />
                 <span>{t.youtube.watch}</span>
               </Link>
@@ -188,4 +216,4 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
       </div>
     </div>
   );
-}
+});

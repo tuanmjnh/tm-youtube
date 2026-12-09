@@ -8,6 +8,7 @@ function freshStore() {
   return create<PlayerStoreState>((set) => ({
     status: 'idle',
     currentTrack: null,
+    currentSource: null,
     positionSeconds: 0,
     durationSeconds: 0,
     volume: 0.9,
@@ -203,5 +204,91 @@ describe('player coordinator', () => {
 
     expect(log).toContain('audio:destroy');
     expect(c.getActiveAdapter()?.kind).toBe('video');
+  });
+
+  it('calls suspend instead of stop on handoff when adapter implements suspend', async () => {
+    const store = freshStore();
+    store.getState().patchState({
+      currentTrack: { id: 'a1', title: 'Track 1' } as never,
+      positionSeconds: 42,
+    });
+    const c = createPlayerCoordinator(store);
+    c.setHostElement({} as HTMLElement);
+    c.registerAdapterFactory('audio', () => ({
+      ...fakeAdapter('audio', log),
+      suspend: () => {
+        log.push('audio:suspend');
+      },
+    }));
+    c.registerAdapterFactory('video', () => fakeAdapter('video', log));
+
+    await c.selectTrack({ id: 'a1', title: 'Track 1' } as never, undefined, { resumePosition: true });
+    expect(store.getState().positionSeconds).toBe(42);
+
+    await c.selectSource({
+      kind: 'video',
+      id: 'v1',
+      target: { title: 'Video', src: 'https://example.com/v.mp4' },
+    });
+
+    expect(log).toEqual([
+      'audio:attach',
+      'audio:play',
+      'audio:suspend',
+      'audio:destroy',
+      'video:attach',
+      'video:play',
+    ]);
+    expect(store.getState().sourceKind).toBe('video');
+    expect(store.getState().positionSeconds).toBe(0);
+    expect(store.getState().currentTrack?.id).toBe('a1');
+  });
+
+  it('reuses same-kind engine via updateSource without destroying it', async () => {
+    const c = createPlayerCoordinator(freshStore());
+    c.setHostElement({} as HTMLElement);
+    c.registerAdapterFactory('video', () => ({
+      ...fakeAdapter('video', log),
+      updateSource: (source) => {
+        log.push(`video:update:${source.id}`);
+        return true;
+      },
+    }));
+
+    await c.selectSource({
+      kind: 'video',
+      id: 'v1',
+      target: { title: 'V1', src: 'https://example.com/1.mp4' },
+    });
+    await c.selectSource({
+      kind: 'video',
+      id: 'v2',
+      target: { title: 'V2', src: 'https://example.com/2.mp4' },
+    });
+
+    expect(log).toEqual([
+      'video:attach',
+      'video:play',
+      'video:update:v2',
+      'video:play',
+    ]);
+  });
+
+  it('attaches deep-link sources paused without calling play()', async () => {
+    const c = createPlayerCoordinator(freshStore());
+    c.setHostElement({} as HTMLElement);
+    c.registerAdapterFactory('video', () => fakeAdapter('video', log));
+
+    await c.selectSource(
+      {
+        kind: 'video',
+        id: 'v1',
+        target: { title: 'Deep link', src: 'https://example.com/1.mp4' },
+      },
+      { origin: 'deep-link', autoplay: false }
+    );
+
+    expect(log).toEqual(['video:attach']);
+    expect(c.snapshot().status).toBe('paused');
   });
 });

@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { StatusBadge } from '@/components/shared/status-badge';
+import { WasmRuntimeCard } from '@/components/shared/wasm-runtime-card';
 import {
   getClientEngineStatus,
+  subscribeEngineState,
   type ClientEngineStatus,
 } from '@/modules/downloader/extractors/ytDlpClient';
 import {
@@ -45,6 +47,9 @@ export default function ProvidersSettingsPage() {
 
   React.useEffect(() => {
     let active = true;
+    const unsubscribe = subscribeEngineState((nextStatus) => {
+      if (active) setEngineStatus(nextStatus);
+    });
     ensureDefaultSeedData()
       .then(() => db.providerConfigs.toArray())
       .then((list) => {
@@ -57,6 +62,7 @@ export default function ProvidersSettingsPage() {
       .catch(() => undefined);
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
@@ -142,6 +148,8 @@ export default function ProvidersSettingsPage() {
         </CardContent>
       </Card>
 
+      <WasmRuntimeCard />
+
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -218,11 +226,13 @@ export default function ProvidersSettingsPage() {
                   label={
                     engineStatus === 'ready'
                       ? t.providersRuntime.clientEngineReady
-                      : engineStatus === 'failed'
-                        ? t.providersRuntime.clientEngineFailed
-                        : engineStatus === 'idle'
-                          ? t.providersRuntime.clientEngineIdle
-                          : t.providersRuntime.clientEngineUnsupported
+                      : engineStatus === 'loading'
+                        ? t.providersRuntime.clientEngineLoading
+                        : engineStatus === 'failed'
+                          ? t.providersRuntime.clientEngineFailed
+                          : engineStatus === 'idle'
+                            ? t.providersRuntime.clientEngineIdle
+                            : t.providersRuntime.clientEngineUnsupported
                   }
                   tone={engineStatus === 'ready' ? 'success' : engineStatus === 'failed' ? 'danger' : 'neutral'}
                 />

@@ -17,6 +17,7 @@ import type {
   YouTubeSearchResponse,
 } from '@/modules/youtube/domain/types';
 import { YOUTUBE_REGION_BY_LOCALE } from '@/modules/youtube/utils/youtubeFormat';
+import { triggerYouTubeVideoSelection } from '@/modules/youtube/utils/selectYouTubeVideo';
 import { useT } from '@/stores/preferences-store';
 
 const PAGE_SIZE = 20;
@@ -74,7 +75,13 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
   );
   const firstPage = data?.pages[0];
 
-  const selectVideoId = (id: string) => {
+  const selectVideoId = (id: string, meta?: { title?: string; thumbnailUrl?: string; channelTitle?: string }) => {
+    triggerYouTubeVideoSelection({
+      videoId: id,
+      title: meta?.title ?? `YouTube Video (${id})`,
+      thumbnailUrl: meta?.thumbnailUrl ?? '',
+      channelTitle: meta?.channelTitle ?? 'YouTube',
+    });
     // Keep the active search/filter in the URL; `?v=` alone would drop `q`.
     const next = new URLSearchParams(searchParams.toString());
     next.set('v', id);
@@ -159,7 +166,7 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
           value={inputValue}
           onValueChange={setInputValue}
           onSubmit={handleSubmit}
-          onSelectVideo={(video) => selectVideoId(video.videoId)}
+          onSelectVideo={(video) => selectVideoId(video.videoId, video)}
           regionCode={regionCode}
         />
       </form>

@@ -5,7 +5,7 @@ import {
   extractMediaInBrowser,
   isClientEngineSupported,
 } from '@/modules/downloader/extractors/ytDlpClient';
-import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
+import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { pickBestAudioFormat } from '@/modules/youtube/utils/youtubeFormat';
 import { openOpfsWritable, readOpfsFile } from '@/storage/opfs/opfsStorage';
 
@@ -138,7 +138,7 @@ export type YouTubeListenStage = 'extract' | 'download';
 
 /**
  * Client-side "Listen": yt-dlp-wasm extracts audio-only, the bytes land in OPFS and the
- * global player takes over. Cached tracks replay without another extraction.
+ * unified player coordinator takes over. Cached tracks replay without another extraction.
  */
 export async function listenToYouTubeVideo(
   video: YouTubeVideoItem,
@@ -147,7 +147,7 @@ export async function listenToYouTubeVideo(
   const trackId = `trk_yt_${video.videoId}`;
   const cached = await db.tracks.get(trackId);
   if (cached?.opfsKey && (await readOpfsFile(cached.opfsKey))) {
-    await audioPlaybackService.playTrack(cached, [cached]);
+    await playerCoordinator.selectTrack(cached, [cached]);
     return;
   }
 
@@ -196,7 +196,7 @@ export async function listenToYouTubeVideo(
     createdAt: Date.now(),
   };
   await db.tracks.put(track);
-  await audioPlaybackService.playTrack(track, [track]);
+  await playerCoordinator.selectTrack(track, [track]);
 }
 
 export async function toggleYouTubeBookmark(video: YouTubeVideoItem): Promise<boolean> {

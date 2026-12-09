@@ -27,12 +27,7 @@ import {
   isAudioDownload,
   shouldCreateAudioTrack,
 } from '@/modules/downloader/transfer/transferManager';
-import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
-import {
-  StandaloneVideoModal,
-  type StandaloneVideoTarget,
-} from '@/modules/video/components/standalone-video-modal';
 import { useT } from '@/stores/preferences-store';
 
 export default function LibraryPage() {
@@ -43,7 +38,6 @@ export default function LibraryPage() {
   const [playlists, setPlaylists] = React.useState<PlaylistRecord[]>([]);
   const [history, setHistory] = React.useState<HistoryRecord[]>([]);
   const [bookmarks, setBookmarks] = React.useState<YouTubeBookmarkRecord[]>([]);
-  const [videoTarget, setVideoTarget] = React.useState<StandaloneVideoTarget | null>(null);
 
   const loadAll = React.useCallback(async () => {
     const [t, f, p, h, b] = await Promise.all([
@@ -211,12 +205,19 @@ export default function LibraryPage() {
                             <Button
                               size="xs"
                               onClick={() =>
-                                setVideoTarget({
-                                  title: file.sourceTitle || file.outputName,
-                                  opfsKey: file.opfsKey,
-                                  isHls: false,
-                                  mimeType: file.outputMimeType,
-                                })
+                                void playerCoordinator.selectSource(
+                                  {
+                                    kind: 'video',
+                                    id: `opfs_vid_${file.id}`,
+                                    target: {
+                                      title: file.sourceTitle || file.outputName,
+                                      opfsKey: file.opfsKey,
+                                      isHls: false,
+                                      mimeType: file.outputMimeType,
+                                    },
+                                  },
+                                  { autoplay: true, origin: 'user-action' }
+                                )
                               }
                             >
                               <Film className="h-3 w-3" aria-hidden="true" />
@@ -356,8 +357,6 @@ export default function LibraryPage() {
           )}
         </TabsContent>
       </Tabs>
-
-      <StandaloneVideoModal target={videoTarget} onClose={() => setVideoTarget(null)} />
     </div>
   );
 }

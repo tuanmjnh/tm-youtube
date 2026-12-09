@@ -11,6 +11,14 @@ export type PlaybackStatus =
   | 'blocked'
   | 'error';
 
+export type PlaybackOrigin = 'user-action' | 'deep-link' | 'restore';
+
+export interface SelectSourceOptions {
+  autoplay?: boolean;
+  origin?: PlaybackOrigin;
+  resumePosition?: boolean;
+}
+
 export type PlaybackSource =
   | {
       kind: 'youtube-embed';
@@ -21,7 +29,13 @@ export type PlaybackSource =
       channelTitle?: string;
       madeForKids?: boolean;
     }
-  | { kind: 'audio'; id: string; track: TrackRecord; queue?: TrackRecord[] }
+  | {
+      kind: 'audio';
+      id: string;
+      track: TrackRecord;
+      queue?: TrackRecord[];
+      resumePosition?: boolean;
+    }
   | { kind: 'video'; id: string; target: StandaloneVideoTarget };
 
 export interface MediaCapabilities {
@@ -32,6 +46,18 @@ export interface MediaCapabilities {
   repeat: boolean;
   shuffle: boolean;
   sleepTimer: boolean;
+}
+
+export interface PlayerSnapshot {
+  source: PlaybackSource | null;
+  sourceKind: PlaybackSource['kind'] | null;
+  status: PlaybackStatus;
+  positionSeconds: number;
+  durationSeconds: number;
+  volume: number;
+  muted: boolean;
+  lastError: string | null;
+  capabilities: MediaCapabilities | null;
 }
 
 export function capabilityFor(kind: PlaybackSource['kind']): MediaCapabilities {

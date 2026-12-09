@@ -19,6 +19,7 @@ import {
   type VideoQualityLevel,
 } from '@/modules/video/playback/hlsVideoAdapter';
 import { readOpfsFile } from '@/storage/opfs/opfsStorage';
+import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { useT } from '@/stores/preferences-store';
 
 export interface StandaloneVideoTarget {
@@ -173,6 +174,11 @@ export function StandaloneVideoModal({
   onClose: () => void;
 }) {
   const { t } = useT();
+  React.useEffect(() => {
+    if (target) {
+      playerCoordinator.stopPlayback();
+    }
+  }, [target]);
   const contentKey = target
     ? `${target.opfsKey ?? ''}:${target.src ?? ''}:${String(Boolean(target.isHls))}`
     : 'empty';

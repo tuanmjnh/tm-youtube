@@ -161,6 +161,35 @@ export interface AppSettingRecord {
   updatedAt: number;
 }
 
+export interface RuntimeStateRecord {
+  id: string;
+  runtimeId: string;
+  activeVersion: string;
+  activeManifestVersion: number;
+  activeNamespace: string;
+  lastKnownCacheState: string;
+  autoPrepare: boolean;
+  lastCheckedAt?: number;
+  lastPreparedAt?: number;
+  lastError?: string | null;
+  updatedAt: number;
+}
+
+export interface RuntimeAssetMetadataRecord {
+  id: string;
+  namespace: string;
+  assetId: string;
+  url: string;
+  status: 'pending' | 'verified' | 'invalid' | 'missing';
+  bytes: number;
+  sha256?: string;
+  contentType?: string;
+  etag?: string;
+  verifiedAt?: number;
+  error?: string;
+  updatedAt: number;
+}
+
 class MediaDatabase extends Dexie {
   tracks!: Table<TrackRecord, string>;
   playlists!: Table<PlaylistRecord, string>;
@@ -173,6 +202,8 @@ class MediaDatabase extends Dexie {
   youtubeBookmarks!: Table<YouTubeBookmarkRecord, string>;
   podcastFeeds!: Table<PodcastFeedRecord, string>;
   appSettings!: Table<AppSettingRecord, string>;
+  runtimeStates!: Table<RuntimeStateRecord, string>;
+  runtimeAssets!: Table<RuntimeAssetMetadataRecord, string>;
 
   constructor() {
     super('tm_youtube_media_db');
@@ -198,6 +229,11 @@ class MediaDatabase extends Dexie {
     // Recent searches moved to localStorage (tiny preference, not media data).
     this.version(3).stores({
       youtubeSearchHistory: null,
+    });
+
+    this.version(4).stores({
+      runtimeStates: 'id, runtimeId, activeVersion, updatedAt',
+      runtimeAssets: 'id, [namespace+assetId], namespace, status, updatedAt',
     });
   }
 }

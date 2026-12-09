@@ -29,12 +29,7 @@ import {
   shouldCreateAudioTrack,
 } from '@/modules/downloader/transfer/transferManager';
 import { getStorageSummary, type StorageSummary } from '@/storage/opfs/opfsStorage';
-import {
-  StandaloneVideoModal,
-  type StandaloneVideoTarget,
-} from '@/modules/video/components/standalone-video-modal';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
-import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
@@ -47,10 +42,12 @@ export default function WorkspacePage() {
   const [recentJobs, setRecentJobs] = React.useState<DownloadJobRecord[]>([]);
   const [bookmarks, setBookmarks] = React.useState<YouTubeBookmarkRecord[]>([]);
   const [storage, setStorage] = React.useState<StorageSummary | null>(null);
-  const [videoTarget, setVideoTarget] = React.useState<StandaloneVideoTarget | null>(null);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const playerStatus = usePlayerStore((s) => s.status);
+  const sourceKind = usePlayerStore((s) => s.sourceKind);
+  const isAudioPlaying = sourceKind === 'audio' && (playerStatus === 'playing' || playerStatus === 'buffering');
+  const displayTrackStatus = sourceKind === 'audio' ? playerStatus : 'paused';
 
   React.useEffect(() => {
     let mounted = true;
@@ -197,20 +194,29 @@ export default function WorkspacePage() {
                       {currentTrack.title}
                     </p>
                     <p className="truncate text-[11px] text-muted-foreground">
-                      {currentTrack.artist || 'Local Audio'} · {playerStatus}
+                      {currentTrack.artist || 'Local Audio'} · {displayTrackStatus}
                     </p>
                   </div>
                 </div>
                 <Button
                   size="sm"
-                  onClick={() => void audioPlaybackService.togglePlayPause()}
+                  onClick={() => {
+                    if (sourceKind === 'audio') {
+                      void playerCoordinator.togglePlayback();
+                    } else {
+                      void playerCoordinator.selectTrack(currentTrack, undefined, {
+                        resumePosition: true,
+                        origin: 'user-action',
+                      });
+                    }
+                  }}
                 >
-                  {playerStatus === 'playing' ? (
+                  {isAudioPlaying ? (
                     <Pause className="h-3.5 w-3.5" aria-hidden="true" />
                   ) : (
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
-                  <span>{playerStatus === 'playing' ? t.home.pause : t.home.resume}</span>
+                  <span>{isAudioPlaying ? t.home.pause : t.home.resume}</span>
                 </Button>
               </div>
             ) : (
@@ -340,12 +346,19 @@ export default function WorkspacePage() {
                             variant="ghost"
                             aria-label={`Play ${job.sourceTitle}`}
                             onClick={() =>
-                              setVideoTarget({
-                                title: job.sourceTitle,
-                                opfsKey: job.opfsKey,
-                                isHls: false,
-                                mimeType: job.outputMimeType,
-                              })
+                              void playerCoordinator.selectSource(
+                                {
+                                  kind: 'video',
+                                  id: `opfs_vid_${job.id}`,
+                                  target: {
+                                    title: job.sourceTitle,
+                                    opfsKey: job.opfsKey,
+                                    isHls: false,
+                                    mimeType: job.outputMimeType,
+                                  },
+                                },
+                                { autoplay: true, origin: 'user-action' }
+                              )
                             }
                           >
                             <Play className="h-3.5 w-3.5" aria-hidden="true" />
@@ -437,8 +450,6 @@ export default function WorkspacePage() {
           </CardContent>
         </Card>
       </div>
-
-      <StandaloneVideoModal target={videoTarget} onClose={() => setVideoTarget(null)} />
     </div>
   );
 }

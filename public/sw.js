@@ -1,4 +1,5 @@
-const CACHE_NAME = 'tm-youtube-shell-v4';
+const CACHE_NAME = 'tm-youtube-shell-v5';
+const RUNTIME_CACHE_PREFIX = 'tm-youtube-runtime-ytdlp-wasm-';
 const SHELL_ASSETS = [
   '/',
   '/downloads',
@@ -11,6 +12,39 @@ const SHELL_ASSETS = [
   '/icons/pwa-192x192.png',
   '/icons/pwa-512x512.png',
 ];
+
+const allowedRuntimeUrls = new Set();
+
+function isAppRuntimeCacheKey(key) {
+  return key.startsWith(RUNTIME_CACHE_PREFIX);
+}
+
+function isAllowlistedRuntimeRequest(url) {
+  if (url.origin === self.location.origin && url.pathname.startsWith('/vendor/yt-dlp-wasm/')) {
+    return true;
+  }
+  if (
+    url.origin === 'https://cdn.jsdelivr.net' &&
+    (url.pathname.startsWith('/pyodide/') ||
+      url.pathname.startsWith('/npm/@project516/ffmpeg-wasm-core-jspi'))
+  ) {
+    return true;
+  }
+  return allowedRuntimeUrls.has(url.href);
+}
+
+async function matchVerifiedRuntimeCache(req) {
+  const keys = await caches.keys();
+  const runtimeKeys = keys.filter((k) => isAppRuntimeCacheKey(k) && !k.endsWith('-staging'));
+  for (const key of runtimeKeys) {
+    const cache = await caches.open(key);
+    const match = await cache.match(req, { ignoreVary: true });
+    if (match && match.ok && match.type !== 'opaque') {
+      return match;
+    }
+  }
+  return null;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,7 +59,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k !== CACHE_NAME && !isAppRuntimeCacheKey(k))
+          .map((k) => caches.delete(k))
+      )
     )
   );
   self.clients.claim();
@@ -35,6 +73,13 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+  if (event.data && event.data.type === 'SET_RUNTIME_URLS' && Array.isArray(event.data.urls)) {
+    for (const rawUrl of event.data.urls) {
+      if (typeof rawUrl === 'string' && rawUrl.startsWith('http')) {
+        allowedRuntimeUrls.add(rawUrl);
+      }
+    }
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -43,10 +88,21 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never cache external media streams, YouTube, or API endpoints
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  // Never intercept range requests or backend API routes
   if (req.headers.has('range')) return;
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
+
+  // Serve prepared runtime assets (same-origin vendor + explicit CORS CDN assets) cache-first
+  // when verified inside an active runtime cache; otherwise fall back to network without blind caching.
+  if (isAllowlistedRuntimeRequest(url)) {
+    event.respondWith(
+      matchVerifiedRuntimeCache(req).then((cached) => cached || fetch(req))
+    );
+    return;
+  }
+
+  // Never cache non-runtime external origins
+  if (url.origin !== self.location.origin) return;
 
   // Navigation requests: network-first with offline fallback
   if (req.mode === 'navigate') {

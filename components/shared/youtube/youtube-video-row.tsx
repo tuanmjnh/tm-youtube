@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Artwork } from '@/components/shared/artwork';
@@ -9,9 +10,20 @@ import {
   videoDurationLabel,
   youtubePlayerHref,
 } from '@/modules/youtube/utils/youtubeFormat';
+import {
+  isModifiedMouseEvent,
+  triggerYouTubeVideoSelection,
+  warmYouTubeIframeApi,
+} from '@/modules/youtube/utils/selectYouTubeVideo';
 import { useT } from '@/stores/preferences-store';
 
-export function YouTubeVideoRow({ video }: { video: YouTubeVideoItem }) {
+export function YouTubeVideoRow({
+  video,
+  onSelect,
+}: {
+  video: YouTubeVideoItem;
+  onSelect?: () => void;
+}) {
   const { locale } = useT();
   const search = useSearchParams().toString();
   const duration = videoDurationLabel(video);
@@ -20,6 +32,13 @@ export function YouTubeVideoRow({ video }: { video: YouTubeVideoItem }) {
   return (
     <Link
       href={youtubePlayerHref(video.videoId, search)}
+      scroll={false}
+      onPointerEnter={warmYouTubeIframeApi}
+      onClick={(event) => {
+        if (isModifiedMouseEvent(event)) return;
+        triggerYouTubeVideoSelection(video);
+        onSelect?.();
+      }}
       className="flex items-start gap-2.5 rounded-[10px] border border-border bg-card p-2 transition-colors hover:bg-accent/50"
     >
       <Artwork

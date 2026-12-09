@@ -9,6 +9,7 @@ export type RepeatMode = 'off' | 'one' | 'all';
 export interface PlayerStoreState {
   status: PlaybackStatus;
   currentTrack: TrackRecord | null;
+  currentSource: PlaybackSource | null;
   positionSeconds: number;
   durationSeconds: number;
   volume: number;
@@ -31,6 +32,7 @@ export interface PlayerStoreState {
 export const usePlayerStore = create<PlayerStoreState>((set) => ({
   status: 'idle',
   currentTrack: null,
+  currentSource: null,
   positionSeconds: 0,
   durationSeconds: 0,
   volume: 0.9,

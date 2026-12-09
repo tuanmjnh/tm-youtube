@@ -28,14 +28,8 @@ type BrowserYtDlp = {
 // breaks the worker's dynamic import, and a worker must be same-origin anyway.
 const ENGINE_URL = '/vendor/yt-dlp-wasm/src/browser.mjs';
 
-// Defaults to our own route, so the browser works with no configuration. Point this at a
-// Cloudflare Worker (see docs) to keep the proxying off this server.
 const CORS_PROXY = process.env.NEXT_PUBLIC_YTDLP_PROXY_URL;
 const CORS_PROXY_KEY = process.env.NEXT_PUBLIC_YTDLP_PROXY_KEY;
-
-// Runtime assets (Pyodide, ffmpeg-core, the yt-dlp wheel) load from jsDelivr by default.
-// Point these at cdn.jsdelivr.net/gh/<you>/<repo>@<ref>/... to serve them from your own GitHub
-// repo; undefined keeps the versions the package pins. ffmpegCoreURL is a directory.
 const PYODIDE_URL = process.env.NEXT_PUBLIC_YTDLP_PYODIDE_URL;
 const FFMPEG_CORE_URL = process.env.NEXT_PUBLIC_YTDLP_FFMPEG_CORE_URL;
 const WHEEL_URL = process.env.NEXT_PUBLIC_YTDLP_WHEEL_URL;
@@ -47,13 +41,16 @@ export interface ClientEngineProgress {
   merging: boolean;
 }
 
-let handlePromise: Promise<BrowserYtDlp> | null = null;
-let disabledAfterFailure = false;
+export type ClientEngineStatus = 'unsupported' | 'idle' | 'loading' | 'ready' | 'failed';
 
-/** Pyodide's fetch layer needs JSPI, so older browsers must use the server route. */
-export function isClientEngineSupported(): boolean {
+let handlePromise: Promise<BrowserYtDlp> | null = null;
+let activeHandle: BrowserYtDlp | null = null;
+let engineInitState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+let lastEngineError: string | null = null;
+const statusListeners = new Set<(status: ClientEngineStatus) => void>();
+
+function hasJspiBrowserApis(): boolean {
   return (
-    !disabledAfterFailure &&
     typeof Worker !== 'undefined' &&
     typeof WebAssembly !== 'undefined' &&
     typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function' &&
@@ -61,13 +58,50 @@ export function isClientEngineSupported(): boolean {
   );
 }
 
-export type ClientEngineStatus = 'unsupported' | 'idle' | 'ready' | 'failed';
+/** Pyodide's fetch layer needs JSPI, so older browsers must use the server route. */
+export function isClientEngineSupported(): boolean {
+  return engineInitState !== 'failed' && hasJspiBrowserApis();
+}
 
-/** Read-only view for Settings; calling it never starts the 43 MB engine download. */
+/** Read-only view for Settings; never triggers the ~43 MB engine download. */
 export function getClientEngineStatus(): ClientEngineStatus {
-  if (disabledAfterFailure) return 'failed';
-  if (!isClientEngineSupported()) return 'unsupported';
-  return handlePromise ? 'ready' : 'idle';
+  if (!hasJspiBrowserApis()) return 'unsupported';
+  return engineInitState;
+}
+
+export function getClientEngineError(): string | null {
+  return lastEngineError;
+}
+
+function notifyEngineStatus(): void {
+  const status = getClientEngineStatus();
+  for (const listener of statusListeners) {
+    listener(status);
+  }
+}
+
+export function subscribeEngineState(
+  listener: (status: ClientEngineStatus) => void
+): () => void {
+  statusListeners.add(listener);
+  return () => {
+    statusListeners.delete(listener);
+  };
+}
+
+/**
+ * Allows manual retry after a failed initialization or explicit runtime reset.
+ */
+export async function resetClientEngine(): Promise<void> {
+  const handle = activeHandle;
+  activeHandle = null;
+  handlePromise = null;
+  engineInitState = 'idle';
+  lastEngineError = null;
+  notifyEngineStatus();
+  if (handle) {
+    await handle.close().catch(() => undefined);
+  }
 }
 
 function proxyUrl(): string {
@@ -75,23 +109,38 @@ function proxyUrl(): string {
 }
 
 function getHandle(): Promise<BrowserYtDlp> {
+  if (!hasJspiBrowserApis()) {
+    return Promise.reject(new Error('CLIENT_ENGINE_UNSUPPORTED: Browser lacks WebAssembly JSPI support.'));
+  }
   if (!handlePromise) {
+    engineInitState = 'loading';
+    lastEngineError = null;
+    notifyEngineStatus();
+
     handlePromise = (async () => {
       const { createYtDlp } = (await import(
         /* webpackIgnore: true */ /* turbopackIgnore: true */ ENGINE_URL
       )) as typeof import('@project516/yt-dlp-wasm');
-      return (await createYtDlp({
+      const instance = (await createYtDlp({
         corsProxy: proxyUrl(),
         corsProxyKey: CORS_PROXY_KEY,
         pyodideIndexURL: PYODIDE_URL,
         ffmpegCoreURL: FFMPEG_CORE_URL,
         wheelURL: WHEEL_URL,
       })) as unknown as BrowserYtDlp;
+      activeHandle = instance;
+      engineInitState = 'ready';
+      lastEngineError = null;
+      notifyEngineStatus();
+      return instance;
     })();
-    handlePromise.catch(() => {
-      // A 43 MB download that already failed once should not be retried on every paste.
-      disabledAfterFailure = true;
+
+    handlePromise.catch((err) => {
+      engineInitState = 'failed';
+      lastEngineError = err instanceof Error ? err.message : String(err);
+      activeHandle = null;
       handlePromise = null;
+      notifyEngineStatus();
     });
   }
   return handlePromise;

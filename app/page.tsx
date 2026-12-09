@@ -16,7 +16,7 @@ function HomeInner() {
 
   return (
     <div className="space-y-5">
-      {valid && <YouTubeTheater key={videoId} videoId={videoId} />}
+      {valid && <YouTubeTheater videoId={videoId} />}
       <YouTubeDiscovery
         leading={
           <>

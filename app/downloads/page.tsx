@@ -55,7 +55,6 @@ import { JobStatusBadge, StatusBadge } from '@/components/shared/status-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatDuration, formatRelativeDate, formatSpeed } from '@/lib/formatters';
 import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
-import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import type { MediaFormatDescriptor, MediaSourceDescriptor } from '@/modules/downloader/domain/types';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
@@ -80,10 +79,6 @@ import {
   evaluateTranscodeGuardrail,
   type RuntimeCapabilities,
 } from '@/modules/downloader/workers/extractorCapabilities';
-import {
-  StandaloneVideoModal,
-  type StandaloneVideoTarget,
-} from '@/modules/video/components/standalone-video-modal';
 import { useT } from '@/stores/preferences-store';
 
 function DownloadsPageInner() {
@@ -98,7 +93,6 @@ function DownloadsPageInner() {
   const [jobs, setJobs] = React.useState<DownloadJobRecord[]>([]);
   const [detailJob, setDetailJob] = React.useState<DownloadJobRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<DownloadJobRecord | null>(null);
-  const [videoTarget, setVideoTarget] = React.useState<StandaloneVideoTarget | null>(null);
   const [wakeLockEnabled, setWakeLockEnabled] = React.useState(false);
   const [runtimeCaps, setRuntimeCaps] = React.useState<RuntimeCapabilities | null>(null);
   const [, setTick] = React.useState(0);
@@ -394,12 +388,20 @@ function DownloadsPageInner() {
                             const selectedFmt =
                               descriptor.formats.find((f) => f.id === selectedFormatId) ??
                               descriptor.formats[0];
-                            setVideoTarget({
-                              title: descriptor.title,
-                              src: selectedFmt?.directUrl || descriptor.canonicalUrl,
-                              isHls: descriptor.transport === 'hls',
-                              mimeType: selectedFmt?.mimeType,
-                            });
+                            const src = selectedFmt?.directUrl || descriptor.canonicalUrl;
+                            void playerCoordinator.selectSource(
+                              {
+                                kind: 'video',
+                                id: `dl_vid_${descriptor.id || src}`,
+                                target: {
+                                  title: descriptor.title,
+                                  src,
+                                  isHls: descriptor.transport === 'hls',
+                                  mimeType: selectedFmt?.mimeType,
+                                },
+                              },
+                              { autoplay: true, origin: 'user-action' }
+                            );
                           }}
                         >
                           <Film className="h-3.5 w-3.5" aria-hidden="true" />
@@ -497,12 +499,19 @@ function DownloadsPageInner() {
                               size="xs"
                               variant="outline"
                               onClick={() =>
-                                setVideoTarget({
-                                  title: job.sourceTitle,
-                                  opfsKey: job.opfsKey,
-                                  isHls: false,
-                                  mimeType: job.outputMimeType,
-                                })
+                                void playerCoordinator.selectSource(
+                                  {
+                                    kind: 'video',
+                                    id: `opfs_vid_${job.id}`,
+                                    target: {
+                                      title: job.sourceTitle,
+                                      opfsKey: job.opfsKey,
+                                      isHls: false,
+                                      mimeType: job.outputMimeType,
+                                    },
+                                  },
+                                  { autoplay: true, origin: 'user-action' }
+                                )
                               }
                             >
                               <Film className="h-3 w-3" aria-hidden="true" />
@@ -665,8 +674,6 @@ function DownloadsPageInner() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <StandaloneVideoModal target={videoTarget} onClose={() => setVideoTarget(null)} />
     </div>
   );
 }

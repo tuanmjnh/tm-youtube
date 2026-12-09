@@ -309,7 +309,13 @@ export function YouTubeSearchAutocomplete({
                       aria-selected={activeIndex === optionIndex(item)}
                       className={cn('rounded-[8px]', activeIndex === optionIndex(item) && 'ring-1 ring-primary')}
                     >
-                      <YouTubeVideoRow video={item.video} />
+                      <YouTubeVideoRow
+                        video={item.video}
+                        onSelect={() => {
+                          setOpen(false);
+                          setActiveIndex(-1);
+                        }}
+                      />
                     </div>
                   </li>
                 ))}

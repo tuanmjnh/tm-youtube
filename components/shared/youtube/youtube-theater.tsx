@@ -32,6 +32,7 @@ import {
   OFFICIAL_CURATED_YOUTUBE_VIDEOS,
 } from '@/modules/youtube/services/youtubeCatalog';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
+import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
 
 /**
@@ -42,7 +43,8 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
   const { t, locale } = useT();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [isBookmarked, setIsBookmarked] = React.useState(false);
+  const [bookmarkState, setBookmarkState] = React.useState<{ videoId: string; saved: boolean } | null>(null);
+  const isBookmarked = bookmarkState?.videoId === videoId ? bookmarkState.saved : false;
 
   const { data: videoData } = useQuery<YouTubeVideoResponse>({
     queryKey: ['youtube-video', videoId],
@@ -74,7 +76,7 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
   React.useEffect(() => {
     let active = true;
     void isYouTubeBookmarked(videoId).then((value) => {
-      if (active) setIsBookmarked(value);
+      if (active) setBookmarkState({ videoId, saved: value });
     });
     return () => {
       active = false;
@@ -85,20 +87,36 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
     if (shouldRecordYouTubeWatch(video)) recordYouTubeWatch(videoId);
   }, [videoId, video]);
 
+  const activeVideoId = video?.videoId;
+  const videoTitle = video?.title;
+  const videoThumbnail = video?.thumbnailUrl;
+  const videoChannel = video?.channelTitle;
+  const videoKids = video?.madeForKids;
+  const videoEmbeddable = video?.embeddable;
+
   React.useEffect(() => {
-    if (!video || video.embeddable === false) return;
-    void playerCoordinator.selectSource({
-      kind: 'youtube-embed',
-      id: video.videoId,
-      videoId: video.videoId,
-      title: video.title,
-      thumbnailUrl: video.thumbnailUrl,
-      channelTitle: video.channelTitle,
-      madeForKids: video.madeForKids,
-    });
-    // Back/forward to a URL without `v` unmounts this section; the embed must die with it.
-    return () => playerCoordinator.stopPlayback();
-  }, [video]);
+    if (!activeVideoId || !videoTitle || videoEmbeddable === false) return;
+    void playerCoordinator.selectSource(
+      {
+        kind: 'youtube-embed',
+        id: activeVideoId,
+        videoId: activeVideoId,
+        title: videoTitle,
+        thumbnailUrl: videoThumbnail,
+        channelTitle: videoChannel,
+        madeForKids: videoKids,
+      },
+      { autoplay: false, origin: 'deep-link' }
+    );
+  }, [activeVideoId, videoTitle, videoThumbnail, videoChannel, videoKids, videoEmbeddable]);
+
+  React.useEffect(() => {
+    return () => {
+      if (usePlayerStore.getState().sourceKind === 'youtube-embed') {
+        playerCoordinator.stopPlayback();
+      }
+    };
+  }, []);
 
   const madeForKids = video?.madeForKids === true;
   const duration = video ? videoDurationLabel(video) : undefined;
@@ -119,7 +137,7 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
   const handleToggleBookmark = async () => {
     if (!video) return;
     const next = await toggleYouTubeBookmark(video);
-    setIsBookmarked(next);
+    setBookmarkState({ videoId: video.videoId, saved: next });
     toast.success(next ? t.youtube.saved : t.youtube.removed);
   };
 

@@ -37,6 +37,10 @@ export function createDirectAudioAdapter(): PlaybackAdapter {
         await engine()!.play();
         return;
       }
+      if (source.resumePosition && typeof audioPlaybackService.resumeCurrentTrack === 'function') {
+        await audioPlaybackService.resumeCurrentTrack();
+        return;
+      }
       await audioPlaybackService.playTrack(source.track, source.queue);
     },
 
@@ -49,13 +53,28 @@ export function createDirectAudioAdapter(): PlaybackAdapter {
       if (status === 'playing' || status === 'buffering') void audioPlaybackService.togglePlayPause();
     },
 
+    suspend() {
+      if (engine()) {
+        engine()!.destroy();
+        hls = null;
+        return;
+      }
+      if (typeof audioPlaybackService.pauseForHandoff === 'function') {
+        audioPlaybackService.pauseForHandoff();
+        return;
+      }
+      const { status } = usePlayerStore.getState();
+      if (status === 'playing' || status === 'buffering') void audioPlaybackService.togglePlayPause();
+    },
+
     stop() {
       if (engine()) {
         engine()!.destroy();
         hls = null;
         return;
       }
-      if (source) audioPlaybackService.stopIfCurrentTrack(source.track.id);
+      const activeId = usePlayerStore.getState().currentTrack?.id ?? source?.track.id;
+      if (activeId) audioPlaybackService.stopIfCurrentTrack(activeId);
     },
 
     seek(seconds) {

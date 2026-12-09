@@ -9,5 +9,10 @@ export async function GET(req: NextRequest) {
   }
 
   const result = await getYouTubeHome(parsed.data);
-  return NextResponse.json(result);
+  return NextResponse.json(result, {
+    headers:
+      result.source === 'youtube-api'
+        ? { 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300' }
+        : { 'Cache-Control': 'no-store' },
+  });
 }

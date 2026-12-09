@@ -278,6 +278,13 @@ export interface TranslationDictionary {
     clearUpcoming: string;
     playbackBlocked: string;
     play: string;
+    pause: string;
+    close: string;
+    retry: string;
+    loadingPlayer: string;
+    seekPosition: string;
+    youtubeEmbed: string;
+    localVideo: string;
   };
   video: {
     playerTitle: string;
@@ -305,8 +312,48 @@ export interface TranslationDictionary {
     clientEngine: string;
     clientEngineUnsupported: string;
     clientEngineIdle: string;
+    clientEngineLoading: string;
     clientEngineReady: string;
     clientEngineFailed: string;
+    managerTitle: string;
+    managerDesc: string;
+    cacheStateLabel: string;
+    engineStateLabel: string;
+    stateUnknown: string;
+    stateChecking: string;
+    stateNotPrepared: string;
+    statePartial: string;
+    stateDownloading: string;
+    stateVerifying: string;
+    stateReady: string;
+    stateOutdated: string;
+    stateRepairNeeded: string;
+    stateFailed: string;
+    stateUnsupported: string;
+    prepareBtn: string;
+    verifyBtn: string;
+    updateBtn: string;
+    repairBtn: string;
+    cancelBtn: string;
+    clearBtn: string;
+    retryBtn: string;
+    copyDiagnosticsBtn: string;
+    diagnosticsCopied: string;
+    clearConfirmTitle: string;
+    clearConfirmDesc: string;
+    clearConfirmAction: string;
+    cancelAction: string;
+    autoPrepareLabel: string;
+    autoPrepareDesc: string;
+    manifestVersionLabel: string;
+    assetsValidLabel: string;
+    storageUsedLabel: string;
+    originStrategyLabel: string;
+    originStrategyValue: string;
+    downloadingPhase: string;
+    verifyingPhase: string;
+    offlineScopeNote: string;
+    lastPreparedLabel: string;
   };
   storagePage: {
     estimatedTitle: string;
@@ -597,6 +644,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       clearUpcoming: "Clear upcoming",
       playbackBlocked: "Playback was blocked by the browser.",
       play: "Play",
+      pause: "Pause",
+      close: "Close",
+      retry: "Retry",
+      loadingPlayer: "Preparing player...",
+      seekPosition: "Seek playback position",
+      youtubeEmbed: "YouTube Player",
+      localVideo: "Local Video",
     },
     video: {
       playerTitle: "Standalone Video Player",
@@ -626,9 +680,53 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "yt-dlp runs in a Dedicated Worker inside this tab (Pyodide + ffmpeg.wasm); the server route is only a fallback for older browsers.",
       clientEngine: "In-browser yt-dlp engine",
       clientEngineUnsupported: "Not supported",
-      clientEngineIdle: "Not loaded yet",
-      clientEngineReady: "Loaded",
-      clientEngineFailed: "Disabled after a failed load",
+      clientEngineIdle: "Not initialized yet",
+      clientEngineLoading: "Initializing worker...",
+      clientEngineReady: "Loaded in worker",
+      clientEngineFailed: "Initialization failed",
+      managerTitle: "Offline WASM Runtime Cache",
+      managerDesc:
+        "Manage the local cache for self-hosted yt-dlp-wasm modules plus CORS-verified Pyodide & FFmpeg core binaries (~43 MB).",
+      cacheStateLabel: "Runtime cache",
+      engineStateLabel: "Worker engine",
+      stateUnknown: "Unknown",
+      stateChecking: "Checking...",
+      stateNotPrepared: "Not prepared",
+      statePartial: "Partially cached",
+      stateDownloading: "Downloading assets...",
+      stateVerifying: "Verifying integrity...",
+      stateReady: "Ready & verified",
+      stateOutdated: "Update available",
+      stateRepairNeeded: "Needs repair",
+      stateFailed: "Failed",
+      stateUnsupported: "Unsupported",
+      prepareBtn: "Prepare Download Engine",
+      verifyBtn: "Check / Verify",
+      updateBtn: "Update Runtime",
+      repairBtn: "Repair Cache",
+      cancelBtn: "Cancel",
+      clearBtn: "Clear Runtime Cache",
+      retryBtn: "Retry",
+      copyDiagnosticsBtn: "Copy Diagnostics",
+      diagnosticsCopied: "Sanitized runtime diagnostics copied",
+      clearConfirmTitle: "Clear cached WASM runtime?",
+      clearConfirmDesc:
+        "This removes only cached yt-dlp-wasm, Pyodide, and FFmpeg runtime assets (~43 MB). Your downloaded OPFS media files, playlists, and listening history stay untouched.",
+      clearConfirmAction: "Clear Runtime Cache",
+      cancelAction: "Cancel",
+      autoPrepareLabel: "Auto-prepare on supported networks",
+      autoPrepareDesc:
+        "Off by default to save mobile data. Skips automatically when Data Saver is enabled.",
+      manifestVersionLabel: "Runtime / Manifest",
+      assetsValidLabel: "Verified required assets",
+      storageUsedLabel: "Cache footprint",
+      originStrategyLabel: "Asset strategy",
+      originStrategyValue: "Self-hosted vendor (SHA-256) + CORS CDN",
+      downloadingPhase: "Downloading runtime",
+      verifyingPhase: "Verifying & promoting cache",
+      offlineScopeNote:
+        "Preparing caches the JS/WASM runtime locally for faster startup and offline worker initialization. Downloading new online videos still requires network access.",
+      lastPreparedLabel: "Last verified",
     },
     storagePage: {
       estimatedTitle: "Estimated Browser Storage",
@@ -919,6 +1017,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       clearUpcoming: "Xóa danh sách chờ",
       playbackBlocked: "Trình duyệt đã chặn phát.",
       play: "Phát",
+      pause: "Tạm dừng",
+      close: "Đóng",
+      retry: "Thử lại",
+      loadingPlayer: "Đang chuẩn bị trình phát...",
+      seekPosition: "Tua vị trí phát",
+      youtubeEmbed: "Trình phát YouTube",
+      localVideo: "Video cục bộ",
     },
     video: {
       playerTitle: "Trình phát Video độc lập",
@@ -948,9 +1053,53 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "yt-dlp chạy trong Dedicated Worker ngay trên tab này (Pyodide + ffmpeg.wasm); route phía server chỉ là phương án dự phòng cho trình duyệt cũ.",
       clientEngine: "yt-dlp chạy trong trình duyệt",
       clientEngineUnsupported: "Không hỗ trợ",
-      clientEngineIdle: "Chưa tải",
-      clientEngineReady: "Đã tải",
-      clientEngineFailed: "Đã tắt sau lỗi tải",
+      clientEngineIdle: "Chưa khởi tạo",
+      clientEngineLoading: "Đang khởi tạo worker...",
+      clientEngineReady: "Đã sẵn sàng trong worker",
+      clientEngineFailed: "Khởi tạo thất bại",
+      managerTitle: "Bộ nhớ đệm WASM Runtime ngoại tuyến",
+      managerDesc:
+        "Quản lý bộ nhớ đệm cho yt-dlp-wasm self-host và Pyodide / FFmpeg core từ CDN có kiểm CORS (~43 MB).",
+      cacheStateLabel: "Trạng thái cache",
+      engineStateLabel: "Trạng thái worker",
+      stateUnknown: "Chưa rõ",
+      stateChecking: "Đang kiểm tra...",
+      stateNotPrepared: "Chưa chuẩn bị",
+      statePartial: "Tải dở dang",
+      stateDownloading: "Đang tải tệp...",
+      stateVerifying: "Đang kiểm tra toàn vẹn...",
+      stateReady: "Sẵn sàng & đã xác minh",
+      stateOutdated: "Có bản cập nhật",
+      stateRepairNeeded: "Cần sửa chữa",
+      stateFailed: "Lỗi chuẩn bị",
+      stateUnsupported: "Không hỗ trợ",
+      prepareBtn: "Chuẩn bị bộ tải",
+      verifyBtn: "Kiểm tra lại",
+      updateBtn: "Cập nhật Runtime",
+      repairBtn: "Sửa chữa Cache",
+      cancelBtn: "Hủy tải",
+      clearBtn: "Xóa Runtime Cache",
+      retryBtn: "Thử lại",
+      copyDiagnosticsBtn: "Sao chép chẩn đoán",
+      diagnosticsCopied: "Đã sao chép thông tin chẩn đoán an toàn",
+      clearConfirmTitle: "Xóa bộ nhớ đệm WASM Runtime?",
+      clearConfirmDesc:
+        "Thao tác này chỉ xóa các tệp thực thi yt-dlp-wasm, Pyodide và FFmpeg (~43 MB). Tệp media OPFS, playlist và lịch sử của bạn hoàn toàn không bị ảnh hưởng.",
+      clearConfirmAction: "Xóa Runtime Cache",
+      cancelAction: "Hủy",
+      autoPrepareLabel: "Tự động chuẩn bị khi có mạng phù hợp",
+      autoPrepareDesc:
+        "Mặc định tắt để tiết kiệm dung lượng di động. Tự bỏ qua khi bật Tiết kiệm dữ liệu.",
+      manifestVersionLabel: "Phiên bản Runtime",
+      assetsValidLabel: "Tệp bắt buộc hợp lệ",
+      storageUsedLabel: "Dung lượng đang chiếm",
+      originStrategyLabel: "Chiến lược nguồn",
+      originStrategyValue: "Self-host vendor (SHA-256) + CDN kiểm CORS",
+      downloadingPhase: "Đang tải runtime",
+      verifyingPhase: "Đang xác minh & kích hoạt",
+      offlineScopeNote:
+        "Chuẩn bị trước giúp khởi tạo worker JS/WASM nhanh và chạy được khi mất mạng. Tải video mới từ Internet vẫn cần kết nối mạng.",
+      lastPreparedLabel: "Xác minh lần cuối",
     },
     storagePage: {
       estimatedTitle: "Ước tính dung lượng trình duyệt",

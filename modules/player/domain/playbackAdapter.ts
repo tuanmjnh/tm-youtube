@@ -1,4 +1,9 @@
-import type { MediaCapabilities, PlaybackSource, PlaybackStatus } from './playbackSource';
+import type {
+  MediaCapabilities,
+  PlaybackSource,
+  PlaybackStatus,
+  SelectSourceOptions,
+} from './playbackSource';
 
 export type AdapterEvent =
   | { type: 'status'; status: PlaybackStatus }
@@ -8,9 +13,22 @@ export type AdapterEvent =
 export interface PlaybackAdapter {
   readonly kind: PlaybackSource['kind'];
   readonly capabilities: MediaCapabilities;
-  attach(host: HTMLElement, source: PlaybackSource, emit: (e: AdapterEvent) => void): Promise<void>;
+  attach(
+    host: HTMLElement,
+    source: PlaybackSource,
+    emit: (e: AdapterEvent) => void,
+    options?: SelectSourceOptions
+  ): Promise<void>;
+  /** Reuse an already-attached engine when switching to a source of the same kind. */
+  updateSource?(
+    source: PlaybackSource,
+    emit: (e: AdapterEvent) => void,
+    options?: SelectSourceOptions
+  ): Promise<boolean> | boolean;
   play(): Promise<void>;
   pause(): void;
+  /** Pause playback for source handoff without clearing session/queue state. */
+  suspend?(): void;
   stop(): void;
   seek?(seconds: number): void;
   setVolume?(volume: number): void;
