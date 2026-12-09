@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { evaluateSourcePolicy } from '@/modules/downloader/policies/policyRegistry';
 import { assertSafeRemoteUrl } from '@/lib/assertSafeRemoteUrl';
 import { extractMediaWithYtDlp } from '@/modules/downloader/extractors/ytDlpExtractor';
+import { isServerExtractorSupported } from '@/modules/downloader/workers/vendorRuntime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,15 @@ export async function POST(req: NextRequest) {
   try {
     // The extractor makes outbound requests; reject anything aimed at the host network.
     await assertSafeRemoteUrl(body.url.trim());
+    if (!isServerExtractorSupported()) {
+      return NextResponse.json(
+        {
+          error: 'Server-side extraction needs Node 25 or newer. Use a browser with JSPI (Chrome/Edge) or upgrade the server runtime.',
+          code: 'EXTRACTOR_REQUIRES_NODE_25',
+        },
+        { status: 501 }
+      );
+    }
     const descriptor = await extractMediaWithYtDlp(body.url.trim());
     return NextResponse.json(descriptor);
   } catch (err) {

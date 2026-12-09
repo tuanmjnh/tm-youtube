@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { assertSafeRemoteUrl } from '@/lib/assertSafeRemoteUrl';
+import { proxyRequestDenial } from '@/lib/ytdlpProxyAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,9 @@ export const maxDuration = 300;
  *
  * Same-origin only, so it is not a public open proxy. Set NEXT_PUBLIC_YTDLP_PROXY_URL to
  * point the browser at a Cloudflare Worker instead (that one needs CORS + an access key).
+ *
+ * yt-dlp's fetch layer sends the key as X-Ytdlp-Key (see yt_dlp/networking/_fetch.py), so
+ * setting YTDLP_PROXY_KEY (server-only, not NEXT_PUBLIC_) locks this route down.
  */
 
 // Header values must be ASCII for every client to read them.
@@ -28,11 +32,16 @@ export async function OPTIONS() {
 }
 
 async function handle(req: NextRequest) {
-  // Keep other sites from driving traffic through this origin. Browsers always send this
-  // header, so only non-browser clients (which cannot be a victim of CSRF) skip the check.
-  const fetchSite = req.headers.get('sec-fetch-site');
-  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'same-site' && fetchSite !== 'none') {
-    return new NextResponse('Cross-site requests are not allowed.', { status: 403 });
+  // The browser worker is the only intended caller. Scripts on other sites can omit
+  // Sec-Fetch-Site, so absence is treated as untrusted rather than as "not a browser".
+  const denial = proxyRequestDenial({
+    fetchSite: req.headers.get('sec-fetch-site'),
+    providedKey:
+      req.headers.get('x-ytdlp-key') ?? req.nextUrl.searchParams.get('key'),
+    requiredKey: process.env.YTDLP_PROXY_KEY,
+  });
+  if (denial) {
+    return new NextResponse(denial.message, { status: denial.status });
   }
 
   const targetUrl = req.nextUrl.searchParams.get('url');

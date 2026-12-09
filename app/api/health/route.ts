@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { checkVendorRuntime } from '@/modules/downloader/workers/vendorRuntime';
+import { checkVendorRuntime, isServerExtractorSupported } from '@/modules/downloader/workers/vendorRuntime';
 
 export async function GET() {
   const nodeMajor = Number(process.versions.node.split('.')[0]);
@@ -15,7 +15,7 @@ export async function GET() {
       nodeVersion: process.version,
       nodeMajor,
       // @project516/yt-dlp-wasm's Node entry declares engines.node >= 25.
-      serverExtractorSupported: nodeMajor >= 25,
+      serverExtractorSupported: isServerExtractorSupported(),
       vendorRuntimeAvailable: vendor.available,
       missingVendorFiles: vendor.missing,
     },

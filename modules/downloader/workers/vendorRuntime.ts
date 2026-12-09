@@ -7,6 +7,15 @@ const REQUIRED = [
   'public/vendor/yt-dlp-wasm/dist/wheel.json',
 ];
 
+/**
+ * @project516/yt-dlp-wasm's Node entry declares engines.node >= 25. Below that the import
+ * throws, which surfaces as an opaque TRANSFER_FAILED after a long wait.
+ */
+export function isServerExtractorSupported(version = process.versions.node): boolean {
+  const major = Number(version.split('.')[0]);
+  return Number.isFinite(major) && major >= 25;
+}
+
 /** Presence check only: test-running the worker means downloading ~43 MB of Pyodide. */
 export function checkVendorRuntime(rootDir = process.cwd()): { available: boolean; missing: string[] } {
   try {

@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { evaluateSourcePolicy } from '@/modules/downloader/policies/policyRegistry';
 import { assertSafeRemoteUrl } from '@/lib/assertSafeRemoteUrl';
 import { downloadWithYtDlp } from '@/modules/downloader/extractors/ytDlpExtractor';
+import { isServerExtractorSupported } from '@/modules/downloader/workers/vendorRuntime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,17 @@ export async function GET(req: NextRequest) {
   const policy = evaluateSourcePolicy(target);
   if (!policy.allowed) {
     return NextResponse.json({ error: policy.message, code: policy.code }, { status: 400 });
+  }
+
+  // Fail before the ~7s Pyodide boot and the downstream wait, not after.
+  if (!isServerExtractorSupported()) {
+    return NextResponse.json(
+      {
+        error: 'Server-side extraction needs Node 25 or newer. Use a browser with JSPI (Chrome/Edge) or upgrade the server runtime.',
+        code: 'EXTRACTOR_REQUIRES_NODE_25',
+      },
+      { status: 501 }
+    );
   }
 
   let filePath: string;
