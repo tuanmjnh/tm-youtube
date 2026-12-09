@@ -68,7 +68,8 @@ export async function createHlsAudioEngine(
       const master = await fetch(sourceUrl).then((res) => (res.ok ? res.text() : ''));
       url = pickAudioRenditionUrl(master, sourceUrl);
     } catch {
-      // Keep the master URL; hls.js will still play, possibly with muxed segments.
+      // shortcut: a CORS-blocked master keeps muxed video segments on the audio element; upgrade only if CORS-proxying the manifest becomes acceptable.
+      // Keep the master URL; hls.js will still play.
     }
     hls = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 30 });
     hls.on(Hls.Events.MANIFEST_PARSED, () => emit({ type: 'status', status: 'loading' }));
