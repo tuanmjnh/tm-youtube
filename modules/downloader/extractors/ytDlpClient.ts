@@ -61,6 +61,15 @@ export function isClientEngineSupported(): boolean {
   );
 }
 
+export type ClientEngineStatus = 'unsupported' | 'idle' | 'ready' | 'failed';
+
+/** Read-only view for Settings; calling it never starts the 43 MB engine download. */
+export function getClientEngineStatus(): ClientEngineStatus {
+  if (disabledAfterFailure) return 'failed';
+  if (!isClientEngineSupported()) return 'unsupported';
+  return handlePromise ? 'ready' : 'idle';
+}
+
 function proxyUrl(): string {
   return new URL(CORS_PROXY ?? '/api/ytdlp-proxy', location.href).href;
 }

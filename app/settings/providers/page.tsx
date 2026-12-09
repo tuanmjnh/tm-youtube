@@ -9,6 +9,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { StatusBadge } from '@/components/shared/status-badge';
 import {
+  getClientEngineStatus,
+  type ClientEngineStatus,
+} from '@/modules/downloader/extractors/ytDlpClient';
+import {
   detectRuntimeCapabilities,
   getLicenseComplianceMatrix,
   type RuntimeCapabilities,
@@ -31,6 +35,7 @@ export default function ProvidersSettingsPage() {
   const [runtimeCaps, setRuntimeCaps] = React.useState<RuntimeCapabilities | null>(null);
   const [workerProbe, setWorkerProbe] = React.useState<WorkerProbeResult | null>(null);
   const [probing, setProbing] = React.useState(false);
+  const [engineStatus, setEngineStatus] = React.useState<ClientEngineStatus | null>(null);
 
   const load = React.useCallback(async () => {
     await ensureDefaultSeedData();
@@ -46,6 +51,7 @@ export default function ProvidersSettingsPage() {
         if (active) {
           setProviders(list);
           setRuntimeCaps(detectRuntimeCapabilities());
+          setEngineStatus(getClientEngineStatus());
         }
       })
       .catch(() => undefined);
@@ -205,6 +211,21 @@ export default function ProvidersSettingsPage() {
                 <span className="font-mono font-semibold text-foreground">
                   {runtimeCaps.recommendedMaxWasmSizeMb} MB
                 </span>
+              </div>
+              <div className="rounded-[8px] border border-border bg-muted/40 p-3 flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">{t.providersRuntime.clientEngine}</span>
+                <StatusBadge
+                  label={
+                    engineStatus === 'ready'
+                      ? t.providersRuntime.clientEngineReady
+                      : engineStatus === 'failed'
+                        ? t.providersRuntime.clientEngineFailed
+                        : engineStatus === 'idle'
+                          ? t.providersRuntime.clientEngineIdle
+                          : t.providersRuntime.clientEngineUnsupported
+                  }
+                  tone={engineStatus === 'ready' ? 'success' : engineStatus === 'failed' ? 'danger' : 'neutral'}
+                />
               </div>
               {workerProbe && (
                 <div className="rounded-[8px] border border-border bg-muted/40 p-3 flex items-center justify-between gap-2">

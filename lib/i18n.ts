@@ -296,6 +296,11 @@ export interface TranslationDictionary {
     unavailable: string;
     complianceTitle: string;
     complianceDesc: string;
+    clientEngine: string;
+    clientEngineUnsupported: string;
+    clientEngineIdle: string;
+    clientEngineReady: string;
+    clientEngineFailed: string;
   };
   podcasts: {
     placeholder: string;
@@ -615,6 +620,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       complianceTitle: "Optional WASM License & Isolation Gate",
       complianceDesc:
         "yt-dlp runs in a Dedicated Worker inside this tab (Pyodide + ffmpeg.wasm); the server route is only a fallback for older browsers.",
+      clientEngine: "In-browser yt-dlp engine",
+      clientEngineUnsupported: "Not supported",
+      clientEngineIdle: "Not loaded yet",
+      clientEngineReady: "Loaded",
+      clientEngineFailed: "Disabled after a failed load",
     },
     podcasts: {
       placeholder: "Paste a publisher podcast RSS/Atom feed URL...",
@@ -935,6 +945,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       complianceTitle: "Cổng kiểm soát bản quyền WASM & Cô lập",
       complianceDesc:
         "yt-dlp chạy trong Dedicated Worker ngay trên tab này (Pyodide + ffmpeg.wasm); route phía server chỉ là phương án dự phòng cho trình duyệt cũ.",
+      clientEngine: "yt-dlp chạy trong trình duyệt",
+      clientEngineUnsupported: "Không hỗ trợ",
+      clientEngineIdle: "Chưa tải",
+      clientEngineReady: "Đã tải",
+      clientEngineFailed: "Đã tắt sau lỗi tải",
     },
     podcasts: {
       placeholder: "Dán URL RSS/Atom Podcast công khai...",
