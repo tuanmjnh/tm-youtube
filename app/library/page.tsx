@@ -119,10 +119,10 @@ export default function LibraryPage() {
             <EmptyState
               icon={Music}
               title="No local audio tracks"
-              description="Import files or download permitted audio in Music or Downloads."
+              description="Downloaded audio and listened YouTube tracks appear here."
               action={
                 <Button size="sm" asChild>
-                  <Link href="/music">Go to Music</Link>
+                  <Link href="/downloads">Add audio</Link>
                 </Button>
               }
             />
@@ -249,12 +249,7 @@ export default function LibraryPage() {
             <EmptyState
               icon={ListMusic}
               title="No playlists created"
-              description="Create playlists from the Music page to organize your local audio."
-              action={
-                <Button size="sm" asChild>
-                  <Link href="/music">Create in Music</Link>
-                </Button>
-              }
+              description="Playlists you build appear here."
             />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -314,7 +309,7 @@ export default function LibraryPage() {
               description="Save videos from the YouTube watch page to revisit them in the official player."
               action={
                 <Button size="sm" asChild>
-                  <Link href="/youtube">Browse YouTube</Link>
+                  <Link href="/">Browse YouTube</Link>
                 </Button>
               }
             />

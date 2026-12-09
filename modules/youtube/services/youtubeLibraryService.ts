@@ -1,5 +1,13 @@
-import { db } from '@/storage/db/mediaDb';
+import { db, type TrackRecord } from '@/storage/db/mediaDb';
 import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
+import {
+  downloadInBrowser,
+  extractMediaInBrowser,
+  isClientEngineSupported,
+} from '@/modules/downloader/extractors/ytDlpClient';
+import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
+import { pickBestAudioFormat } from '@/modules/youtube/utils/youtubeFormat';
+import { openOpfsWritable, readOpfsFile } from '@/storage/opfs/opfsStorage';
 
 const RECENT_SEARCHES_KEY = 'tm_youtube_recent_searches';
 const MAX_HISTORY = 30;
@@ -124,6 +132,71 @@ export async function saveYouTubeBookmark(video: YouTubeVideoItem): Promise<bool
     addedAt: Date.now(),
   });
   return true;
+}
+
+export type YouTubeListenStage = 'extract' | 'download';
+
+/**
+ * Client-side "Listen": yt-dlp-wasm extracts audio-only, the bytes land in OPFS and the
+ * global player takes over. Cached tracks replay without another extraction.
+ */
+export async function listenToYouTubeVideo(
+  video: YouTubeVideoItem,
+  onStage?: (stage: YouTubeListenStage) => void
+): Promise<void> {
+  const trackId = `trk_yt_${video.videoId}`;
+  const cached = await db.tracks.get(trackId);
+  if (cached?.opfsKey && (await readOpfsFile(cached.opfsKey))) {
+    await audioPlaybackService.playTrack(cached, [cached]);
+    return;
+  }
+
+  if (!isClientEngineSupported()) {
+    throw new Error('This browser cannot extract audio in-page (JSPI is required).');
+  }
+
+  const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
+
+  onStage?.('extract');
+  const descriptor = await extractMediaInBrowser(videoUrl);
+  const bestAudio = pickBestAudioFormat(descriptor.formats);
+  if (!bestAudio) {
+    throw new Error('No audio-only stream is available for this video.');
+  }
+
+  onStage?.('download');
+  const [file] = await downloadInBrowser(videoUrl, bestAudio.id);
+  if (!file) {
+    throw new Error('The extractor returned no audio file.');
+  }
+
+  const extension = file.name.split('.').pop() || 'm4a';
+  const opfsKey = `yt_${video.videoId}.${extension}`;
+  const writable = await openOpfsWritable(opfsKey);
+  try {
+    await writable.write(file.data);
+    await writable.close();
+  } catch (err) {
+    await writable.abort().catch(() => undefined);
+    throw err;
+  }
+
+  const track: TrackRecord = {
+    id: trackId,
+    title: video.title,
+    artist: video.channelTitle,
+    artworkUrl: video.thumbnailUrl,
+    durationSeconds: descriptor.durationSeconds,
+    mimeType: file.mimeType,
+    sourceType: 'opfs-file',
+    sourceProviderId: 'youtube',
+    opfsKey,
+    fileSizeBytes: file.data.byteLength,
+    rights: 'unknown',
+    createdAt: Date.now(),
+  };
+  await db.tracks.put(track);
+  await audioPlaybackService.playTrack(track, [track]);
 }
 
 export async function toggleYouTubeBookmark(video: YouTubeVideoItem): Promise<boolean> {

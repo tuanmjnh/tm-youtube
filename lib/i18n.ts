@@ -47,14 +47,11 @@ export interface TranslationDictionary {
   nav: {
     workspace: string;
     toolsSystem: string;
-    explore: string;
     dashboard: string;
     home: string;
     youtube: string;
-    music: string;
     downloads: string;
     library: string;
-    podcasts: string;
     storage: string;
     providers: string;
     settings: string;
@@ -170,6 +167,7 @@ export interface TranslationDictionary {
     saved: string;
     openInYoutube: string;
     moreVideos: string;
+    moreActions: string;
     policyNotice: string;
     loading: string;
     emptyTitle: string;
@@ -177,6 +175,10 @@ export interface TranslationDictionary {
     errorTitle: string;
     errorDesc: string;
     watch: string;
+    listen: string;
+    listenPreparing: string;
+    listenDownloading: string;
+    listenError: string;
     exploreHeading: string;
     exploreDesc: string;
     resultsFor: string;
@@ -333,14 +335,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     nav: {
       workspace: "Workspace",
       toolsSystem: "Tools & System",
-      explore: "Explore",
       dashboard: "Dashboard",
       home: "Home",
       youtube: "YouTube",
-      music: "Music",
       downloads: "Downloads",
       library: "Library",
-      podcasts: "Podcasts",
       storage: "Storage",
       providers: "Providers",
       settings: "Settings",
@@ -459,10 +458,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Saved YouTube watch links appear here and open only in the official player.",
     },
     youtube: {
-      title: "YouTube Viewer",
+      title: "YouTube",
       subtitle:
-        "Discovery and playback through the official YouTube Embedded Player only.",
-      isolatedBadge: "Isolated from Music & Downloader",
+        "Discover videos, watch them in the official player, or listen to the audio in-app.",
+      isolatedBadge: "Isolated from the download queue",
       isolatedLabel: "Isolation policy",
       noticeLabel: "Data source notice",
       openOnYoutubeMusic: "Open in YouTube Music",
@@ -474,8 +473,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       saved: "Saved",
       openInYoutube: "Open in YouTube",
       moreVideos: "More Official Videos",
+      moreActions: "More actions",
       policyNotice:
-        "Playing inside the official YouTube IFrame Player. Audio-only background mode and downloading are disabled per YouTube API policy.",
+        "Watch plays inside the official YouTube IFrame Player. Listen extracts the audio stream in your browser and saves it to local app storage; the download queue never accepts YouTube links.",
       loading: "Loading YouTube viewer...",
       emptyTitle: "No matching YouTube videos",
       emptyDesc:
@@ -484,6 +484,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorDesc:
         "Check your network connection or paste a direct YouTube video link above.",
       watch: "Watch",
+      listen: "Listen",
+      listenPreparing: "Preparing the audio stream...",
+      listenDownloading: "Downloading audio...",
+      listenError: "Could not start audio playback",
       exploreHeading: "Popular in your region",
       exploreDesc: "Public videos from the YouTube Data API, not personalized recommendations.",
       resultsFor: "Results for",
@@ -659,14 +663,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     nav: {
       workspace: "Không gian chính",
       toolsSystem: "Công cụ & Hệ thống",
-      explore: "Khám phá",
       dashboard: "Bảng điều khiển",
       home: "Trang chủ",
       youtube: "YouTube",
-      music: "Âm nhạc",
       downloads: "Tải xuống",
       library: "Thư viện",
-      podcasts: "Podcast",
       storage: "Lưu trữ",
       providers: "Nguồn cấp",
       settings: "Cài đặt",
@@ -786,10 +787,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Các link YouTube bạn lưu sẽ hiển thị ở đây và chỉ mở bằng trình phát chính thức.",
     },
     youtube: {
-      title: "Trình xem YouTube",
+      title: "YouTube",
       subtitle:
-        "Tìm kiếm và xem video qua Trình phát nhúng YouTube chính thức.",
-      isolatedBadge: "Tách biệt khỏi Âm nhạc & Tải xuống",
+        "Tìm kiếm và xem video qua Trình phát nhúng YouTube chính thức, hoặc nghe âm thanh ngay trong ứng dụng.",
+      isolatedBadge: "Tách biệt khỏi hàng đợi tải xuống",
       isolatedLabel: "Chính sách tách biệt",
       noticeLabel: "Thông báo nguồn dữ liệu",
       openOnYoutubeMusic: "Mở trong YouTube Music",
@@ -801,8 +802,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       saved: "Đã lưu",
       openInYoutube: "Mở trên YouTube",
       moreVideos: "Video chính thức khác",
+      moreActions: "Thao tác khác",
       policyNotice:
-        "Đang phát trong Trình phát IFrame YouTube chính thức. Chế độ chỉ phát âm thanh nền và tải xuống bị tắt theo chính sách YouTube.",
+        "Đang phát trong Trình phát IFrame YouTube chính thức. Tính năng Nghe trích xuất luồng âm thanh ngay trong trình duyệt và lưu vào bộ nhớ ứng dụng; hàng đợi tải xuống không nhận link YouTube.",
       loading: "Đang tải trình xem YouTube...",
       emptyTitle: "Không tìm thấy video phù hợp",
       emptyDesc:
@@ -811,6 +813,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorDesc:
         "Kiểm tra kết nối mạng hoặc dán trực tiếp link video YouTube ở trên.",
       watch: "Xem ngay",
+      listen: "Nghe",
+      listenPreparing: "Đang chuẩn bị luồng âm thanh...",
+      listenDownloading: "Đang tải âm thanh...",
+      listenError: "Không phát được âm thanh",
       exploreHeading: "Đang phổ biến tại khu vực của bạn",
       exploreDesc: "Video công khai từ YouTube Data API, không phải gợi ý cá nhân hóa.",
       resultsFor: "Kết quả cho",

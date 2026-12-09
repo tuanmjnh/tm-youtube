@@ -4,17 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Compass,
   Download,
   FolderOpen,
   HardDrive,
   Home,
   LayoutGrid,
-  Music,
   PanelLeftClose,
   PanelLeftOpen,
   Play,
-  Radio,
   Scale,
   Search,
   Settings,
@@ -127,15 +124,12 @@ export function AppShell({
 
   const primaryNav = [
     { href: "/", label: t.nav.home, icon: Home },
-    { href: "/youtube", label: t.nav.explore, icon: Compass },
-    { href: "/music", label: t.nav.music, icon: Music },
     { href: "/downloads", label: t.nav.downloads, icon: Download },
     { href: "/library", label: t.nav.library, icon: FolderOpen },
   ];
 
   const secondaryNav = [
     { href: "/workspace", label: t.nav.dashboard, icon: LayoutGrid },
-    { href: "/music/podcasts", label: t.nav.podcasts, icon: Radio },
     { href: "/settings/storage", label: t.nav.storage, icon: HardDrive },
     { href: "/settings/providers", label: t.nav.providers, icon: ShieldCheck },
     { href: "/settings", label: t.nav.settings, icon: Settings },

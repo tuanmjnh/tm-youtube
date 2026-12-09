@@ -34,14 +34,14 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
-        name: 'YouTube Viewer',
+        name: 'YouTube Feed',
         short_name: 'YouTube',
-        url: '/youtube',
+        url: '/',
       },
       {
-        name: 'Music Player',
-        short_name: 'Music',
-        url: '/music',
+        name: 'Library',
+        short_name: 'Library',
+        url: '/library',
       },
       {
         name: 'Downloads',

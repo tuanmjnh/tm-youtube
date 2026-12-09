@@ -11,7 +11,6 @@ import {
   Music,
   Pause,
   Play,
-  Radio,
   Search,
   Youtube,
 } from 'lucide-react';
@@ -89,7 +88,7 @@ export default function WorkspacePage() {
       return;
     }
 
-    router.push(`/youtube?q=${encodeURIComponent(val)}`);
+    router.push(`/?q=${encodeURIComponent(val)}`);
   };
 
   const usedPct =
@@ -112,13 +111,13 @@ export default function WorkspacePage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" asChild>
-            <Link href="/youtube">
+            <Link href="/">
               <Youtube className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.nav.youtube}</span>
             </Link>
           </Button>
           <Button size="sm" variant="outline" asChild>
-            <Link href="/music">
+            <Link href="/library">
               <Music className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.home.addAudio}</span>
             </Link>
@@ -160,11 +159,6 @@ export default function WorkspacePage() {
 
             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
               <span>{t.home.quickJump}</span>
-              <Link href="/music/podcasts" className="inline-flex items-center gap-1 text-foreground hover:text-primary transition-colors">
-                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.nav.podcasts}</span>
-              </Link>
-              <span aria-hidden="true">·</span>
               <Link href="/library" className="hover:text-primary transition-colors text-foreground">
                 {t.home.localLibrary}
               </Link>
@@ -182,7 +176,7 @@ export default function WorkspacePage() {
             <div className="flex items-center justify-between gap-2">
               <CardTitle>{t.home.continueListening}</CardTitle>
               <Button size="xs" variant="ghost" asChild>
-                <Link href="/music">{t.home.openMusic}</Link>
+                <Link href="/library">{t.home.openMusic}</Link>
               </Button>
             </div>
             <CardDescription>{t.home.audioEngineDesc}</CardDescription>
@@ -227,7 +221,7 @@ export default function WorkspacePage() {
                   </p>
                 </div>
                 <Button size="xs" variant="secondary" asChild>
-                  <Link href="/music">{t.home.browse}</Link>
+                  <Link href="/library">{t.home.browse}</Link>
                 </Button>
               </div>
             )}
@@ -252,7 +246,7 @@ export default function WorkspacePage() {
                 description={t.home.noTracksYetDesc}
                 action={
                   <Button size="xs" variant="outline" asChild>
-                    <Link href="/music">{t.home.importAudio}</Link>
+                    <Link href="/library">{t.home.importAudio}</Link>
                   </Button>
                 }
               />

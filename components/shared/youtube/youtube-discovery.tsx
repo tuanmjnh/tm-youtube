@@ -31,7 +31,7 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
   const [inputValue, setInputValue] = React.useState(initialQ);
   const [categoryId, setCategoryId] = React.useState<string | null>(null);
 
-  // URL is the source of truth, so browser Back/Forward between `/` and `/youtube?q=` stays in step.
+  // URL is the source of truth, so browser Back/Forward between `/` and `/?q=` stays in step.
   const activeQuery = searchParams.get('q')?.trim() ?? '';
   const [syncedQuery, setSyncedQuery] = React.useState(initialQ);
   if (syncedQuery !== activeQuery) {

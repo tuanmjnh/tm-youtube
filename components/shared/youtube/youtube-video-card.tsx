@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Copy, ExternalLink, MoreHorizontal, Play, Share2, Youtube } from 'lucide-react';
+import { Copy, ExternalLink, Headphones, Loader2, MoreHorizontal, Play, Share2, Youtube } from 'lucide-react';
 import { toast } from 'sonner';
 import { Artwork } from '@/components/shared/artwork';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import {
 import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
 import {
   isYouTubeBookmarked,
+  listenToYouTubeVideo,
   toggleYouTubeBookmark,
 } from '@/modules/youtube/services/youtubeLibraryService';
 import {
@@ -30,6 +31,7 @@ import { useT } from '@/stores/preferences-store';
 export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
   const { t, locale } = useT();
   const [saved, setSaved] = React.useState(false);
+  const [listening, setListening] = React.useState(false);
   const duration = videoDurationLabel(video);
   const views = formatViewCount(video.viewCount, locale);
   const uploaded = formatUploadDate(video.publishedAt, locale);
@@ -51,6 +53,26 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
     const next = await toggleYouTubeBookmark(video);
     setSaved(next);
     toast.success(next ? t.youtube.saved : t.youtube.removed);
+  };
+
+  const handleListen = async () => {
+    setListening(true);
+    const toastId = toast.loading(t.youtube.listenPreparing);
+    try {
+      await listenToYouTubeVideo(video, (stage) => {
+        toast.loading(stage === 'extract' ? t.youtube.listenPreparing : t.youtube.listenDownloading, {
+          id: toastId,
+        });
+      });
+      toast.dismiss(toastId);
+    } catch (err) {
+      toast.error(t.youtube.listenError, {
+        id: toastId,
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setListening(false);
+    }
   };
 
   const copyLink = async () => {
@@ -106,16 +128,32 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-border pt-1">
-          <Button size="xs" asChild>
-            <Link href={youtubeWatchHref(video.videoId)}>
-              <Play className="h-3 w-3" aria-hidden="true" />
-              <span>{t.youtube.watch}</span>
-            </Link>
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button size="xs" asChild>
+              <Link href={youtubeWatchHref(video.videoId)}>
+                <Play className="h-3 w-3" aria-hidden="true" />
+                <span>{t.youtube.watch}</span>
+              </Link>
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => void handleListen()}
+              disabled={listening}
+              aria-label={`${t.youtube.listen}: ${video.title}`}
+            >
+              {listening ? (
+                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+              ) : (
+                <Headphones className="h-3 w-3" aria-hidden="true" />
+              )}
+              <span>{t.youtube.listen}</span>
+            </Button>
+          </div>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label={t.youtube.watch}>
+              <Button size="icon-sm" variant="ghost" aria-label={t.youtube.moreActions}>
                 <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>

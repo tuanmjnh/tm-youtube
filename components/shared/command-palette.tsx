@@ -9,7 +9,6 @@ import {
   FolderOpen,
   Home,
   LayoutGrid,
-  Music,
   Play,
   Search,
   Settings,
@@ -113,20 +112,6 @@ export function CommandPalette() {
                 <span>{t.nav.dashboard}</span>
               </Command.Item>
               <Command.Item
-                onSelect={() => navigate('/youtube')}
-                className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
-              >
-                <Youtube className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <span>{t.nav.explore}</span>
-              </Command.Item>
-              <Command.Item
-                onSelect={() => navigate('/music')}
-                className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
-              >
-                <Music className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <span>{t.nav.music}</span>
-              </Command.Item>
-              <Command.Item
                 onSelect={() => navigate('/downloads')}
                 className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
               >
@@ -168,7 +153,7 @@ export function CommandPalette() {
                     <Command.Item
                       value={`youtube-search-${trimmed}`}
                       keywords={[trimmed]}
-                      onSelect={() => navigate(`/youtube?q=${encodeURIComponent(trimmed)}`)}
+                      onSelect={() => navigate(`/?q=${encodeURIComponent(trimmed)}`)}
                       className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
                     >
                       <Youtube className="h-4 w-4 text-primary" aria-hidden="true" />

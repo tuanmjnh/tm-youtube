@@ -1,10 +1,20 @@
 import { formatDuration } from '@/lib/formatters';
+import type { MediaFormatDescriptor } from '@/modules/downloader/domain/types';
 import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
 
 export const YOUTUBE_REGION_BY_LOCALE: Record<'vi' | 'en', string> = {
   vi: 'VN',
   en: 'US',
 };
+
+/** Highest-bitrate audio-only stream; muxed formats carry video and are useless for Listen. */
+export function pickBestAudioFormat(
+  formats: MediaFormatDescriptor[]
+): MediaFormatDescriptor | undefined {
+  return formats
+    .filter((format) => format.audioCodec && !format.videoCodec)
+    .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
+}
 
 export function youtubeWatchHref(videoId: string): string {
   return `/youtube/watch/${encodeURIComponent(videoId)}`;

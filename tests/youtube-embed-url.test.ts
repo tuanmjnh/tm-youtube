@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { youtubeEmbedUrl } from '@/modules/youtube/utils/youtubeFormat';
+import { pickBestAudioFormat, youtubeEmbedUrl } from '@/modules/youtube/utils/youtubeFormat';
+import type { MediaFormatDescriptor } from '@/modules/downloader/domain/types';
+
+function format(overrides: Partial<MediaFormatDescriptor>): MediaFormatDescriptor {
+  return {
+    id: 'x',
+    label: 'x',
+    isMuxed: false,
+    requiresMux: false,
+    ...overrides,
+  };
+}
 
 describe('YouTube embed URL', () => {
   it('uses the standard embed for regular videos', () => {
@@ -12,6 +23,23 @@ describe('YouTube embed URL', () => {
   it('uses the privacy-enhanced embed for made-for-kids videos', () => {
     expect(youtubeEmbedUrl('abc', { madeForKids: true })).toBe(
       'https://www.youtube-nocookie.com/embed/abc?rel=0&modestbranding=1'
+    );
+  });
+});
+
+describe('YouTube Listen format pick', () => {
+  it('picks the highest-bitrate audio-only stream and skips muxed ones', () => {
+    const picked = pickBestAudioFormat([
+      format({ id: 'muxed', audioCodec: 'mp4a', videoCodec: 'avc1', bitrate: 900_000 }),
+      format({ id: 'low', audioCodec: 'opus', container: 'webm', bitrate: 64_000 }),
+      format({ id: 'high', audioCodec: 'mp4a', container: 'm4a', bitrate: 129_000 }),
+    ]);
+    expect(picked?.id).toBe('high');
+  });
+
+  it('returns undefined when only video formats exist', () => {
+    expect(pickBestAudioFormat([format({ id: 'v', videoCodec: 'avc1', bitrate: 2_000_000 })])).toBe(
+      undefined
     );
   });
 });

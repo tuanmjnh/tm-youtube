@@ -97,7 +97,7 @@ export default function YouTubeWatchPage() {
     return (
       <div className="space-y-4">
         <Button size="sm" variant="outline" asChild>
-          <Link href="/youtube">
+          <Link href="/">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.youtube.backToYoutube}</span>
           </Link>
@@ -154,7 +154,7 @@ export default function YouTubeWatchPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" asChild>
-            <Link href="/youtube">
+            <Link href="/">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.youtube.backToYoutube}</span>
             </Link>

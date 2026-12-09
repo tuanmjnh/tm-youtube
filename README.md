@@ -43,10 +43,11 @@ Copy `.env.example` to `.env.local` and configure optional server-side variables
 
 ## YouTube scope
 
-- YouTube content plays only in the official IFrame player on the discovery/watch pages; nothing is auto-played in the audio queue.
-- `/youtube` is a discovery home (most-popular feed, category chips, autocomplete with local recent searches, paginated search).
-- `/music` has a YouTube Music Search tab; results open `/youtube/watch/[videoId]` and never enter the audio queue or `TrackRecord`. Its **Save audio** button downloads the audio-only stream into OPFS, and that file then becomes a library track playable from Music, Library and Home.
-- `/downloads` accepts YouTube and 1000+ other sites: yt-dlp runs in the tab (Pyodide + ffmpeg.wasm in a Worker, needs JSPI) and writes straight into OPFS. The server routes `/api/downloader/{inspect,fetch}` are the fallback for browsers without JSPI; the in-tab engine reaches the network through `/api/ytdlp-proxy` (same-origin, SSRF-guarded) or a Cloudflare Worker you host.
+- `/` is the YouTube surface: a regional popular feed, category chips, autocomplete with local recent searches, paginated search (`/?q=…`), saved links and continue-watching. The separate `/youtube` discovery route is gone.
+- **Watch** opens `/youtube/watch/[videoId]` in the official IFrame player.
+- **Listen** runs entirely in the browser: `@project516/yt-dlp-wasm` extracts an audio-only stream, the bytes go to OPFS and become a local `trk_yt_<videoId>` track played by the global player. A second Listen replays from OPFS without extracting again. Needs JSPI (Chrome 137+, Firefox 153+, Safari 27+); the ~43 MB engine downloads on first use.
+- `/music` and `/music/podcasts` were removed; the Library (`/library`) holds audio, playlists and history. See `docs/decisions/003-youtube-client-side-listening.md`.
+- `/downloads` accepts 1000+ other sites: yt-dlp runs in the tab (Pyodide + ffmpeg.wasm in a Worker, needs JSPI) and writes straight into OPFS. The server routes `/api/downloader/{inspect,fetch}` are the fallback for browsers without JSPI; the in-tab engine reaches the network through `/api/ytdlp-proxy` (same-origin, SSRF-guarded) or a Cloudflare Worker you host. YouTube links stay out of this queue.
 
 ## Downloader setup
 

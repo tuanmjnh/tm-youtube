@@ -1,9 +1,6 @@
-const CACHE_NAME = 'tm-youtube-shell-v3';
+const CACHE_NAME = 'tm-youtube-shell-v4';
 const SHELL_ASSETS = [
   '/',
-  '/youtube',
-  '/music',
-  '/music/podcasts',
   '/downloads',
   '/library',
   '/settings',
