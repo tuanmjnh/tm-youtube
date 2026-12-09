@@ -49,7 +49,7 @@ interface YouTubeVideoResource {
   snippet?: YouTubeSnippet;
   contentDetails?: { duration?: string };
   statistics?: { viewCount?: string };
-  status?: { embeddable?: boolean };
+  status?: { embeddable?: boolean; madeForKids?: boolean };
 }
 
 interface YouTubeListResponse<T> {
@@ -85,7 +85,7 @@ function pickThumbnail(thumbnails?: YouTubeThumbnails, videoId?: string): string
   );
 }
 
-function mapVideoResource(resource: YouTubeVideoResource): YouTubeVideoItem | null {
+export function mapVideoResource(resource: YouTubeVideoResource): YouTubeVideoItem | null {
   const videoId = resource.id;
   if (!videoId) return null;
   return {
@@ -103,6 +103,7 @@ function mapVideoResource(resource: YouTubeVideoResource): YouTubeVideoItem | nu
     categoryId: resource.snippet?.categoryId,
     liveBroadcastContent: resource.snippet?.liveBroadcastContent,
     embeddable: resource.status?.embeddable,
+    madeForKids: resource.status?.madeForKids,
     metadataFetchedAt: Date.now(),
   };
 }

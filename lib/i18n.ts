@@ -195,6 +195,8 @@ export interface TranslationDictionary {
     noticeApiKeyMissing: string;
     noticeCuratedFallback: string;
     noticeVideoUnavailable: string;
+    madeForKidsNotice: string;
+    notEmbeddableDesc: string;
   };
   music: {
     title: string;
@@ -499,6 +501,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "YouTube Data API is unavailable right now. Showing a fixed set of official YouTube videos; paste any YouTube link or video ID to open it in the official player.",
       noticeVideoUnavailable:
         "Metadata for this video is unavailable. The official embedded player below may still work.",
+      madeForKidsNotice:
+        "This video is marked Made for Kids. It plays in the privacy-enhanced embed and is not added to local watch history.",
+      notEmbeddableDesc:
+        "The owner does not allow this video to be embedded. Open it on YouTube to watch.",
     },
     music: {
       title: "Music & Podcasts",
@@ -816,6 +822,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "YouTube Data API hiện không khả dụng. Đang hiển thị một số video YouTube chính thức cố định; bạn vẫn có thể dán link hoặc ID video YouTube để mở bằng trình phát chính thức.",
       noticeVideoUnavailable:
         "Không tải được thông tin video này. Trình phát nhúng chính thức bên dưới vẫn có thể hoạt động.",
+      madeForKidsNotice:
+        "Video này được đánh dấu Dành cho trẻ em. Video phát bằng chế độ nhúng tăng cường quyền riêng tư và không được ghi vào lịch sử xem cục bộ.",
+      notEmbeddableDesc:
+        "Chủ sở hữu không cho phép nhúng video này. Hãy mở trên YouTube để xem.",
     },
     music: {
       title: "Âm nhạc & Podcast",

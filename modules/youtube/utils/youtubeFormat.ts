@@ -18,6 +18,14 @@ export function youtubeMusicExternalUrl(videoId: string): string {
   return `https://music.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
 }
 
+export function youtubeEmbedUrl(
+  videoId: string,
+  opts: { madeForKids?: boolean } = {}
+): string {
+  const host = opts.madeForKids ? 'www.youtube-nocookie.com' : 'www.youtube.com';
+  return `https://${host}/embed/${encodeURIComponent(videoId)}?rel=0&modestbranding=1`;
+}
+
 export function videoDurationLabel(video: YouTubeVideoItem): string | undefined {
   if (video.liveBroadcastContent === 'live') return 'LIVE';
   if (video.durationLabel) return video.durationLabel;

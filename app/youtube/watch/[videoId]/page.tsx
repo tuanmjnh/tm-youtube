@@ -31,6 +31,7 @@ import {
   formatUploadDate,
   formatViewCount,
   videoDurationLabel,
+  youtubeEmbedUrl,
   youtubeExternalUrl,
   youtubeMusicExternalUrl,
 } from '@/modules/youtube/utils/youtubeFormat';
@@ -113,7 +114,8 @@ export default function YouTubeWatchPage() {
         .filter(Boolean)
         .join(' · ')
     : `Video ID: ${safeVideoId}`;
-  const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(safeVideoId)}?rel=0&modestbranding=1`;
+  const madeForKids = video?.madeForKids === true;
+  const embedUrl = youtubeEmbedUrl(safeVideoId, { madeForKids });
 
   const related = (relatedData?.items ?? [])
     .filter((item) => item.videoId !== safeVideoId)
@@ -206,16 +208,33 @@ export default function YouTubeWatchPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Official visible YouTube Embedded Player: no glass overlays, no extraction controls. */}
         <div className="lg:col-span-8 space-y-3">
-          <div className="aspect-video w-full overflow-hidden rounded-[12px] border border-border bg-black">
-            <iframe
-              src={embedUrl}
-              title={video?.title || `YouTube video ${safeVideoId}`}
-              className="h-full w-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
-          </div>
+          {video?.embeddable === false ? (
+            <Card>
+              <CardContent className="flex flex-col items-start gap-3 p-4 text-xs text-muted-foreground">
+                <span>{t.youtube.notEmbeddableDesc}</span>
+                <Button size="sm" variant="outline" asChild>
+                  <a href={youtubeExternalUrl(safeVideoId)} target="_blank" rel="noopener noreferrer">
+                    <span>{t.youtube.openInYoutube}</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="aspect-video min-h-[200px] min-w-[200px] w-full overflow-hidden rounded-[12px] border border-border bg-black">
+              <iframe
+                src={embedUrl}
+                title={video?.title || `YouTube video ${safeVideoId}`}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </div>
+          )}
+          {madeForKids && (
+            <p className="text-xs text-muted-foreground">{t.youtube.madeForKidsNotice}</p>
+          )}
 
           <div className="rounded-[12px] border border-border bg-card p-4 space-y-2">
             <h1 className="text-base md:text-lg font-semibold text-foreground">

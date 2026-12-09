@@ -23,6 +23,8 @@ export interface YouTubeVideoItem {
   categoryId?: string;
   liveBroadcastContent?: YouTubeLiveBroadcastContent;
   embeddable?: boolean;
+  /** YouTube marks child-directed content; embed it privately and keep it out of local history. */
+  madeForKids?: boolean;
   /** 0 for curated seeds; used for the 30-day metadata refresh policy. */
   metadataFetchedAt: number;
 }

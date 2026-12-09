@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  mapVideoResource,
   mergeVideoDetails,
   parseIsoDuration,
 } from '@/modules/youtube/services/youtubeApi';
@@ -54,6 +55,15 @@ describe('YouTube hydration merge', () => {
   it('returns search results untouched when hydration found nothing', () => {
     const search = [video('a'), video('b')];
     expect(mergeVideoDetails(search, [])).toEqual(search);
+  });
+});
+
+describe('YouTube video resource mapping', () => {
+  it('carries the made-for-kids status only when YouTube reports it', () => {
+    const base = { id: 'abc', snippet: { title: 'T', channelId: 'c', channelTitle: 'C' } };
+    expect(mapVideoResource({ ...base, status: { madeForKids: true } })?.madeForKids).toBe(true);
+    expect(mapVideoResource({ ...base, status: { madeForKids: false } })?.madeForKids).toBe(false);
+    expect(mapVideoResource(base)?.madeForKids).toBeUndefined();
   });
 });
 
