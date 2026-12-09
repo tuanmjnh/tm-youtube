@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Copy, ExternalLink, Headphones, Loader2, MoreHorizontal, Play, Share2, Youtube } from 'lucide-react';
 import { toast } from 'sonner';
 import { Artwork } from '@/components/shared/artwork';
@@ -24,12 +25,13 @@ import {
   formatViewCount,
   videoDurationLabel,
   youtubeExternalUrl,
-  youtubeWatchHref,
+  youtubePlayerHref,
 } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
 
 export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
   const { t, locale } = useT();
+  const search = useSearchParams().toString();
   const [saved, setSaved] = React.useState(false);
   const [listening, setListening] = React.useState(false);
   const duration = videoDurationLabel(video);
@@ -99,7 +101,7 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-[12px] border border-border bg-card transition-colors hover:border-foreground/25">
-      <Link href={youtubeWatchHref(video.videoId)} className="relative block">
+      <Link href={youtubePlayerHref(video.videoId, search)} scroll={false} className="relative block">
         <Artwork
           src={video.thumbnailUrl}
           alt={video.title}
@@ -119,7 +121,8 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
       <div className="flex flex-1 flex-col justify-between gap-3 p-3">
         <div>
           <Link
-            href={youtubeWatchHref(video.videoId)}
+            href={youtubePlayerHref(video.videoId, search)}
+            scroll={false}
             className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground transition-colors hover:text-primary"
           >
             {video.title}
@@ -130,7 +133,7 @@ export function YouTubeVideoCard({ video }: { video: YouTubeVideoItem }) {
         <div className="flex items-center justify-between gap-2 border-t border-border pt-1">
           <div className="flex items-center gap-1">
             <Button size="xs" asChild>
-              <Link href={youtubeWatchHref(video.videoId)}>
+              <Link href={youtubePlayerHref(video.videoId, search)} scroll={false}>
                 <Play className="h-3 w-3" aria-hidden="true" />
                 <span>{t.youtube.watch}</span>
               </Link>

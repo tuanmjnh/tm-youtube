@@ -17,8 +17,9 @@ export function mapPlayerState(state: number): PlaybackStatus {
   }
 }
 
-export function youtubeEmbedOrigin(): string {
-  return 'https://www.youtube.com';
+export function youtubeEmbedOrigin(madeForKids = false): string {
+  // Made for Kids uses the privacy-enhanced embed, same as the old watch page.
+  return madeForKids ? 'https://www.youtube-nocookie.com' : 'https://www.youtube.com';
 }
 
 /**
@@ -51,7 +52,9 @@ export function createYouTubeIframeAdapter(): PlaybackAdapter {
       cleanup();
 
       wrapper = document.createElement('div');
-      wrapper.className = 'aspect-video min-h-[200px] min-w-[200px] w-full';
+      // Force the API-created iframe to fill the box; it defaults to 640x360.
+      wrapper.className =
+        'relative aspect-video w-full [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:h-full [&_iframe]:w-full';
       const mount = document.createElement('div');
       wrapper.appendChild(mount);
       host.appendChild(wrapper);
@@ -59,7 +62,9 @@ export function createYouTubeIframeAdapter(): PlaybackAdapter {
       const YT = await loadYouTubeIframeApi();
       player = new YT.Player(mount, {
         videoId: source.videoId,
-        host: youtubeEmbedOrigin(),
+        host: youtubeEmbedOrigin(source.madeForKids),
+        width: '100%',
+        height: '100%',
         playerVars: {
           rel: 0,
           modestbranding: 1,

@@ -11,7 +11,8 @@ describe('YouTube adapter mapping', () => {
     expect(mapPlayerState(5)).toBe('loading');
   });
 
-  it('uses the official embed origin', () => {
+  it('uses the official embed origin, and the privacy-enhanced one for kids', () => {
     expect(youtubeEmbedOrigin()).toBe('https://www.youtube.com');
+    expect(youtubeEmbedOrigin(true)).toBe('https://www.youtube-nocookie.com');
   });
 });

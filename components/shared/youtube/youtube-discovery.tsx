@@ -16,7 +16,7 @@ import type {
   YouTubeCategoriesResponse,
   YouTubeSearchResponse,
 } from '@/modules/youtube/domain/types';
-import { YOUTUBE_REGION_BY_LOCALE, youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
+import { YOUTUBE_REGION_BY_LOCALE } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
 
 const PAGE_SIZE = 20;
@@ -74,6 +74,14 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
   );
   const firstPage = data?.pages[0];
 
+  const selectVideoId = (id: string) => {
+    // Keep the active search/filter in the URL; `?v=` alone would drop `q`.
+    const next = new URLSearchParams(searchParams.toString());
+    next.set('v', id);
+    next.delete('pageToken');
+    router.push(`/?${next.toString()}`, { scroll: false });
+  };
+
   const handleSubmit = (value: string) => {
     const trimmed = value.trim();
     if (!trimmed) {
@@ -84,11 +92,11 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
 
     const parsed = parseYouTubeUrl(trimmed);
     if (parsed?.videoId) {
-      router.push(youtubeWatchHref(parsed.videoId));
+      selectVideoId(parsed.videoId);
       return;
     }
     if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
-      router.push(youtubeWatchHref(trimmed));
+      selectVideoId(trimmed);
       return;
     }
     if (/^https?:\/\//i.test(trimmed)) {
@@ -151,7 +159,7 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
           value={inputValue}
           onValueChange={setInputValue}
           onSubmit={handleSubmit}
-          onSelectVideo={(video) => router.push(youtubeWatchHref(video.videoId))}
+          onSelectVideo={(video) => selectVideoId(video.videoId)}
           regionCode={regionCode}
         />
       </form>

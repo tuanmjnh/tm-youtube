@@ -20,7 +20,14 @@ export function pickBestAudioFormat(
 }
 
 export function youtubeWatchHref(videoId: string): string {
-  return `/youtube/watch/${encodeURIComponent(videoId)}`;
+  return `/?v=${encodeURIComponent(videoId)}`;
+}
+
+/** In-place selection that keeps the current search params (`q`, filters). */
+export function youtubePlayerHref(videoId: string, currentSearch?: string): string {
+  const params = new URLSearchParams(currentSearch ?? '');
+  params.set('v', videoId);
+  return `/?${params.toString()}`;
 }
 
 export function youtubeExternalUrl(videoId: string): string {

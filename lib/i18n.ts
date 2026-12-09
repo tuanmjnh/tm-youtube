@@ -206,6 +206,7 @@ export interface TranslationDictionary {
     noticeVideoUnavailable: string;
     madeForKidsNotice: string;
     notEmbeddableDesc: string;
+    closeTheater: string;
   };
   music: {
     title: string;
@@ -515,6 +516,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "This video is marked Made for Kids. It plays in the privacy-enhanced embed and is not added to local watch history.",
       notEmbeddableDesc:
         "The owner does not allow this video to be embedded. Open it on YouTube to watch.",
+      closeTheater: "Close player",
     },
     music: {
       title: "Music & Podcasts",
@@ -836,6 +838,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Video này được đánh dấu Dành cho trẻ em. Video phát bằng chế độ nhúng tăng cường quyền riêng tư và không được ghi vào lịch sử xem cục bộ.",
       notEmbeddableDesc:
         "Chủ sở hữu không cho phép nhúng video này. Hãy mở trên YouTube để xem.",
+      closeTheater: "Đóng trình phát",
     },
     music: {
       title: "Âm nhạc & Podcast",

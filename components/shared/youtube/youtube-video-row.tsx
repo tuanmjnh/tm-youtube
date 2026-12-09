@@ -1,23 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Artwork } from '@/components/shared/artwork';
 import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
 import {
   formatUploadDate,
   videoDurationLabel,
-  youtubeWatchHref,
+  youtubePlayerHref,
 } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
 
 export function YouTubeVideoRow({ video }: { video: YouTubeVideoItem }) {
   const { locale } = useT();
+  const search = useSearchParams().toString();
   const duration = videoDurationLabel(video);
   const uploaded = formatUploadDate(video.publishedAt, locale);
 
   return (
     <Link
-      href={youtubeWatchHref(video.videoId)}
+      href={youtubePlayerHref(video.videoId, search)}
       className="flex items-start gap-2.5 rounded-[10px] border border-border bg-card p-2 transition-colors hover:bg-accent/50"
     >
       <Artwork

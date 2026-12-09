@@ -439,7 +439,7 @@ export function AppShell({
             </div>
           </header>
 
-          {/* Main scrollable viewport optimized with min-h-0 */}
+          {/* Player surface stays mounted across route changes; hidden unless a video source plays. */}
           <main className="scroll-region">
             <div
               className={cn(
