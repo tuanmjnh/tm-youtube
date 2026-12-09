@@ -1,4 +1,5 @@
 import type { PolicyEvaluation } from '../domain/types';
+import { isYouTubeHost } from '../../youtube/policies/youtubePolicyGuard';
 
 const PRIVATE_OR_LOCAL_PATTERNS = [
   /^localhost$/i,
@@ -61,6 +62,18 @@ export function evaluateSourcePolicy(rawUrl: string): PolicyEvaluation {
       status: 'blocked',
       code: 'SOURCE_DOWNLOAD_NOT_PERMITTED',
       message: 'Private network and loopback addresses are blocked for security.',
+      warnings: [],
+      parsedUrl: parsed,
+    };
+  }
+
+  if (isYouTubeHost(parsed.hostname)) {
+    return {
+      allowed: false,
+      status: 'blocked',
+      code: 'YOUTUBE_OFFICIAL_PLAYER_ONLY',
+      message:
+        'YouTube content is only available through the official YouTube player. Extraction and download are not supported.',
       warnings: [],
       parsedUrl: parsed,
     };

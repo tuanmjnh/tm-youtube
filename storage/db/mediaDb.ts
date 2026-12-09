@@ -241,7 +241,7 @@ export async function ensureDefaultSeedData(): Promise<void> {
       },
       {
         id: 'yt-dlp',
-        displayName: 'yt-dlp Extractor (YouTube + 1000 sites)',
+        displayName: 'yt-dlp Extractor (supported sites)',
         enabled: true,
         policyStatus: 'allowed',
         updatedAt: now,
@@ -257,7 +257,7 @@ export async function ensureDefaultSeedData(): Promise<void> {
       await db.providerConfigs.bulkDelete(['youtube', 'yt-dlp-wasm']).catch(() => undefined);
       await db.providerConfigs.put({
         id: 'yt-dlp',
-        displayName: 'yt-dlp Extractor (YouTube + 1000 sites)',
+        displayName: 'yt-dlp Extractor (supported sites)',
         enabled: true,
         policyStatus: 'allowed',
         updatedAt: Date.now(),

@@ -10,11 +10,19 @@ import { getDownloadJobCapabilities } from '@/modules/downloader/transfer/transf
 import type { DownloadJobRecord } from '@/storage/db/mediaDb';
 
 describe('Downloader Policy Registry & Provider Isolation', () => {
-  it('allows YouTube watch pages through the policy gate (handled by the yt-dlp extractor)', () => {
-    const res = evaluateSourcePolicy('https://www.youtube.com/watch?v=aqz-KE-bpKQ');
-    expect(res.allowed).toBe(true);
-    expect(res.status).toBe('allowed');
-    expect(res.code).toBe('ALLOWED');
+  it('blocks the whole YouTube host family from generic download jobs', () => {
+    for (const url of [
+      'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+      'https://youtu.be/aqz-KE-bpKQ',
+      'https://m.youtube.com/watch?v=aqz-KE-bpKQ',
+      'https://music.youtube.com/watch?v=aqz-KE-bpKQ',
+      'https://gaming.youtube.com/watch?v=aqz-KE-bpKQ',
+    ]) {
+      const res = evaluateSourcePolicy(url);
+      expect(res.allowed, url).toBe(false);
+      expect(res.status, url).toBe('blocked');
+      expect(res.code, url).toBe('YOUTUBE_OFFICIAL_PLAYER_ONLY');
+    }
   });
 
   it('blocks private IPv4/IPv6/loopback hosts to prevent SSRF', () => {
@@ -62,10 +70,22 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
     expect(checkHlsManifestEncryption('#EXTM3U\n#EXTINF:6,\nseg0.ts')).toBe(false);
   });
 
-  it('routes YouTube page URLs to the yt-dlp extractor and respects disabled provider flags', async () => {
+  it('stops YouTube at the policy gate before any provider is dispatched', async () => {
+    const controller = new AbortController();
+    const descriptor = await inspectMediaSource(
+      'https://youtu.be/aqz-KE-bpKQ',
+      controller.signal,
+      async () => true
+    );
+    expect(descriptor.formats).toHaveLength(0);
+    expect(descriptor.providerId).toBe('policy-gate');
+    expect(descriptor.policy.code).toBe('YOUTUBE_OFFICIAL_PLAYER_ONLY');
+    expect(descriptor.capabilities.canDownload).toBe(false);
+  });
+
+  it('keeps non-YouTube page URLs with the yt-dlp extractor and respects disabled provider flags', async () => {
     const ytProvider = new YtDlpProvider();
-    expect(ytProvider.match(new URL('https://youtu.be/aqz-KE-bpKQ'))).toBe(true);
-    expect(ytProvider.match(new URL('https://www.youtube.com/watch?v=aqz-KE-bpKQ'))).toBe(true);
+    expect(ytProvider.match(new URL('https://vimeo.com/123456'))).toBe(true);
     // Direct media files stay with DirectHttpProvider.
     expect(ytProvider.match(new URL('https://cdn.example.org/episode.mp3'))).toBe(false);
 
