@@ -2,6 +2,9 @@
 
 **Supersedes ADR 002.**
 
+> Superseded in part by [ADR-004](./004-youtube-playback-boundary.md). The player boundary
+> changed; the Listen mechanism did not.
+
 ## Context
 
 ADR 002 kept YouTube to the official IFrame player because the YouTube API Services Developer
