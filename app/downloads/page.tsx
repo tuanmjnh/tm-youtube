@@ -56,6 +56,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatDuration, formatRelativeDate, formatSpeed } from '@/lib/formatters';
 import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
+import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import type { MediaFormatDescriptor, MediaSourceDescriptor } from '@/modules/downloader/domain/types';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import {
@@ -514,7 +515,7 @@ function DownloadsPageInner() {
                             variant="outline"
                             onClick={() => {
                               void ensureAudioTrack(job).then((track) => {
-                                if (track) void audioPlaybackService.playTrack(track, [track]);
+                                if (track) void playerCoordinator.selectTrack(track, [track]);
                               });
                             }}
                           >

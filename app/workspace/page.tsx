@@ -35,6 +35,7 @@ import {
 } from '@/modules/video/components/standalone-video-modal';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
+import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
 
@@ -273,7 +274,7 @@ export default function WorkspacePage() {
                       size="xs"
                       variant="ghost"
                       aria-label={`Play ${track.title}`}
-                      onClick={() => void audioPlaybackService.playTrack(track, recentTracks)}
+                      onClick={() => void playerCoordinator.selectTrack(track, recentTracks)}
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
@@ -356,7 +357,7 @@ export default function WorkspacePage() {
                             aria-label={`Play ${job.sourceTitle}`}
                             onClick={() => {
                               void ensureAudioTrack(job).then((track) => {
-                                if (track) void audioPlaybackService.playTrack(track, [track]);
+                                if (track) void playerCoordinator.selectTrack(track, [track]);
                               });
                             }}
                           >

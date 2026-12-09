@@ -28,6 +28,7 @@ import {
   shouldCreateAudioTrack,
 } from '@/modules/downloader/transfer/transferManager';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
+import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import {
   StandaloneVideoModal,
   type StandaloneVideoTarget,
@@ -149,7 +150,7 @@ export default function LibraryPage() {
                       </div>
                       <Button
                         size="xs"
-                        onClick={() => void audioPlaybackService.playTrack(track, tracks)}
+                        onClick={() => void playerCoordinator.selectTrack(track, tracks)}
                       >
                         <Play className="h-3 w-3" aria-hidden="true" />
                         <span>{t.music.play}</span>
@@ -196,7 +197,7 @@ export default function LibraryPage() {
                             size="xs"
                             onClick={async () => {
                               const track = await ensureAudioTrack(file);
-                              if (track) void audioPlaybackService.playTrack(track, tracks);
+                              if (track) void playerCoordinator.selectTrack(track, tracks);
                             }}
                           >
                             <Play className="h-3 w-3" aria-hidden="true" />

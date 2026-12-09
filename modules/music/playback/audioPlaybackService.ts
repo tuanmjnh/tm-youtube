@@ -1,6 +1,7 @@
 import { db, type TrackRecord } from '@/storage/db/mediaDb';
 import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { createOpfsObjectUrl } from '@/storage/opfs/opfsStorage';
+import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { usePlayerStore, type RepeatMode } from '@/stores/player-store';
 import { pruneHistory } from './historyMaintenance';
 
@@ -236,6 +237,10 @@ class AudioPlaybackService {
     if (track.url && isYouTubeUrl(track.url)) {
       throw new Error('YOUTUBE_OFFICIAL_PLAYER_ONLY: YouTube URLs cannot play in Music.');
     }
+    // One engine at a time: audio takes over from a visible video/embed surface.
+    // Guarded on sourceKind so the audio adapter's own playTrack call cannot teardown itself.
+    const surface = usePlayerStore.getState().sourceKind;
+    if (surface && surface !== 'audio') playerCoordinator.stopPlayback();
     this.init();
     const state = usePlayerStore.getState();
 

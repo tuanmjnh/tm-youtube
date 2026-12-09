@@ -24,6 +24,7 @@ import { Artwork } from '@/components/shared/artwork';
 import { IconButton } from '@/components/shared/icon-button';
 import { formatDuration } from '@/lib/formatters';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
+import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
 import { useUiStore } from '@/stores/ui-store';
@@ -383,7 +384,7 @@ export function GlobalAudioPlayer() {
                 >
                   <button
                     type="button"
-                    onClick={() => void audioPlaybackService.playTrack(track)}
+                    onClick={() => void playerCoordinator.selectTrack(track)}
                     className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
                   >
                     <Artwork src={track.artworkUrl} alt={track.title} size="xs" />
