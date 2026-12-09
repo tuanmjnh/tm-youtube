@@ -25,6 +25,7 @@ import type {
 } from '@/modules/youtube/domain/types';
 import {
   isYouTubeBookmarked,
+  recordYouTubeWatch,
   toggleYouTubeBookmark,
 } from '@/modules/youtube/services/youtubeLibraryService';
 import {
@@ -85,6 +86,13 @@ export default function YouTubeWatchPage() {
     };
   }, [safeVideoId]);
 
+  const madeForKids = video?.madeForKids === true;
+
+  React.useEffect(() => {
+    // Made for Kids videos stay out of local history (policy: no tracking for child-directed content).
+    if (safeVideoId && !madeForKids) recordYouTubeWatch(safeVideoId);
+  }, [safeVideoId, madeForKids]);
+
   if (!safeVideoId) {
     return (
       <div className="space-y-4">
@@ -114,7 +122,6 @@ export default function YouTubeWatchPage() {
         .filter(Boolean)
         .join(' · ')
     : `Video ID: ${safeVideoId}`;
-  const madeForKids = video?.madeForKids === true;
   const embedUrl = youtubeEmbedUrl(safeVideoId, { madeForKids });
 
   const related = (relatedData?.items ?? [])

@@ -57,3 +57,48 @@ describe('recent YouTube searches (localStorage)', () => {
     expect(getRecentYouTubeSearches()).toEqual([]);
   });
 });
+
+describe('local YouTube watch history (localStorage)', () => {
+  beforeEach(() => {
+    store.clear();
+    installWindow();
+  });
+
+  afterEach(() => {
+    delete (globalThis as unknown as Record<string, unknown>).window;
+  });
+
+  it('keeps most recently watched first without duplicates', async () => {
+    const { recordYouTubeWatch, getYouTubeWatchHistory } = await import(
+      '@/modules/youtube/services/youtubeLibraryService'
+    );
+    recordYouTubeWatch('aaaaaaaaaaa');
+    recordYouTubeWatch('bbbbbbbbbbb');
+    recordYouTubeWatch('aaaaaaaaaaa');
+
+    expect(getYouTubeWatchHistory()).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
+  });
+
+  it('ignores ids that are not valid YouTube video IDs', async () => {
+    const { recordYouTubeWatch, getYouTubeWatchHistory } = await import(
+      '@/modules/youtube/services/youtubeLibraryService'
+    );
+    recordYouTubeWatch('../etc/passwd');
+    recordYouTubeWatch('');
+
+    expect(getYouTubeWatchHistory()).toEqual([]);
+  });
+
+  it('caps the stored list and clears everything', async () => {
+    const { recordYouTubeWatch, getYouTubeWatchHistory, clearYouTubeWatchHistory } = await import(
+      '@/modules/youtube/services/youtubeLibraryService'
+    );
+    for (let i = 0; i < 40; i += 1) recordYouTubeWatch(`video${i}Id`);
+
+    expect(getYouTubeWatchHistory(6)).toHaveLength(6);
+    expect(getYouTubeWatchHistory(6)[0]).toBe('video39Id');
+
+    clearYouTubeWatchHistory();
+    expect(getYouTubeWatchHistory()).toEqual([]);
+  });
+});

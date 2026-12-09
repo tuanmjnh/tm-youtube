@@ -47,6 +47,49 @@ export function clearYouTubeSearchHistory(): void {
   }
 }
 
+const WATCH_HISTORY_KEY = 'tm_youtube_watch_history';
+const VIDEO_ID_PATTERN = /^[a-zA-Z0-9_-]{4,64}$/;
+
+function readWatchHistory(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(WATCH_HISTORY_KEY) ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is string => typeof item === 'string' && VIDEO_ID_PATTERN.test(item)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function getYouTubeWatchHistory(limit = DEFAULT_LIMIT): string[] {
+  return readWatchHistory().slice(0, Math.max(limit, 0));
+}
+
+/** Newest first, most recent watch of a video bumps it to the front. */
+export function recordYouTubeWatch(videoId: string): void {
+  if (typeof window === 'undefined' || !VIDEO_ID_PATTERN.test(videoId)) return;
+  const list = [videoId, ...readWatchHistory().filter((item) => item !== videoId)].slice(
+    0,
+    MAX_HISTORY
+  );
+  try {
+    window.localStorage.setItem(WATCH_HISTORY_KEY, JSON.stringify(list));
+  } catch {
+    // Private mode or quota: viewing still works, history just isn't persisted.
+  }
+}
+
+export function clearYouTubeWatchHistory(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(WATCH_HISTORY_KEY);
+  } catch {
+    // Nothing to clear if storage is blocked.
+  }
+}
+
 export function isYouTubeBookmarked(videoId: string): Promise<boolean> {
   if (typeof window === 'undefined') return Promise.resolve(false);
   return db.youtubeBookmarks
