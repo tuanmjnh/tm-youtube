@@ -33,7 +33,23 @@ describe('direct audio adapter', () => {
     );
     await adapter.play();
 
-    expect(playTrack).toHaveBeenCalledWith(track);
+    expect(playTrack).toHaveBeenCalledWith(track, undefined);
+  });
+
+  it('forwards the caller queue so an album keeps playing in order', async () => {
+    const { createDirectAudioAdapter } = await import('@/modules/player/adapters/directAudioAdapter');
+    const adapter = createDirectAudioAdapter();
+    const track = { id: 't1', title: 'T' };
+    const queue = [track, { id: 't2', title: 'U' }];
+
+    await adapter.attach(
+      {} as HTMLElement,
+      { kind: 'audio', id: 't1', track: track as never, queue: queue as never },
+      () => undefined
+    );
+    await adapter.play();
+
+    expect(playTrack).toHaveBeenCalledWith(track, queue);
   });
 
   it('refuses a non-audio source instead of throwing later', async () => {

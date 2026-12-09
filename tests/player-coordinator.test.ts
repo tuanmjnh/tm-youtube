@@ -129,7 +129,8 @@ describe('player coordinator', () => {
     expect(c.snapshot().lastError).toMatch(/no playback engine/i);
   });
 
-  it('clears the source and capabilities on stop', async () => {    const c = createPlayerCoordinator(freshStore());
+  it('clears the source and capabilities on stop', async () => {
+    const c = createPlayerCoordinator(freshStore());
     c.setHostElement({} as HTMLElement);
     c.registerAdapterFactory('audio', () => fakeAdapter('audio', log));
     await c.selectSource({ kind: 'audio', id: 'a1', track: {} as never });
@@ -153,5 +154,54 @@ describe('player coordinator', () => {
     await Promise.resolve();
 
     expect(log).toEqual(['audio:attach', 'audio:play']);
+  });
+
+  it('does not attach the same source twice while the first attach is in flight', async () => {
+    const c = createPlayerCoordinator(freshStore());
+    c.setHostElement({} as HTMLElement);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    c.registerAdapterFactory('audio', () => ({
+      ...fakeAdapter('audio', log),
+      attach: async () => {
+        log.push('audio:attach');
+        await gate;
+      },
+    }));
+
+    const s = { kind: 'audio' as const, id: 'a1', track: {} as never };
+    const first = c.selectSource(s);
+    const second = c.selectSource(s);
+    release();
+    await Promise.all([first, second]);
+
+    expect(log).toEqual(['audio:attach', 'audio:play']);
+  });
+
+  it('destroys an engine whose attach finishes after a newer select', async () => {
+    const c = createPlayerCoordinator(freshStore());
+    c.setHostElement({} as HTMLElement);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    c.registerAdapterFactory('audio', () => ({
+      ...fakeAdapter('audio', log),
+      attach: async () => {
+        log.push('audio:attach');
+        await gate;
+      },
+    }));
+    c.registerAdapterFactory('video', () => fakeAdapter('video', log));
+
+    const slow = c.selectSource({ kind: 'audio', id: 'a1', track: {} as never });
+    await c.selectSource({ kind: 'video', id: 'v1', target: { title: 'x', src: 'a.mp4' } });
+    release();
+    await slow;
+
+    expect(log).toContain('audio:destroy');
+    expect(c.getActiveAdapter()?.kind).toBe('video');
   });
 });

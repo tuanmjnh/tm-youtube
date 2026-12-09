@@ -21,7 +21,7 @@ export type PlaybackSource =
       channelTitle?: string;
       madeForKids?: boolean;
     }
-  | { kind: 'audio'; id: string; track: TrackRecord }
+  | { kind: 'audio'; id: string; track: TrackRecord; queue?: TrackRecord[] }
   | { kind: 'video'; id: string; target: StandaloneVideoTarget };
 
 export interface MediaCapabilities {

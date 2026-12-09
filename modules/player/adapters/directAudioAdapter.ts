@@ -37,7 +37,7 @@ export function createDirectAudioAdapter(): PlaybackAdapter {
         await engine()!.play();
         return;
       }
-      await audioPlaybackService.playTrack(source.track);
+      await audioPlaybackService.playTrack(source.track, source.queue);
     },
 
     pause() {
