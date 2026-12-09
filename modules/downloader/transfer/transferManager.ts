@@ -12,6 +12,7 @@ import {
   removeOpfsTempJobDir,
 } from '@/storage/opfs/opfsStorage';
 import { evaluateSourcePolicy } from '../policies/policyRegistry';
+import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { resolveHlsSegments } from '../providers/hlsProvider';
 import {
   detectRuntimeCapabilities,
@@ -699,9 +700,16 @@ async function putAudioTrack(job: DownloadJobRecord, opfsKey: string, fileSizeBy
   });
 }
 
+/** YouTube audio never becomes a Music track, even for jobs queued before the policy gate. */
+export function shouldCreateAudioTrack(
+  job: Pick<DownloadJobRecord, 'audioOnly' | 'outputMimeType' | 'outputName' | 'sourceUrl'>
+): boolean {
+  return isAudioDownload(job) && !isYouTubeUrl(job.sourceUrl);
+}
+
 /** Audio jobs saved before the track fix have no library track; make one on demand. */
 export async function ensureAudioTrack(job: DownloadJobRecord): Promise<TrackRecord | undefined> {
-  if (!isAudioDownload(job) || !job.opfsKey) return undefined;
+  if (!shouldCreateAudioTrack(job) || !job.opfsKey) return undefined;
   const id = `trk_${job.id}`;
   const existing = await db.tracks.get(id);
   if (existing) return existing;
@@ -726,7 +734,7 @@ async function finalizeJob(
   });
 
   // Add completed audio/video OPFS files to the local Library automatically
-  if (isAudioDownload(job)) {
+  if (shouldCreateAudioTrack(job)) {
     await putAudioTrack(job, opfsKey, bytesDownloaded);
   }
 }

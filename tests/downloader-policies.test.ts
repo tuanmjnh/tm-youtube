@@ -6,7 +6,7 @@ import {
 import { checkHlsManifestEncryption } from '@/modules/downloader/providers/hlsProvider';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import { YtDlpProvider } from '@/modules/downloader/providers/ytDlpProvider';
-import { getDownloadJobCapabilities } from '@/modules/downloader/transfer/transferManager';
+import { getDownloadJobCapabilities, shouldCreateAudioTrack } from '@/modules/downloader/transfer/transferManager';
 import type { DownloadJobRecord } from '@/storage/db/mediaDb';
 
 describe('Downloader Policy Registry & Provider Isolation', () => {
@@ -55,6 +55,25 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
     expect(evaluateSourcePolicy('').code).toBe('INVALID_URL');
     expect(evaluateSourcePolicy('file:///etc/passwd').code).toBe('INVALID_URL');
     expect(evaluateSourcePolicy('javascript:alert(1)').code).toBe('INVALID_URL');
+  });
+
+  it('keeps YouTube audio out of the Music library even for pre-existing jobs', () => {
+    expect(
+      shouldCreateAudioTrack({
+        audioOnly: true,
+        outputMimeType: 'audio/webm',
+        outputName: 'song.webm',
+        sourceUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
+      })
+    ).toBe(false);
+    expect(
+      shouldCreateAudioTrack({
+        audioOnly: true,
+        outputMimeType: 'audio/mpeg',
+        outputName: 'episode.mp3',
+        sourceUrl: 'https://cdn.example.org/episode.mp3',
+      })
+    ).toBe(true);
   });
 
   it('blocks encrypted HLS manifests while allowing METHOD=NONE or unencrypted VOD', () => {
