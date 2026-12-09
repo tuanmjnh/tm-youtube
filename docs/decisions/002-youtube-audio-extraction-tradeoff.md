@@ -1,5 +1,8 @@
 # Architecture Decision Record 002: YouTube stays with the official player
 
+> **Superseded by [ADR 003](./003-youtube-client-side-listening.md).** Kept for history; the
+> player-only boundary no longer describes the shipped app.
+
 ## Context
 
 `tm-youtube` is a YouTube API Client: discovery goes through the YouTube Data API v3 and viewing through the official IFrame Player. The YouTube API Services Developer Policies forbid downloading, isolating, archiving, or building a separate audio/video experience from YouTube content, and they apply to any client of the API — there is no personal-use exemption.

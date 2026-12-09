@@ -5,7 +5,7 @@
 
 ## Decisions
 1. **Strict Module Isolation**:
-   - YouTube viewing (`modules/youtube`) uses only the official YouTube IFrame Player API and optional YouTube Data API v3 BFF (`/api/youtube/search`).
+   - YouTube viewing (`modules/youtube`) uses only the official YouTube IFrame Player API and optional YouTube Data API v3 BFF (`/api/youtube/search`). *(Superseded in part by [ADR 003](./003-youtube-client-side-listening.md): YouTube now has a client-side Listen path.)*
    - A hard `YouTubePolicyGuard` prevents YouTube URLs from entering the Music audio pipeline or generic Downloader.
    - Music (`modules/music`) uses a persistent singleton `HTMLAudioElement` mounted in root client layout with Media Session API support.
    - Downloader (`modules/downloader`) uses provider adapters (`direct-http`, `rss-podcast`, `hls`) and streams directly into OPFS with resumable IndexedDB job metadata.

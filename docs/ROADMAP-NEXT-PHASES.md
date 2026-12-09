@@ -1,5 +1,9 @@
 # Kế hoạch xây dựng các giai đoạn tiếp theo — `tm-youtube`
 
+> **Lưu ý:** mục "Cô lập YouTube" bên dưới đã bị thay thế bởi
+> [`docs/decisions/003-youtube-client-side-listening.md`](decisions/003-youtube-client-side-listening.md)
+> (YouTube có nút Nghe trích xuất audio phía client). Phần còn lại vẫn còn hiệu lực.
+
 Tài liệu này tổng hợp lộ trình phát triển tiếp theo dựa trực tiếp trên hai tài liệu đặc tả gốc trong `/docs`:
 
 - `docs/TM-Media-PWA-Architecture-v1.md` (Mục 11, 13–20)
