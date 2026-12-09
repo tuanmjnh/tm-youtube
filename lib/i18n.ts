@@ -47,6 +47,8 @@ export interface TranslationDictionary {
   nav: {
     workspace: string;
     toolsSystem: string;
+    explore: string;
+    dashboard: string;
     home: string;
     youtube: string;
     music: string;
@@ -123,6 +125,10 @@ export interface TranslationDictionary {
     localLibrary: string;
     providerPolicy: string;
     continueListening: string;
+    continueWatching: string;
+    continueWatchingDesc: string;
+    savedLinks: string;
+    savedLinksDesc: string;
     openMusic: string;
     audioEngineDesc: string;
     resume: string;
@@ -327,6 +333,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     nav: {
       workspace: "Workspace",
       toolsSystem: "Tools & System",
+      explore: "Explore",
+      dashboard: "Dashboard",
       home: "Home",
       youtube: "YouTube",
       music: "Music",
@@ -415,6 +423,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       localLibrary: "Local Library",
       providerPolicy: "Provider Policy",
       continueListening: "Continue Listening",
+      continueWatching: "Continue watching",
+      continueWatchingDesc: "Local history of YouTube videos opened in this app.",
+      savedLinks: "Saved YouTube links",
+      savedLinksDesc: "Bookmarks stored in this app.",
       openMusic: "Open Music",
       audioEngineDesc: "Independent local & podcast audio engine",
       resume: "Resume",
@@ -647,6 +659,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     nav: {
       workspace: "Không gian chính",
       toolsSystem: "Công cụ & Hệ thống",
+      explore: "Khám phá",
+      dashboard: "Bảng điều khiển",
       home: "Trang chủ",
       youtube: "YouTube",
       music: "Âm nhạc",
@@ -737,6 +751,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       localLibrary: "Thư viện cục bộ",
       providerPolicy: "Chính sách nguồn",
       continueListening: "Tiếp tục nghe",
+      continueWatching: "Xem tiếp",
+      continueWatchingDesc: "Lịch sử cục bộ các video YouTube đã mở trong ứng dụng này.",
+      savedLinks: "Link YouTube đã lưu",
+      savedLinksDesc: "Bookmark được lưu trong ứng dụng này.",
       openMusic: "Mở Âm nhạc",
       audioEngineDesc: "Trình phát nhạc & podcast độc lập",
       resume: "Tiếp tục",
