@@ -42,4 +42,12 @@ describe('YouTube Listen format pick', () => {
       undefined
     );
   });
+
+  it('prefers an m4a/mp4 audio stream over a higher-bitrate webm one', () => {
+    const picked = pickBestAudioFormat([
+      format({ id: 'webm', audioCodec: 'opus', container: 'webm', bitrate: 160_000 }),
+      format({ id: 'm4a', audioCodec: 'mp4a', container: 'm4a', bitrate: 128_000 }),
+    ]);
+    expect(picked?.id).toBe('m4a');
+  });
 });

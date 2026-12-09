@@ -11,9 +11,12 @@ export const YOUTUBE_REGION_BY_LOCALE: Record<'vi' | 'en', string> = {
 export function pickBestAudioFormat(
   formats: MediaFormatDescriptor[]
 ): MediaFormatDescriptor | undefined {
+  const audioRank = (format: MediaFormatDescriptor) =>
+    format.container?.startsWith('m4a') || format.container?.startsWith('mp4') ? 1 : 0;
   return formats
     .filter((format) => format.audioCodec && !format.videoCodec)
-    .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
+    // MP4/AAC first: Safari with JSPI still plays opus-in-webm poorly.
+    .sort((a, b) => audioRank(b) - audioRank(a) || (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
 }
 
 export function youtubeWatchHref(videoId: string): string {
