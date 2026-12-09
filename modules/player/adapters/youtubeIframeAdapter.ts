@@ -1,0 +1,111 @@
+import type { AdapterEvent, PlaybackAdapter } from '@/modules/player/domain/playbackAdapter';
+import { capabilityFor, type PlaybackStatus } from '@/modules/player/domain/playbackSource';
+import { loadYouTubeIframeApi, type YouTubePlayer } from './youtubeApiLoader';
+
+export function mapPlayerState(state: number): PlaybackStatus {
+  switch (state) {
+    case 1:
+      return 'playing';
+    case 2:
+      return 'paused';
+    case 3:
+      return 'buffering';
+    case 0:
+      return 'ended';
+    default:
+      return 'loading';
+  }
+}
+
+export function youtubeEmbedOrigin(): string {
+  return 'https://www.youtube.com';
+}
+
+/**
+ * Official visible IFrame player. The app never extracts YouTube media for this path;
+ * the video really plays inside YouTube's own widget.
+ */
+export function createYouTubeIframeAdapter(): PlaybackAdapter {
+  let player: YouTubePlayer | null = null;
+  let wrapper: HTMLDivElement | null = null;
+
+  const cleanup = () => {
+    try {
+      player?.destroy();
+    } catch {
+      // destroy() throws if the iframe was already torn down.
+    }
+    player = null;
+    wrapper?.remove();
+    wrapper = null;
+  };
+
+  return {
+    kind: 'youtube-embed',
+    capabilities: capabilityFor('youtube-embed'),
+
+    async attach(host, source, emit: (event: AdapterEvent) => void) {
+      if (source.kind !== 'youtube-embed') {
+        throw new Error('youtubeIframeAdapter only handles youtube-embed sources.');
+      }
+      cleanup();
+
+      wrapper = document.createElement('div');
+      wrapper.className = 'aspect-video min-h-[200px] min-w-[200px] w-full';
+      const mount = document.createElement('div');
+      wrapper.appendChild(mount);
+      host.appendChild(wrapper);
+
+      const YT = await loadYouTubeIframeApi();
+      player = new YT.Player(mount, {
+        videoId: source.videoId,
+        host: youtubeEmbedOrigin(),
+        playerVars: {
+          rel: 0,
+          modestbranding: 1,
+          enablejsapi: 1,
+          playsinline: 1,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: () => emit({ type: 'status', status: 'loading' }),
+          onStateChange: (event) => {
+            emit({ type: 'status', status: mapPlayerState(event.data) });
+          },
+          onError: (event) => emit({ type: 'error', message: `YouTube player error (${event.data})` }),
+          onAutoplayBlocked: () => emit({ type: 'status', status: 'blocked' }),
+        },
+      });
+    },
+
+    async play() {
+      if (!player) throw new Error('YouTube source is not attached.');
+      player.playVideo();
+    },
+
+    pause() {
+      player?.pauseVideo();
+    },
+
+    stop() {
+      cleanup();
+    },
+
+    seek(seconds) {
+      player?.seekTo(seconds, true);
+    },
+
+    setVolume(volume) {
+      player?.setVolume(Math.round(Math.max(0, Math.min(1, volume)) * 100));
+    },
+
+    setMuted(muted) {
+      if (muted) player?.mute();
+      else player?.unMute();
+    },
+
+    destroy() {
+      cleanup();
+    },
+  };
+}
