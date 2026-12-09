@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -32,13 +32,13 @@ import {
   formatViewCount,
   videoDurationLabel,
   youtubeExternalUrl,
+  youtubeMusicExternalUrl,
 } from '@/modules/youtube/utils/youtubeFormat';
 import { findCuratedVideo, OFFICIAL_CURATED_YOUTUBE_VIDEOS } from '@/modules/youtube/services/youtubeCatalog';
 import { useT } from '@/stores/preferences-store';
 
 export default function YouTubeWatchPage() {
   const params = useParams<{ videoId: string }>();
-  const router = useRouter();
   const { t, locale } = useT();
   const rawVideoId = decodeURIComponent(params.videoId || '');
   const safeVideoId = /^[a-zA-Z0-9_-]{4,64}$/.test(rawVideoId) ? rawVideoId : '';
@@ -175,15 +175,11 @@ export default function YouTubeWatchPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              router.push(`/music?tab=youtube&videoId=${encodeURIComponent(safeVideoId)}`)
-            }
-          >
-            <Music className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.youtube.openInMusic}</span>
+          <Button size="sm" variant="outline" asChild>
+            <a href={youtubeMusicExternalUrl(safeVideoId)} target="_blank" rel="noopener noreferrer">
+              <Music className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.youtube.openOnYoutubeMusic}</span>
+            </a>
           </Button>
           <Button
             size="sm"

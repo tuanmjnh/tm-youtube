@@ -155,7 +155,6 @@ export interface TranslationDictionary {
     isolatedBadge: string;
     isolatedLabel: string;
     noticeLabel: string;
-    openInMusic: string;
     openOnYoutubeMusic: string;
     searchPlaceholder: string;
     searchWatch: string;
@@ -222,13 +221,6 @@ export interface TranslationDictionary {
     removeFromPlaylist: string;
     playlistEmpty: string;
     tabLibrary: string;
-    tabYoutube: string;
-    youtubeSearchTitle: string;
-    youtubeSearchDesc: string;
-    youtubeSearchPlaceholder: string;
-    saveAudio: string;
-    saveAudioQueued: string;
-    saveAudioUnavailable: string;
   };
   downloads: {
     title: string;
@@ -458,7 +450,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       isolatedBadge: "Isolated from Music & Downloader",
       isolatedLabel: "Isolation policy",
       noticeLabel: "Data source notice",
-      openInMusic: "Open as music",
       openOnYoutubeMusic: "Open in YouTube Music",
       searchPlaceholder:
         "Search YouTube videos or paste a youtube.com / youtu.be link...",
@@ -537,14 +528,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       removeFromPlaylist: "Remove from playlist",
       playlistEmpty: "This playlist has no tracks yet.",
       tabLibrary: "My Library",
-      tabYoutube: "YouTube Music Search",
-      youtubeSearchTitle: "Search music on YouTube",
-      youtubeSearchDesc:
-        "Results open in the official YouTube player. They never enter the audio queue or background playback.",
-      youtubeSearchPlaceholder: "Song, artist, album, live performance...",
-      saveAudio: "Save audio to library",
-      saveAudioQueued: "Saving audio to your library...",
-      saveAudioUnavailable: "This video exposes no audio-only stream.",
     },
     downloads: {
       title: "Downloads & OPFS Queue",
@@ -557,8 +540,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       needsAttention: "Needs attention",
       inspectTitle: "Inspect Permitted Media URL",
       inspectDesc:
-        "Supports YouTube and 1000+ video sites, CORS-enabled direct files (MP3/MP4/WebM), Podcast RSS feeds, and public non-DRM HLS playlists.",
-      urlPlaceholder: "https://www.youtube.com/watch?v=... or a direct .mp3 / .m3u8 / .xml URL",
+        "CORS-enabled direct files (MP3/MP4/WebM), Podcast RSS feeds, and public non-DRM HLS playlists. YouTube links open in the official player instead.",
+      urlPlaceholder: "https://example.com/episode.mp3 or a direct .m3u8 / .xml URL",
       inspectBtn: "Inspect URL",
       inspectingBtn: "Inspecting...",
       startOpfsDownload: "Start OPFS Download",
@@ -784,7 +767,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       isolatedBadge: "Tách biệt khỏi Âm nhạc & Tải xuống",
       isolatedLabel: "Chính sách tách biệt",
       noticeLabel: "Thông báo nguồn dữ liệu",
-      openInMusic: "Mở dạng nhạc",
       openOnYoutubeMusic: "Mở trong YouTube Music",
       searchPlaceholder:
         "Tìm video YouTube hoặc dán link youtube.com / youtu.be...",
@@ -863,14 +845,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       removeFromPlaylist: "Bỏ khỏi playlist",
       playlistEmpty: "Playlist này chưa có bài hát nào.",
       tabLibrary: "Thư viện của tôi",
-      tabYoutube: "Tìm nhạc YouTube",
-      youtubeSearchTitle: "Tìm nhạc trên YouTube",
-      youtubeSearchDesc:
-        "Kết quả mở trong trình phát YouTube chính thức. Video không bao giờ vào hàng đợi âm thanh hay phát nền.",
-      youtubeSearchPlaceholder: "Tên bài hát, nghệ sĩ, album, live performance...",
-      saveAudio: "Lưu âm thanh vào thư viện",
-      saveAudioQueued: "Đang lưu âm thanh vào thư viện...",
-      saveAudioUnavailable: "Video này không có luồng âm thanh riêng.",
     },
     downloads: {
       title: "Tải xuống & Hàng đợi OPFS",
@@ -883,8 +857,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       needsAttention: "Cần kiểm tra",
       inspectTitle: "Kiểm tra URL Media hợp lệ",
       inspectDesc:
-        "Hỗ trợ YouTube và hơn 1000 trang video, file trực tiếp có CORS (MP3/MP4/WebM), RSS Podcast và luồng HLS công khai không DRM.",
-      urlPlaceholder: "https://www.youtube.com/watch?v=... hoặc URL .mp3 / .m3u8 / .xml trực tiếp",
+        "Hỗ trợ file trực tiếp có CORS (MP3/MP4/WebM), RSS Podcast và luồng HLS công khai không DRM. Link YouTube sẽ mở trong trình phát chính thức.",
+      urlPlaceholder: "https://example.com/episode.mp3 hoặc URL .m3u8 / .xml trực tiếp",
       inspectBtn: "Kiểm tra URL",
       inspectingBtn: "Đang kiểm tra...",
       startOpfsDownload: "Tải vào OPFS",
