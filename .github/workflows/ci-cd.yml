@@ -31,6 +31,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      # `--` is required: pnpm otherwise treats --strict as its own flag.
+      - name: Verify vendored WASM runtime
+        run: pnpm run sync:ytdlp -- --strict
+
       - name: Run TypeScript typecheck
         run: pnpm typecheck
 
