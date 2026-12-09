@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Download, Loader2, Music, Play, ShieldCheck, Youtube } from 'lucide-react';
+import { Download, ExternalLink, Loader2, Music, Play, ShieldCheck, Youtube } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Artwork } from '@/components/shared/artwork';
@@ -24,6 +24,7 @@ import {
 import {
   YOUTUBE_REGION_BY_LOCALE,
   youtubeExternalUrl,
+  youtubeMusicExternalUrl,
   youtubeWatchHref,
 } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
@@ -206,6 +207,17 @@ export function YouTubeMusicSearch({
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
               <SaveAudioButton videoId={video.videoId} />
+              <Button size="icon-sm" variant="ghost" asChild>
+                <a
+                  href={youtubeMusicExternalUrl(video.videoId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={t.youtube.openOnYoutubeMusic}
+                  title={t.youtube.openOnYoutubeMusic}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </Button>
             </div>
           ))}
         </div>

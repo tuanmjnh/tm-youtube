@@ -156,6 +156,7 @@ export interface TranslationDictionary {
     isolatedLabel: string;
     noticeLabel: string;
     openInMusic: string;
+    openOnYoutubeMusic: string;
     searchPlaceholder: string;
     searchWatch: string;
     backToYoutube: string;
@@ -458,6 +459,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       isolatedLabel: "Isolation policy",
       noticeLabel: "Data source notice",
       openInMusic: "Open as music",
+      openOnYoutubeMusic: "Open in YouTube Music",
       searchPlaceholder:
         "Search YouTube videos or paste a youtube.com / youtu.be link...",
       searchWatch: "Search / Watch",
@@ -783,6 +785,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       isolatedLabel: "Chính sách tách biệt",
       noticeLabel: "Thông báo nguồn dữ liệu",
       openInMusic: "Mở dạng nhạc",
+      openOnYoutubeMusic: "Mở trong YouTube Music",
       searchPlaceholder:
         "Tìm video YouTube hoặc dán link youtube.com / youtu.be...",
       searchWatch: "Tìm / Xem",

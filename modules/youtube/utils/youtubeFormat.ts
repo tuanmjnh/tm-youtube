@@ -14,6 +14,10 @@ export function youtubeExternalUrl(videoId: string): string {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
 }
 
+export function youtubeMusicExternalUrl(videoId: string): string {
+  return `https://music.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+}
+
 export function videoDurationLabel(video: YouTubeVideoItem): string | undefined {
   if (video.liveBroadcastContent === 'live') return 'LIVE';
   if (video.durationLabel) return video.durationLabel;
