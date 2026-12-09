@@ -79,6 +79,16 @@ describe('local YouTube watch history (localStorage)', () => {
     expect(getYouTubeWatchHistory()).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
   });
 
+  it('never tracks Made for Kids videos or videos with unknown metadata', async () => {
+    const { shouldRecordYouTubeWatch } = await import(
+      '@/modules/youtube/services/youtubeLibraryService'
+    );
+
+    expect(shouldRecordYouTubeWatch(undefined)).toBe(false);
+    expect(shouldRecordYouTubeWatch({ madeForKids: true })).toBe(false);
+    expect(shouldRecordYouTubeWatch({})).toBe(true);
+  });
+
   it('ignores ids that are not valid YouTube video IDs', async () => {
     const { recordYouTubeWatch, getYouTubeWatchHistory } = await import(
       '@/modules/youtube/services/youtubeLibraryService'

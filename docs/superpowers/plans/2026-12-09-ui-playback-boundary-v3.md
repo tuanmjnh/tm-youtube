@@ -100,3 +100,10 @@ Verify: `pnpm typecheck && pnpm lint && pnpm test` → commit.
 
 ## Final verification
 `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`; `pnpm run sync:ytdlp -- --strict`. Manual: `/` at 360 px, `/youtube` search, watch page embed, `/music` has no YouTube tab, `/downloads` rejects a YouTube URL.
+
+### Result (2026-12-09)
+
+- `pnpm typecheck` 0, `pnpm lint` 0, `pnpm test` 14 files / 58 tests pass, `pnpm run sync:ytdlp -- --strict` pass.
+- `pnpm build`: compiles successfully; the standalone asset copy fails on this Windows machine only (`EPERM` creating symlinks in `.next/standalone`, needs Developer Mode/admin). CI on Linux performs the real build.
+- Manual (real Chrome, dev server, 360 x 800): `/` renders discovery + Saved links, Continue Watching appears after opening a video (localStorage), watch page player is 328 x 200 with no horizontal overflow, `/music` has no YouTube tab, `/downloads?url=<youtube>` shows the policy block, home search routes YouTube links to the watch page, other `http(s)` URLs to `/downloads?url=…`, plain text to `/youtube?q=…`.
+- Test gap: no Playwright suite (deliberate). Component behaviour (shelves, iframe embed, routing) is covered only by the manual pass above plus unit tests for policy, ID validation and embed URLs.

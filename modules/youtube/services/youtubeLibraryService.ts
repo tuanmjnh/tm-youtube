@@ -67,6 +67,13 @@ export function getYouTubeWatchHistory(limit = DEFAULT_LIMIT): string[] {
   return readWatchHistory().slice(0, Math.max(limit, 0));
 }
 
+/** Made for Kids videos are never tracked; unknown metadata waits until it is known. */
+export function shouldRecordYouTubeWatch(
+  video: Pick<YouTubeVideoItem, 'madeForKids'> | undefined
+): boolean {
+  return video !== undefined && video.madeForKids !== true;
+}
+
 /** Newest first, most recent watch of a video bumps it to the front. */
 export function recordYouTubeWatch(videoId: string): void {
   if (typeof window === 'undefined' || !VIDEO_ID_PATTERN.test(videoId)) return;

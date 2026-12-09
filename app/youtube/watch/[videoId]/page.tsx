@@ -26,6 +26,7 @@ import type {
 import {
   isYouTubeBookmarked,
   recordYouTubeWatch,
+  shouldRecordYouTubeWatch,
   toggleYouTubeBookmark,
 } from '@/modules/youtube/services/youtubeLibraryService';
 import {
@@ -89,9 +90,8 @@ export default function YouTubeWatchPage() {
   const madeForKids = video?.madeForKids === true;
 
   React.useEffect(() => {
-    // Made for Kids videos stay out of local history (policy: no tracking for child-directed content).
-    if (safeVideoId && !madeForKids) recordYouTubeWatch(safeVideoId);
-  }, [safeVideoId, madeForKids]);
+    if (safeVideoId && shouldRecordYouTubeWatch(video)) recordYouTubeWatch(safeVideoId);
+  }, [safeVideoId, video]);
 
   if (!safeVideoId) {
     return (
