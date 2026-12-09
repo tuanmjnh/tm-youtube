@@ -305,15 +305,6 @@ export interface TranslationDictionary {
     clientEngineReady: string;
     clientEngineFailed: string;
   };
-  podcasts: {
-    placeholder: string;
-    loadFeed: string;
-    loading: string;
-    emptyTitle: string;
-    emptyDesc: string;
-    saveOpfs: string;
-    episodesLabel: string;
-  };
   storagePage: {
     estimatedTitle: string;
     estimatedDesc: string;
@@ -633,16 +624,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       clientEngineReady: "Loaded",
       clientEngineFailed: "Disabled after a failed load",
     },
-    podcasts: {
-      placeholder: "Paste a publisher podcast RSS/Atom feed URL...",
-      loadFeed: "Load Feed",
-      loading: "Loading...",
-      emptyTitle: "No podcast feed loaded",
-      emptyDesc:
-        "Enter any public podcast RSS/Atom URL to stream enclosures or download episodes locally to OPFS.",
-      saveOpfs: "Save OPFS",
-      episodesLabel: "episodes",
-    },
     storagePage: {
       estimatedTitle: "Estimated Browser Storage",
       estimatedDesc:
@@ -961,16 +942,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       clientEngineIdle: "Chưa tải",
       clientEngineReady: "Đã tải",
       clientEngineFailed: "Đã tắt sau lỗi tải",
-    },
-    podcasts: {
-      placeholder: "Dán URL RSS/Atom Podcast công khai...",
-      loadFeed: "Tải danh sách",
-      loading: "Đang tải...",
-      emptyTitle: "Chưa tải feed Podcast nào",
-      emptyDesc:
-        "Nhập URL RSS/Atom Podcast công khai để phát trực tiếp hoặc tải tập về OPFS.",
-      saveOpfs: "Lưu OPFS",
-      episodesLabel: "tập",
     },
     storagePage: {
       estimatedTitle: "Ước tính dung lượng trình duyệt",
