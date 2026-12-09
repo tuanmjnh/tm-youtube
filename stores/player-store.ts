@@ -1,14 +1,8 @@
 import { create } from 'zustand';
 import type { TrackRecord } from '@/storage/db/mediaDb';
+import type { MediaCapabilities, PlaybackSource, PlaybackStatus } from '@/modules/player/domain/playbackSource';
 
-export type PlaybackStatus =
-  | 'idle'
-  | 'loading'
-  | 'playing'
-  | 'paused'
-  | 'buffering'
-  | 'ended'
-  | 'error';
+export type { PlaybackStatus };
 
 export type RepeatMode = 'off' | 'one' | 'all';
 
@@ -27,6 +21,8 @@ export interface PlayerStoreState {
   sleepTimerEndsAt: number | null;
   lastError: string | null;
   tracksById: Record<string, TrackRecord>;
+  sourceKind: PlaybackSource['kind'] | null;
+  capabilities: MediaCapabilities | null;
 
   setTracksMap: (tracks: TrackRecord[]) => void;
   patchState: (partial: Partial<PlayerStoreState>) => void;
@@ -47,6 +43,8 @@ export const usePlayerStore = create<PlayerStoreState>((set) => ({
   sleepTimerEndsAt: null,
   lastError: null,
   tracksById: {},
+  sourceKind: null,
+  capabilities: null,
 
   setTracksMap: (tracks) =>
     set(() => {
