@@ -797,6 +797,12 @@ export async function deleteDownloadFileAndRecord(jobId: string, deleteFileBytes
   if (job?.opfsKey && deleteFileBytes) {
     await deleteOpfsFile(job.opfsKey);
     await removeOpfsTempJobDir(jobId);
+    // A playlist row pointing at a deleted track renders as a silent gap in the playlist.
+    await db.playlistItems
+      .where('trackId')
+      .equals(`trk_${job.id}`)
+      .delete()
+      .catch(() => undefined);
     await db.tracks.delete(`trk_${job.id}`).catch(() => undefined);
   }
   await db.downloadJobs.delete(jobId);
