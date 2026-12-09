@@ -50,7 +50,10 @@ export function GlobalAudioPlayer() {
   const queueSheetOpen = useUiStore((s) => s.queueSheetOpen);
   const setQueueSheetOpen = useUiStore((s) => s.setQueueSheetOpen);
 
+  const sourceKind = usePlayerStore((s) => s.sourceKind);
+
   if (!currentTrack) return null;
+  if (sourceKind === 'youtube-embed' || sourceKind === 'video') return null;
 
   const isPlaying = status === 'playing' || status === 'buffering' || status === 'loading';
   const effectiveDuration = durationSeconds || currentTrack.durationSeconds || 0;

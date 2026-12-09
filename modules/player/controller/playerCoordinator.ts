@@ -17,6 +17,7 @@ export interface PlayerCoordinator {
 export function createPlayerCoordinator(store: StoreReader = usePlayerStore): PlayerCoordinator {
   let host: HTMLElement | null = null;
   let active: { adapter: PlaybackAdapter; source: PlaybackSource } | null = null;
+  let pending: PlaybackSource | null = null;
   const factories = new Map<PlaybackSource['kind'], () => PlaybackAdapter>();
 
   const patch = (partial: Partial<PlayerStoreState>) => store.getState().patchState(partial);
@@ -46,13 +47,19 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
     }
   };
 
-  return {
+  const api: PlayerCoordinator = {
     registerAdapterFactory(kind, factory) {
       factories.set(kind, factory);
     },
 
     setHostElement(el) {
       host = el;
+      // A card click can land before the shell finishes mounting the host.
+      if (el && pending) {
+        const queued = pending;
+        pending = null;
+        void api.selectSource(queued);
+      }
     },
 
     async selectSource(source) {
@@ -73,9 +80,10 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
         return;
       }
       if (!host) {
-        patch({ status: 'error', lastError: 'Player host is not mounted.' });
+        pending = source;
         return;
       }
+      pending = null;
 
       const adapter = factory();
       try {
@@ -122,6 +130,8 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
       return store.getState();
     },
   };
+
+  return api;
 }
 
 export const playerCoordinator = createPlayerCoordinator();

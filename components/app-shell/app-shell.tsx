@@ -38,6 +38,7 @@ import { OfflineIndicator } from "@/components/shared/pwa-controls";
 import { CommandPalette } from "@/components/shared/command-palette";
 import { SettingsSlideover } from "@/components/shared/settings-slideover";
 import { GlobalAudioPlayer } from "@/components/media/global-audio-player";
+import { PlayerHost } from "@/components/player/player-host";
 import { usePreferencesStore, useT } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -448,6 +449,7 @@ export function AppShell({
                   : "px-4 py-4 md:px-6 md:py-5",
               )}
             >
+              <PlayerHost />
               {children}
             </div>
           </main>

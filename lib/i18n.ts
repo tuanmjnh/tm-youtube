@@ -275,6 +275,8 @@ export interface TranslationDictionary {
     queue: string;
     playbackQueue: string;
     clearUpcoming: string;
+    playbackBlocked: string;
+    play: string;
   };
   video: {
     playerTitle: string;
@@ -591,6 +593,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       queue: "Queue",
       playbackQueue: "Playback Queue",
       clearUpcoming: "Clear upcoming",
+      playbackBlocked: "Playback was blocked by the browser.",
+      play: "Play",
     },
     video: {
       playerTitle: "Standalone Video Player",
@@ -910,6 +914,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       queue: "Hàng đợi",
       playbackQueue: "Danh sách phát",
       clearUpcoming: "Xóa danh sách chờ",
+      playbackBlocked: "Trình duyệt đã chặn phát.",
+      play: "Phát",
     },
     video: {
       playerTitle: "Trình phát Video độc lập",

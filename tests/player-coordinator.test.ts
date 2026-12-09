@@ -129,8 +129,7 @@ describe('player coordinator', () => {
     expect(c.snapshot().lastError).toMatch(/no playback engine/i);
   });
 
-  it('clears the source and capabilities on stop', async () => {
-    const c = createPlayerCoordinator(freshStore());
+  it('clears the source and capabilities on stop', async () => {    const c = createPlayerCoordinator(freshStore());
     c.setHostElement({} as HTMLElement);
     c.registerAdapterFactory('audio', () => fakeAdapter('audio', log));
     await c.selectSource({ kind: 'audio', id: 'a1', track: {} as never });
@@ -141,5 +140,18 @@ describe('player coordinator', () => {
     expect(c.snapshot().sourceKind).toBeNull();
     expect(c.snapshot().capabilities).toBeNull();
     expect(c.snapshot().status).toBe('idle');
+  });
+
+  it('attaches a source selected before the host mounts', async () => {
+    const c = createPlayerCoordinator(freshStore());
+    c.registerAdapterFactory('audio', () => fakeAdapter('audio', log));
+
+    await c.selectSource({ kind: 'audio', id: 'a1', track: {} as never });
+    expect(log).toEqual([]);
+
+    c.setHostElement({} as HTMLElement);
+    await Promise.resolve();
+
+    expect(log).toEqual(['audio:attach', 'audio:play']);
   });
 });
