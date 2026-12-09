@@ -1,22 +1,27 @@
-# Architecture Decision Record 002: YouTube audio extraction stays enabled
+# Architecture Decision Record 002: YouTube stays with the official player
 
 ## Context
 
-`tm-youtube` is a YouTube API Client: search goes through the YouTube Data API v3 and playback through the official IFrame Player. The YouTube API Services Developer Policies forbid downloading, isolating, or storing audio or video content. `SaveAudioButton` plus the permissive YouTube entry in `modules/downloader/policies/policyRegistry.ts` therefore is a policy risk, not a bug — and `tests/downloader-policies.test.ts` asserts YouTube stays downloadable.
+`tm-youtube` is a YouTube API Client: discovery goes through the YouTube Data API v3 and viewing through the official IFrame Player. The YouTube API Services Developer Policies forbid downloading, isolating, archiving, or building a separate audio/video experience from YouTube content, and they apply to any client of the API — there is no personal-use exemption.
 
-ADR 001 recorded the opposite decision (a `YouTubePolicyGuard` that blocked YouTube URLs from the downloader). That guard was removed when the owner asked for the downloader to support as many formats as possible; this ADR supersedes ADR 001 on that one point.
+ADR 001 recorded a `YouTubePolicyGuard` that blocked YouTube URLs from the downloader. ADR 002 first reversed it, allowing extraction; this revision reverses that reversal and supersedes it.
 
 ## Decision
 
-Keep YouTube audio extraction enabled (owner call, 2026-12-08). This is a personal-use tool, not a published YouTube integration, so the API Services ToS obligation does not apply to an audience we do not have.
+YouTube resources are discovery/viewing only, through the official player:
+
+- Video viewing uses the visible YouTube Embedded Player. No raw stream extraction, no proxying, no audio-track isolation, no hidden or background playback.
+- Music listening leaves the app: the watch page links to `https://music.youtube.com/watch?v=…`.
+- The generic downloader blocks the whole YouTube host family (`youtube.com`, `youtu.be`, `m.`, `music.`, `gaming.`) in `modules/downloader/policies/policyRegistry.ts` before any provider is dispatched. `tests/downloader-policies.test.ts` asserts the block.
+- The Music library only accepts permitted non-YouTube audio (local files, direct permitted URLs, podcast RSS/HLS). There is no YouTube search tab and no save-audio action in Music.
 
 Consequences:
 
-- `policyRegistry.ts` stays permissive for YouTube and `tests/downloader-policies.test.ts` stays green. Treat that test as intent, not as an accident.
-- The official routes remain the only recommended listening paths in the product: the IFrame player for video, **Open in YouTube Music** for music. The downloader is a secondary, user-initiated action.
-- Extracted `googlevideo` URLs are never streamed directly. They expire within hours, are bound to the requesting IP, and streaming them would turn OPFS into a proxy. Playback is from the OPFS copy only (`opfs-file` tracks); the guard in `audioPlaybackService.ts` / `hlsVideoAdapter.ts` enforces that.
-- If this ever ships as a YouTube API product, delete `SaveAudioButton`, re-block YouTube in `policyRegistry.ts`, restore the guard test, and move listening to YouTube Music.
+- yt-dlp (client WASM engine and server fallback) remains available for the non-YouTube sites it is permitted to handle; the provider no longer advertises YouTube.
+- Existing local files and OPFS copies are preserved. No automatic cleanup runs, because deleting a user's stored files is not this decision's call.
+- Embeddable/made-for-kids handling stays in the player layer: unembeddable videos link out, and made-for-kids videos use the privacy-enhanced embed and are not recorded in local history.
 
 ## Related
 
-- `docs/TM-Youtube-Playback-WASM-Architecture-Review-v2.md` §5 and §9.
+- `docs/TM-Youtube-UI-Playback-Review-v3.md` §1 and §11.
+- `docs/decisions/001-*.md` (superseded on the downloader point).
