@@ -55,10 +55,6 @@ class AudioPlaybackService {
       usePlayerStore.getState().patchState({ status: 'playing', lastError: null });
       this.syncMediaSessionState('playing');
     });
-    audio.addEventListener('play', () => {
-      usePlayerStore.getState().patchState({ status: 'playing' });
-      this.syncMediaSessionState('playing');
-    });
     audio.addEventListener('pause', () => {
       const current = usePlayerStore.getState().status;
       if (current !== 'ended' && current !== 'error') {
