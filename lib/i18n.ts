@@ -129,6 +129,7 @@ export interface TranslationDictionary {
     continueWatchingDesc: string;
     savedLinks: string;
     savedLinksDesc: string;
+    clearHistory: string;
     openMusic: string;
     audioEngineDesc: string;
     resume: string;
@@ -228,7 +229,6 @@ export interface TranslationDictionary {
     deletePlaylist: string;
     removeFromPlaylist: string;
     playlistEmpty: string;
-    tabLibrary: string;
   };
   downloads: {
     title: string;
@@ -427,6 +427,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       continueWatchingDesc: "Local history of YouTube videos opened in this app.",
       savedLinks: "Saved YouTube links",
       savedLinksDesc: "Bookmarks stored in this app.",
+      clearHistory: "Clear history",
       openMusic: "Open Music",
       audioEngineDesc: "Independent local & podcast audio engine",
       resume: "Resume",
@@ -545,7 +546,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       deletePlaylist: "Delete playlist",
       removeFromPlaylist: "Remove from playlist",
       playlistEmpty: "This playlist has no tracks yet.",
-      tabLibrary: "My Library",
     },
     downloads: {
       title: "Downloads & OPFS Queue",
@@ -755,6 +755,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       continueWatchingDesc: "Lịch sử cục bộ các video YouTube đã mở trong ứng dụng này.",
       savedLinks: "Link YouTube đã lưu",
       savedLinksDesc: "Bookmark được lưu trong ứng dụng này.",
+      clearHistory: "Xóa lịch sử",
       openMusic: "Mở Âm nhạc",
       audioEngineDesc: "Trình phát nhạc & podcast độc lập",
       resume: "Tiếp tục",
@@ -872,7 +873,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       deletePlaylist: "Xóa playlist",
       removeFromPlaylist: "Bỏ khỏi playlist",
       playlistEmpty: "Playlist này chưa có bài hát nào.",
-      tabLibrary: "Thư viện của tôi",
     },
     downloads: {
       title: "Tải xuống & Hàng đợi OPFS",

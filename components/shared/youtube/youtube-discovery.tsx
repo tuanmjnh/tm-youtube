@@ -29,8 +29,15 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
   const regionCode = YOUTUBE_REGION_BY_LOCALE[locale];
   const initialQ = searchParams.get('q') ?? '';
   const [inputValue, setInputValue] = React.useState(initialQ);
-  const [activeQuery, setActiveQuery] = React.useState(initialQ);
   const [categoryId, setCategoryId] = React.useState<string | null>(null);
+
+  // URL is the source of truth, so browser Back/Forward between `/` and `/youtube?q=` stays in step.
+  const activeQuery = searchParams.get('q')?.trim() ?? '';
+  const [syncedQuery, setSyncedQuery] = React.useState(initialQ);
+  if (syncedQuery !== activeQuery) {
+    setSyncedQuery(activeQuery);
+    setInputValue(activeQuery);
+  }
 
   const { data: categories } = useQuery<YouTubeCategoriesResponse>({
     queryKey: ['youtube-categories', regionCode],
@@ -70,7 +77,6 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
   const handleSubmit = (value: string) => {
     const trimmed = value.trim();
     if (!trimmed) {
-      setActiveQuery('');
       setInputValue('');
       router.replace(pathname);
       return;
@@ -90,8 +96,7 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
       return;
     }
     setInputValue(trimmed);
-    setActiveQuery(trimmed);
-    router.replace(`/youtube?q=${encodeURIComponent(trimmed)}`);
+    router.replace(`${pathname}?q=${encodeURIComponent(trimmed)}`);
   };
 
   const noticeText = firstPage?.notice

@@ -2,10 +2,14 @@
 
 import * as React from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { History } from 'lucide-react';
+import { History, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { YouTubeVideoRow } from '@/components/shared/youtube/youtube-video-row';
 import type { YouTubeVideoItem, YouTubeVideoResponse } from '@/modules/youtube/domain/types';
-import { getYouTubeWatchHistory } from '@/modules/youtube/services/youtubeLibraryService';
+import {
+  clearYouTubeWatchHistory,
+  getYouTubeWatchHistory,
+} from '@/modules/youtube/services/youtubeLibraryService';
 import { db, type YouTubeBookmarkRecord } from '@/storage/db/mediaDb';
 import { useT } from '@/stores/preferences-store';
 
@@ -15,20 +19,37 @@ function Shelf({
   title,
   description,
   videos,
+  onClear,
+  clearLabel,
 }: {
   title: string;
   description: string;
   videos: YouTubeVideoItem[];
+  onClear?: () => void;
+  clearLabel?: string;
 }) {
   if (videos.length === 0) return null;
   return (
     <section className="space-y-2">
-      <div className="flex items-center gap-2">
-        <History className="h-4 w-4 text-primary" aria-hidden="true" />
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          <p className="text-[11px] text-muted-foreground">{description}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <History className="h-4 w-4 text-primary" aria-hidden="true" />
+          <div>
+            <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+            <p className="text-[11px] text-muted-foreground">{description}</p>
+          </div>
         </div>
+        {onClear && (
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={onClear}
+            className="shrink-0 text-muted-foreground"
+          >
+            <Trash2 className="h-3 w-3" aria-hidden="true" />
+            <span>{clearLabel}</span>
+          </Button>
+        )}
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {videos.map((video) => (
@@ -77,6 +98,11 @@ export function ContinueWatchingShelf() {
       title={t.home.continueWatching}
       description={t.home.continueWatchingDesc}
       videos={videos}
+      clearLabel={t.home.clearHistory}
+      onClear={() => {
+        clearYouTubeWatchHistory();
+        setVideoIds([]);
+      }}
     />
   );
 }

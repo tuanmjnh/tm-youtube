@@ -8,6 +8,7 @@ import {
   Download,
   FolderOpen,
   Home,
+  LayoutGrid,
   Music,
   Play,
   Search,
@@ -105,11 +106,18 @@ export function CommandPalette() {
                 <span>{t.nav.home}</span>
               </Command.Item>
               <Command.Item
+                onSelect={() => navigate('/workspace')}
+                className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
+              >
+                <LayoutGrid className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <span>{t.nav.dashboard}</span>
+              </Command.Item>
+              <Command.Item
                 onSelect={() => navigate('/youtube')}
                 className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
               >
                 <Youtube className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <span>{t.nav.youtube}</span>
+                <span>{t.nav.explore}</span>
               </Command.Item>
               <Command.Item
                 onSelect={() => navigate('/music')}
