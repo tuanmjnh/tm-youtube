@@ -318,6 +318,8 @@ Không phát trực tiếp file từ temp/incomplete OPFS file. Chỉ đánh d�
 - `YouTubeMusicSearch.SaveAudioButton` gọi extractor với YouTube URL.
 - Nếu app tiếp tục dùng YouTube Data API/Embedded Player, cần tách lại official YouTube flow khỏi generic downloader và không cung cấp YouTube audio extraction/background playback trong sản phẩm.
 
+**Resolved 2026-12-08:** kept as a personal-use feature; see `docs/decisions/002-youtube-audio-extraction-tradeoff.md`.
+
 ### P0 — WASM runtime smoke test
 
 Unit tests `ytDlpMap.test.ts` mới xác minh map format/metadata, không chứng minh Pyodide/Worker/JSPI thực sự khởi tạo trong Chrome. Cần thêm Playwright smoke test chạy trên browser có JSPI với một URL test thuộc nguồn có quyền tải.
@@ -337,6 +339,8 @@ Kiểm tra:
 - Không gọi FFmpeg WASM khi chỉ cần audio file đã có container hợp lệ.
 - Không báo pause/cancel thành công ngay khi WASM chưa thực sự dừng.
 - Khi browser OOM hoặc tab bị reload, persist trạng thái `interrupted` và hiển thị resume/retry đúng khả năng thực tế.
+
+**Resolved:** size guard → `shouldRunClientTransfer` (`transferManager.ts`, Task 3); fake pause → `canPause: job.engine !== 'client'` + honest interrupted message (Task 4); direct `googlevideo` streaming stays disallowed → `docs/decisions/002-youtube-audio-extraction-tradeoff.md`.
 
 ### P1 — Server runtime
 
