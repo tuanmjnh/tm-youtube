@@ -141,7 +141,8 @@ export function resolveEffectiveManifest(
 
   const pyFileById: Record<string, string> = {
     pyodide_entry: 'pyodide.mjs',
-    pyodide_asm_js: 'pyodide.asm.js',
+    pyodide_asm_mjs: 'pyodide.asm.mjs',
+    pyodide_asm_js: 'pyodide.asm.mjs',
     pyodide_asm_wasm: 'pyodide.asm.wasm',
     pyodide_lock: 'pyodide-lock.json',
     pyodide_stdlib: 'python_stdlib.zip',

@@ -48,6 +48,12 @@ describe('WASM runtime manifest & self-host verification', () => {
       // External CDN checksums must never be fabricated
       expect(asset.sha256).toBeUndefined();
     }
+
+    const pyAsmMjs = cdnCors.find((a) => a.id === 'pyodide_asm_mjs');
+    expect(pyAsmMjs?.url).toBe(
+      `https://cdn.jsdelivr.net/pyodide/v${manifest.pyodideVersion}/full/pyodide.asm.mjs`
+    );
+    expect(manifest.assets.some((a) => a.url.endsWith('/pyodide.asm.js'))).toBe(false);
   });
 
   it('rejects duplicate asset ids or invalid digests', () => {
@@ -77,6 +83,9 @@ describe('WASM runtime manifest & self-host verification', () => {
     expect(pyEntry?.url).toBe('/vendor/custom-pyodide/pyodide.mjs');
     expect(pyEntry?.originType).toBe('self-hosted');
     expect(pyEntry?.corsRequired).toBe(false);
+
+    const pyAsm = overridden.assets.find((a) => a.id === 'pyodide_asm_mjs');
+    expect(pyAsm?.url).toBe('/vendor/custom-pyodide/pyodide.asm.mjs');
 
     const ffWasm = overridden.assets.find((a) => a.id === 'ffmpeg_core_wasm');
     expect(ffWasm?.url).toBe('https://assets.example.com/ffmpeg/ffmpeg-core.wasm');

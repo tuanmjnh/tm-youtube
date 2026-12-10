@@ -129,8 +129,8 @@ assets.push(
     cacheable: true,
   },
   {
-    id: 'pyodide_asm_js',
-    url: `${pyodideBase}/pyodide.asm.js`,
+    id: 'pyodide_asm_mjs',
+    url: `${pyodideBase}/pyodide.asm.mjs`,
     kind: 'script',
     originType: 'cdn-cors',
     required: true,

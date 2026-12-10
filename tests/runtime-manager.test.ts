@@ -137,6 +137,20 @@ describe('RuntimeManager state machine and CacheStorage repository', () => {
     await expect(verifyAndBufferResponse(cdnSpec, htmlFallback)).rejects.toThrow(
       /INVALID_CONTENT_TYPE/
     );
+
+    const zipSpec = {
+      ...cdnSpec,
+      id: 'pyodide_stdlib',
+      url: 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/python_stdlib.zip',
+      kind: 'data' as const,
+      expectedContentType: 'zip',
+    };
+    const wasmTypedZip = new Response(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
+      status: 200,
+      headers: { 'content-type': 'application/wasm' },
+    });
+    const verifiedZip = await verifyAndBufferResponse(zipSpec, wasmTypedZip);
+    expect(verifiedZip.bytes).toBe(4);
   });
 
   it('initializes with autoPrepare OFF by default and performs zero automatic binary downloads', async () => {

@@ -75,7 +75,8 @@ export function isAcceptableContentType(
     case 'json':
       return ct.includes('json');
     case 'zip':
-      return ct.includes('zip') || ct.includes('octet-stream');
+      // jsDelivr's Pyodide bucket serves python_stdlib.zip with content-type application/wasm
+      return ct.includes('zip') || ct.includes('octet-stream') || ct.includes('wasm');
     default:
       return ct.includes(spec.expectedContentType.toLowerCase());
   }
