@@ -7,16 +7,30 @@ export const YOUTUBE_REGION_BY_LOCALE: Record<'vi' | 'en', string> = {
   en: 'US',
 };
 
-/** Highest-bitrate audio-only stream; muxed formats carry video and are useless for Listen. */
+/** Highest-bitrate directly streamable audio-only stream; muxed formats carry video and are skipped. */
 export function pickBestAudioFormat(
   formats: MediaFormatDescriptor[]
 ): MediaFormatDescriptor | undefined {
+  const hasStreamUrl = (format: MediaFormatDescriptor) => (format.directUrl ? 1 : 0);
+  const isProgressive = (format: MediaFormatDescriptor) => {
+    const proto = (format.protocol ?? '').toLowerCase();
+    const url = (format.directUrl ?? '').toLowerCase();
+    if (proto.includes('dash') || proto.includes('sabr')) return 0;
+    if (proto.includes('m3u8') || url.includes('.m3u8')) return 1;
+    return 2;
+  };
   const audioRank = (format: MediaFormatDescriptor) =>
     format.container?.startsWith('m4a') || format.container?.startsWith('mp4') ? 1 : 0;
   return formats
     .filter((format) => format.audioCodec && !format.videoCodec)
-    // MP4/AAC first: Safari with JSPI still plays opus-in-webm poorly.
-    .sort((a, b) => audioRank(b) - audioRank(a) || (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
+    // Prefer direct stream URLs and progressive HTTP over HLS/DASH, then MP4/AAC over WebM.
+    .sort(
+      (a, b) =>
+        hasStreamUrl(b) - hasStreamUrl(a) ||
+        isProgressive(b) - isProgressive(a) ||
+        audioRank(b) - audioRank(a) ||
+        (b.bitrate ?? 0) - (a.bitrate ?? 0)
+    )[0];
 }
 
 export function youtubeWatchHref(videoId: string): string {

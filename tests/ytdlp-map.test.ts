@@ -9,7 +9,15 @@ const info = {
     { format_id: '137', ext: 'mp4', vcodec: 'avc1', acodec: 'none', height: 1080, tbr: 4000 },
     { format_id: '136', ext: 'mp4', vcodec: 'avc1', acodec: 'none', height: 720, tbr: 2000 },
     { format_id: '18', ext: 'mp4', vcodec: 'avc1', acodec: 'mp4a', height: 360, tbr: 600 },
-    { format_id: '140', ext: 'm4a', vcodec: 'none', acodec: 'mp4a', abr: 130 },
+    {
+      format_id: '140',
+      ext: 'm4a',
+      vcodec: 'none',
+      acodec: 'mp4a',
+      abr: 130,
+      protocol: 'https',
+      url: 'https://rr1.googlevideo.com/videoplayback?itag=140',
+    },
   ],
 };
 
@@ -18,7 +26,10 @@ describe('ytDlpMap descriptor builder', () => {
     const desc = buildYtDlpDescriptor(info, 'https://youtu.be/x', 'client');
     expect(desc.engine).toBe('client');
     expect(desc.formats[0]?.id).toBe(BEST_MERGED_FORMAT_ID);
-    expect(desc.formats.some((f) => f.id === '140' && f.mimeType === 'audio/mp4')).toBe(true);
+    const audio140 = desc.formats.find((f) => f.id === '140');
+    expect(audio140?.mimeType).toBe('audio/mp4');
+    expect(audio140?.directUrl).toBe('https://rr1.googlevideo.com/videoplayback?itag=140');
+    expect(audio140?.protocol).toBe('https');
     expect(desc.mediaType).toBe('audio-video');
     expect(desc.capabilities.canDownload).toBe(true);
   });

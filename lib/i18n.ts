@@ -691,7 +691,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       moreVideos: "More Official Videos",
       moreActions: "More actions",
       policyNotice:
-        "Watch plays inside the official YouTube IFrame Player. Listen extracts the audio stream in your browser and saves it to local app storage; the download queue never accepts YouTube links.",
+        "Watch plays inside the official YouTube IFrame Player. Listen streams audio directly in your browser without downloading to OPFS or IndexedDB; the download queue never accepts YouTube links.",
       loading: "Loading YouTube viewer...",
       emptyTitle: "No matching YouTube videos",
       emptyDesc:
@@ -705,7 +705,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       listenAudioOnly: "Listen (audio only)",
       openTheater: "Open video view",
       listenPreparing: "Preparing the audio stream...",
-      listenDownloading: "Downloading audio...",
+      listenDownloading: "Connecting audio stream...",
       listenError: "Could not start audio playback",
       exploreHeading: "Popular in your region",
       exploreDesc: "Public videos from the YouTube Data API, not personalized recommendations.",
@@ -1159,7 +1159,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       moreVideos: "Video chính thức khác",
       moreActions: "Thao tác khác",
       policyNotice:
-        "Đang phát trong Trình phát IFrame YouTube chính thức. Tính năng Nghe trích xuất luồng âm thanh ngay trong trình duyệt và lưu vào bộ nhớ ứng dụng; hàng đợi tải xuống không nhận link YouTube.",
+        "Đang phát trong Trình phát IFrame YouTube chính thức. Tính năng Nghe phát trực tiếp luồng âm thanh ngay trong trình duyệt mà không cần tải về OPFS hay IndexedDB; hàng đợi tải xuống không nhận link YouTube.",
       loading: "Đang tải trình xem YouTube...",
       emptyTitle: "Không tìm thấy video phù hợp",
       emptyDesc:
@@ -1173,7 +1173,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       listenAudioOnly: "Nghe (nhạc không hình)",
       openTheater: "Mở trang video",
       listenPreparing: "Đang chuẩn bị luồng âm thanh...",
-      listenDownloading: "Đang tải âm thanh...",
+      listenDownloading: "Đang kết nối luồng phát trực tiếp...",
       listenError: "Không phát được âm thanh",
       exploreHeading: "Đang phổ biến tại khu vực của bạn",
       exploreDesc: "Video công khai từ YouTube Data API, không phải gợi ý cá nhân hóa.",

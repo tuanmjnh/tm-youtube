@@ -4,6 +4,7 @@ export type YtDlpFormat = {
   format_id?: string;
   format_note?: string;
   ext?: string;
+  url?: string;
   vcodec?: string;
   acodec?: string;
   width?: number;
@@ -64,6 +65,8 @@ function toFormatDescriptor(f: YtDlpFormat): MediaFormatDescriptor | null {
     bitrate: f.tbr ? Math.round(f.tbr * 1000) : undefined,
     fileSizeBytes: f.filesize ?? f.filesize_approx,
     isMuxed: hasVideo && hasAudio,
+    directUrl: typeof f.url === 'string' && /^https?:\/\//i.test(f.url) ? f.url : undefined,
+    protocol: f.protocol,
     requiresMux: hasVideo && !hasAudio,
     mimeType: hasVideo
       ? `video/${f.ext ?? 'mp4'}`
@@ -86,7 +89,12 @@ export function buildYtDlpDescriptor(
   const formats = (info.formats ?? [])
     .map(toFormatDescriptor)
     .filter((f): f is MediaFormatDescriptor => f !== null)
-    .sort((a, b) => (b.height ?? 0) - (a.height ?? 0) || (b.bitrate ?? 0) - (a.bitrate ?? 0));
+    .sort(
+      (a, b) =>
+        (b.height ?? 0) - (a.height ?? 0) ||
+        Number(Boolean(b.directUrl)) - Number(Boolean(a.directUrl)) ||
+        (b.bitrate ?? 0) - (a.bitrate ?? 0)
+    );
 
   // yt-dlp lists every codec variant; keep only the best of each (container, height, audio) bucket.
   const seen = new Set<string>();

@@ -58,6 +58,11 @@ function hasJspiBrowserApis(): boolean {
   );
 }
 
+/** Browser supports Dedicated Worker + WebAssembly JSPI required by Pyodide. */
+export function hasJspiSupport(): boolean {
+  return hasJspiBrowserApis();
+}
+
 /** Pyodide's fetch layer needs JSPI, so older browsers must use the server route. */
 export function isClientEngineSupported(): boolean {
   return engineInitState !== 'failed' && hasJspiBrowserApis();

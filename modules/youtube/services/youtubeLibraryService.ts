@@ -1,13 +1,12 @@
 import { db, type TrackRecord } from '@/storage/db/mediaDb';
 import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
 import {
-  downloadInBrowser,
   extractMediaInBrowser,
-  isClientEngineSupported,
+  hasJspiSupport,
 } from '@/modules/downloader/extractors/ytDlpClient';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { pickBestAudioFormat } from '@/modules/youtube/utils/youtubeFormat';
-import { openOpfsWritable, readOpfsFile } from '@/storage/opfs/opfsStorage';
+import { buildDirectAudioStreamUrl } from '@/lib/mediaStreamGuard';
 
 const RECENT_SEARCHES_KEY = 'tm_youtube_recent_searches';
 const MAX_HISTORY = 30;
@@ -136,27 +135,18 @@ export async function saveYouTubeBookmark(video: YouTubeVideoItem): Promise<bool
   return true;
 }
 
-export type YouTubeListenStage = 'extract' | 'download';
+export type YouTubeListenStage = 'extract' | 'stream';
 
 /**
- * Client-side "Listen": yt-dlp-wasm extracts audio-only, the bytes land in OPFS and the
- * unified player coordinator takes over. Cached tracks replay without another extraction.
+ * Client-side "Listen": yt-dlp-wasm resolves the best audio-only stream URL and hands it
+ * directly to the unified player coordinator for progressive Range streaming without
+ * downloading the full file to OPFS or persisting a track record in IndexedDB.
  */
 export async function listenToYouTubeVideo(
   video: YouTubeVideoItem,
   onStage?: (stage: YouTubeListenStage) => void
 ): Promise<void> {
-  const trackId = `trk_yt_${video.videoId}`;
-  const cached = await db.tracks.get(trackId);
-  if (cached?.opfsKey && (await readOpfsFile(cached.opfsKey))) {
-    await playerCoordinator.selectTrack(cached, [cached], {
-      autoplay: true,
-      origin: 'user-action',
-    });
-    return;
-  }
-
-  if (!isClientEngineSupported()) {
+  if (!hasJspiSupport()) {
     throw new Error('This browser cannot extract audio in-page (JSPI is required).');
   }
 
@@ -165,42 +155,30 @@ export async function listenToYouTubeVideo(
   onStage?.('extract');
   const descriptor = await extractMediaInBrowser(videoUrl);
   const bestAudio = pickBestAudioFormat(descriptor.formats);
-  if (!bestAudio) {
-    throw new Error('No audio-only stream is available for this video.');
+  if (!bestAudio?.directUrl) {
+    throw new Error('No direct audio stream is available for this video.');
   }
 
-  onStage?.('download');
-  const [file] = await downloadInBrowser(videoUrl, bestAudio.id);
-  if (!file) {
-    throw new Error('The extractor returned no audio file.');
-  }
-
-  const extension = file.name.split('.').pop() || 'm4a';
-  const opfsKey = `yt_${video.videoId}.${extension}`;
-  const writable = await openOpfsWritable(opfsKey);
-  try {
-    await writable.write(file.data);
-    await writable.close();
-  } catch (err) {
-    await writable.abort().catch(() => undefined);
-    throw err;
-  }
+  onStage?.('stream');
+  const isHls =
+    bestAudio.protocol?.toLowerCase().includes('m3u8') ||
+    bestAudio.directUrl.toLowerCase().includes('.m3u8');
 
   const track: TrackRecord = {
-    id: trackId,
+    id: `trk_yt_${video.videoId}`,
     title: video.title,
     artist: video.channelTitle,
     artworkUrl: video.thumbnailUrl,
-    durationSeconds: descriptor.durationSeconds,
-    mimeType: file.mimeType,
-    sourceType: 'opfs-file',
+    durationSeconds: descriptor.durationSeconds ?? video.durationSeconds,
+    mimeType: bestAudio.mimeType ?? (isHls ? 'application/vnd.apple.mpegurl' : 'audio/mp4'),
+    sourceType: isHls ? 'hls-audio' : 'direct-audio',
     sourceProviderId: 'youtube',
-    opfsKey,
-    fileSizeBytes: file.data.byteLength,
+    url: isHls ? bestAudio.directUrl : buildDirectAudioStreamUrl(bestAudio.directUrl),
+    fileSizeBytes: bestAudio.fileSizeBytes,
     rights: 'unknown',
     createdAt: Date.now(),
   };
-  await db.tracks.put(track);
+
   await playerCoordinator.selectTrack(track, [track], {
     autoplay: true,
     origin: 'user-action',

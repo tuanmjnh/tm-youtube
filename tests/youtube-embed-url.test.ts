@@ -50,4 +50,27 @@ describe('YouTube Listen format pick', () => {
     ]);
     expect(picked?.id).toBe('m4a');
   });
+
+  it('prefers progressive directUrl streams over HLS or missing-url formats', () => {
+    const picked = pickBestAudioFormat([
+      format({ id: 'no-url', audioCodec: 'mp4a', container: 'm4a', bitrate: 256_000 }),
+      format({
+        id: 'hls',
+        audioCodec: 'mp4a',
+        container: 'm4a',
+        bitrate: 192_000,
+        protocol: 'm3u8_native',
+        directUrl: 'https://manifest.googlevideo.com/api/manifest/hls_variant/master.m3u8',
+      }),
+      format({
+        id: 'progressive',
+        audioCodec: 'mp4a',
+        container: 'm4a',
+        bitrate: 128_000,
+        protocol: 'https',
+        directUrl: 'https://rr1.googlevideo.com/videoplayback?itag=140',
+      }),
+    ]);
+    expect(picked?.id).toBe('progressive');
+  });
 });

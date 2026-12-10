@@ -25,6 +25,7 @@ export interface MediaFormatDescriptor {
   fileSizeBytes?: number;
   isMuxed: boolean;
   directUrl?: string;
+  protocol?: string;
   requiresMux: boolean;
   mimeType?: string;
   segmentUrls?: string[];
