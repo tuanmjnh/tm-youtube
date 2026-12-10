@@ -37,9 +37,20 @@ pnpm build
 
 ## Environment Variables
 
-Copy `.env.example` to `.env.local` and configure optional server-side variables:
+Copy `.env.example` to `.env.local` and configure optional variables:
 
 - `YOUTUBE_API_KEY`: Optional server-only YouTube Data API v3 key. Enables live data for `/api/youtube/search`, `/api/youtube/home`, `/api/youtube/video/[videoId]`, `/api/youtube/categories` and `/api/youtube/suggest`. Without it, every endpoint returns clearly labeled curated official embeds.
+- `NEXT_PUBLIC_YOUTUBE_API_KEY`: Optional public browser API key (restricted in Google Cloud Console to YouTube Data API v3 and HTTP referrers). Never place OAuth client secrets in `NEXT_PUBLIC_*`.
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_APP_ID` (plus optional `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_OAUTH_CLIENT_ID`): Configure Firebase Web Auth via `.env.local` or deployment environment variables (see `.env.example`).
+
+## Google Read-Only & Cross-Platform PWA Setup
+
+- **Firebase Auth + `/__/auth/*` Reverse Proxy**: Configured in `next.config.ts` (using `NEXT_PUBLIC_FIREBASE_PROJECT_ID`) and `vercel.json` so iOS Safari (16.1+ ITP) and PWA standalone mode complete `signInWithRedirect` cleanly on the primary origin without third-party cookie failures. Desktop browsers use pop-up sign-in.
+- **Google Cloud / Firebase Console Setup**:
+  1. Enable **YouTube Data API v3** in Google Cloud Console for your Firebase project and set the `NEXT_PUBLIC_FIREBASE_*` variables in `.env.local` (or hosting env).
+  2. Configure the OAuth consent screen (`youtube.readonly` scope only).
+  3. Add your deployed/preview domain to **Firebase Console → Authentication → Settings → Authorized domains** and register `https://<your-domain>/__/auth/handler` as an authorized redirect URI in Google Cloud Console.
+- **Local-First Boundaries**: OAuth access tokens remain strictly in-memory (`expires_in` tracked, invalidated on reload/401); zero user/YouTube records are stored in Firestore (`firestore.rules` denies all reads/writes). Synced Channel, Subscriptions, and Playlists are cached locally per account `sub` inside Dexie (`tm_youtube_media_db`).
 
 ## YouTube scope
 

@@ -8,6 +8,7 @@ import {
   ContinueWatchingShelf,
   SavedYouTubeShelf,
 } from '@/components/shared/youtube/youtube-home-shelves';
+import { YouTubeGoogleSection } from '@/components/shared/youtube/youtube-google-section';
 
 function HomeInner() {
   const searchParams = useSearchParams();
@@ -22,6 +23,7 @@ function HomeInner() {
           <>
             <ContinueWatchingShelf />
             <SavedYouTubeShelf />
+            <YouTubeGoogleSection />
           </>
         }
       />

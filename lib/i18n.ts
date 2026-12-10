@@ -65,6 +65,7 @@ export interface TranslationDictionary {
     collapseSidebar: string;
     hideSidebar: string;
     showSidebar: string;
+    account: string;
   };
   sidebarFooter: {
     privacy: string;
@@ -108,6 +109,85 @@ export interface TranslationDictionary {
     providersDesc: string;
     viewProviders: string;
     openFullSettings: string;
+  };
+  pwa: {
+    iosTitle: string;
+    iosDesc: string;
+    iosStep1: string;
+    iosStep2: string;
+    iosStep3: string;
+    done: string;
+    updateReady: string;
+    reload: string;
+  };
+  google: {
+    settingsCardTitle: string;
+    settingsCardDesc: string;
+    privacyNotice: string;
+    identityLabel: string;
+    youtubeScopeLabel: string;
+    statusDisconnected: string;
+    statusIdentityOnly: string;
+    statusAuthorized: string;
+    statusTokenExpired: string;
+    statusPermissionDenied: string;
+    statusLoading: string;
+    statusOfflineCache: string;
+    statusError: string;
+    signInBtn: string;
+    connectYoutubeBtn: string;
+    reconnectBtn: string;
+    refreshBtn: string;
+    disconnectBtn: string;
+    revokeBtn: string;
+    clearCacheBtn: string;
+    clearAllBtn: string;
+    exportJsonBtn: string;
+    consentPreviewTitle: string;
+    consentPreviewBody: string;
+    lastRefreshed: string;
+    neverRefreshed: string;
+    cachedOnDevice: string;
+    offlineCopy: string;
+    notConfiguredTitle: string;
+    notConfiguredDesc: string;
+    authDomainNote: string;
+    clearConfirmTitle: string;
+    clearConfirmDesc: string;
+    clearConfirmAction: string;
+    disconnectConfirmTitle: string;
+    disconnectConfirmDesc: string;
+    disconnectOnly: string;
+    disconnectAndClear: string;
+    homeSectionTitle: string;
+    homeSectionDesc: string;
+    homeTeaserDesc: string;
+    openSettingsBtn: string;
+    tabChannel: string;
+    tabSubscriptions: string;
+    tabPlaylists: string;
+    tabUnsupported: string;
+    subscribersLabel: string;
+    videosLabel: string;
+    viewsLabel: string;
+    noChannelFound: string;
+    noSubscriptions: string;
+    noPlaylists: string;
+    noPlaylistItems: string;
+    backToPlaylists: string;
+    openOnYoutube: string;
+    loadMore: string;
+    loading: string;
+    unsupportedHistoryTitle: string;
+    unsupportedHistoryBody: string;
+    unsupportedFeedTitle: string;
+    unsupportedFeedBody: string;
+    localPlaybackNote: string;
+    tokenExpiredBanner: string;
+    exportSuccess: string;
+    cacheCleared: string;
+    disconnectedToast: string;
+    revokedToast: string;
   };
   home: {
     title: string;
@@ -397,6 +477,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       collapseSidebar: "Collapse to icons",
       hideSidebar: "Hide sidebar (Ctrl+B)",
       showSidebar: "Show sidebar menu",
+      account: "Google account",
     },
     sidebarFooter: {
       privacy: "Privacy",
@@ -450,6 +531,97 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Review enabled download adapters and YouTube compliance boundaries.",
       viewProviders: "View Providers",
       openFullSettings: "Open Full Settings Page",
+    },
+    pwa: {
+      iosTitle: "Install TM Youtube on iOS",
+      iosDesc:
+        "Safari and Chrome on iOS install web apps from the Share menu so it launches full-screen from your Home Screen.",
+      iosStep1: "Tap the Share icon on the browser toolbar.",
+      iosStep2: "Scroll down and choose Add to Home Screen.",
+      iosStep3: "Tap Add in the top-right corner to finish.",
+      done: "Done",
+      updateReady: "App update ready",
+      reload: "Reload",
+    },
+    google: {
+      settingsCardTitle: "Google Account & YouTube (Read-Only)",
+      settingsCardDesc:
+        "Optional sign-in to view your own channel, subscriptions, and accessible playlists locally on this device.",
+      privacyNotice:
+        "Account data and YouTube snapshots are stored only in this browser (IndexedDB). Access tokens remain strictly in memory and are never uploaded or persisted.",
+      identityLabel: "Google account",
+      youtubeScopeLabel: "YouTube account data",
+      statusDisconnected: "Not connected",
+      statusIdentityOnly: "Signed in (identity only)",
+      statusAuthorized: "Read-only active (in-memory)",
+      statusTokenExpired: "Access expired — reconnect to refresh",
+      statusPermissionDenied: "YouTube read access declined",
+      statusLoading: "Connecting...",
+      statusOfflineCache: "Offline / cached copy",
+      statusError: "Attention required",
+      signInBtn: "Sign in with Google",
+      connectYoutubeBtn: "Connect YouTube read-only",
+      reconnectBtn: "Reconnect YouTube",
+      refreshBtn: "Refresh Google data",
+      disconnectBtn: "Disconnect",
+      revokeBtn: "Disconnect & revoke permission",
+      clearCacheBtn: "Clear cached Google data",
+      clearAllBtn: "Clear all Google accounts",
+      exportJsonBtn: "Export local JSON snapshot",
+      consentPreviewTitle: "Before granting permission",
+      consentPreviewBody:
+        "TM-Youtube requests only the read-only scope (youtube.readonly) to list your channel, subscriptions, and playlists. It never writes, likes, subscribes, or deletes anything on YouTube.",
+      lastRefreshed: "Last refreshed",
+      neverRefreshed: "Not refreshed yet",
+      cachedOnDevice: "Cached on this device",
+      offlineCopy: "Offline / cached copy",
+      notConfiguredTitle: "Firebase / Google env configuration missing",
+      notConfiguredDesc:
+        "Set NEXT_PUBLIC_FIREBASE_PROJECT_ID, NEXT_PUBLIC_FIREBASE_API_KEY, and NEXT_PUBLIC_FIREBASE_APP_ID in .env.local (or hosting env), add this domain to Authorized domains, and enable YouTube Data API v3.",
+      authDomainNote: "Active auth handler",
+      clearConfirmTitle: "Clear cached Google data on this device?",
+      clearConfirmDesc:
+        "Removes only Google profile, channel, subscription, and playlist snapshots from IndexedDB. Your OPFS media files, local playlists, local playback history, and WASM runtime cache remain untouched. This does not delete anything from your Google account.",
+      clearConfirmAction: "Clear Google Cache",
+      disconnectConfirmTitle: "Disconnect Google account?",
+      disconnectConfirmDesc:
+        "Clears active in-memory OAuth tokens and signs out on this device. Choose whether to keep or remove the local cached snapshots.",
+      disconnectOnly: "Sign out (keep local cache)",
+      disconnectAndClear: "Sign out & clear cache",
+      homeSectionTitle: "YouTube Account Data",
+      homeSectionDesc: "Read-only Google YouTube snapshot cached on this device.",
+      homeTeaserDesc:
+        "Optional: connect your Google account in Settings to view your channel, subscriptions, and playlists here.",
+      openSettingsBtn: "Account Settings",
+      tabChannel: "My Channel",
+      tabSubscriptions: "Subscriptions",
+      tabPlaylists: "My Playlists",
+      tabUnsupported: "History & Feed Limits",
+      subscribersLabel: "subscribers",
+      videosLabel: "videos",
+      viewsLabel: "views",
+      noChannelFound: "No YouTube channel found on this Google account.",
+      noSubscriptions: "This Google account has no visible subscriptions.",
+      noPlaylists: "No accessible playlists found on this account.",
+      noPlaylistItems: "This playlist has no visible videos.",
+      backToPlaylists: "Back to playlists",
+      openOnYoutube: "Open on YouTube",
+      loadMore: "Load more",
+      loading: "Loading YouTube account data...",
+      unsupportedHistoryTitle: "Private Watch History & Watch Later",
+      unsupportedHistoryBody:
+        "YouTube does not expose private Watch History or the special Watch Later playlist through the standard YouTube Data API.",
+      unsupportedFeedTitle: "Personalized YouTube Home Feed",
+      unsupportedFeedBody:
+        "Standard YouTube Data API does not return your personalized youtube.com Home recommendations. The Discover feed below shows public regional videos instead.",
+      localPlaybackNote:
+        "Note: 'Continue watching' above is strictly TM-Youtube playback history stored on this device, separate from your Google account.",
+      tokenExpiredBanner:
+        "Showing locally cached YouTube data. Temporary authorization expired on reload — reconnect when you want a fresh sync.",
+      exportSuccess: "Local Google cache JSON exported",
+      cacheCleared: "Cached Google data cleared on this device",
+      disconnectedToast: "Signed out of Google on this device",
+      revokedToast: "Disconnected and requested OAuth permission revocation",
     },
     home: {
       title: "Media Workspace",
@@ -772,6 +944,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       collapseSidebar: "Thu gọn thành icon",
       hideSidebar: "Ẩn thanh bên (Ctrl+B)",
       showSidebar: "Hiện thanh điều hướng",
+      account: "Tài khoản Google",
     },
     sidebarFooter: {
       privacy: "Bảo mật",
@@ -827,6 +1000,97 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Xem các adapter tải xuống được bật và ranh giới tuân thủ YouTube.",
       viewProviders: "Xem nguồn cấp",
       openFullSettings: "Mở trang Cài đặt đầy đủ",
+    },
+    pwa: {
+      iosTitle: "Cài đặt TM Youtube trên iPhone / iPad",
+      iosDesc:
+        "Trên iOS, trình duyệt không hiện nút cài trực tiếp. Làm theo 2 bước nhanh dưới đây để thêm vào Màn hình chính:",
+      iosStep1: "Nhấn vào biểu tượng Chia sẻ (Share) trên thanh công cụ trình duyệt.",
+      iosStep2: "Cuộn xuống và chọn Thêm vào Màn hình chính (Add to Home Screen).",
+      iosStep3: "Nhấn Thêm (Add) ở góc phải để hoàn tất.",
+      done: "Đã hiểu",
+      updateReady: "Đã có bản cập nhật mới",
+      reload: "Tải lại",
+    },
+    google: {
+      settingsCardTitle: "Tài khoản Google & YouTube (Chỉ đọc)",
+      settingsCardDesc:
+        "Đăng nhập tùy chọn để xem Kênh của bạn, Kênh đã đăng ký và Playlist trực tiếp trên thiết bị này.",
+      privacyNotice:
+        "Dữ liệu tài khoản và bản sao YouTube chỉ lưu cục bộ trong trình duyệt (IndexedDB). Access token chỉ giữ trong RAM và không bao giờ lưu xuống đĩa hoặc gửi lên máy chủ.",
+      identityLabel: "Tài khoản Google",
+      youtubeScopeLabel: "Quyền dữ liệu YouTube",
+      statusDisconnected: "Chưa kết nối",
+      statusIdentityOnly: "Đã đăng nhập (chỉ danh tính)",
+      statusAuthorized: "Đang bật quyền chỉ đọc (RAM)",
+      statusTokenExpired: "Phiên quyền đã hết hạn — kết nối lại để làm mới",
+      statusPermissionDenied: "Quyền đọc YouTube đã bị từ chối",
+      statusLoading: "Đang kết nối...",
+      statusOfflineCache: "Ngoại tuyến / Đang dùng bản lưu",
+      statusError: "Cần kiểm tra cấu hình",
+      signInBtn: "Đăng nhập với Google",
+      connectYoutubeBtn: "Kết nối YouTube (Chỉ đọc)",
+      reconnectBtn: "Kết nối lại YouTube",
+      refreshBtn: "Làm mới dữ liệu Google",
+      disconnectBtn: "Ngắt kết nối",
+      revokeBtn: "Ngắt kết nối & thu hồi quyền",
+      clearCacheBtn: "Xóa dữ liệu Google trên máy",
+      clearAllBtn: "Xóa toàn bộ tài khoản Google",
+      exportJsonBtn: "Xuất bản sao JSON cục bộ",
+      consentPreviewTitle: "Phạm vi quyền trước khi xác nhận",
+      consentPreviewBody:
+        "TM-Youtube chỉ xin quyền chỉ đọc (youtube.readonly) để xem Kênh, Đăng ký và Playlist của bạn. Ứng dụng không bao giờ thích, đăng ký, chỉnh sửa hay xóa dữ liệu trên YouTube.",
+      lastRefreshed: "Làm mới lần cuối",
+      neverRefreshed: "Chưa làm mới",
+      cachedOnDevice: "Lưu cục bộ trên thiết bị này",
+      offlineCopy: "Bản lưu ngoại tuyến",
+      notConfiguredTitle: "Chưa cấu hình biến môi trường Firebase",
+      notConfiguredDesc:
+        "Hãy khai báo NEXT_PUBLIC_FIREBASE_PROJECT_ID, NEXT_PUBLIC_FIREBASE_API_KEY và NEXT_PUBLIC_FIREBASE_APP_ID trong .env.local (hoặc env triển khai), thêm tên miền vào Authorized domains và bật YouTube Data API v3.",
+      authDomainNote: "Đường dẫn xác thực",
+      clearConfirmTitle: "Xóa bản lưu dữ liệu Google trên thiết bị?",
+      clearConfirmDesc:
+        "Thao tác này chỉ xóa hồ sơ Google, kênh, danh sách đăng ký và playlist đã lưu trong IndexedDB. File OPFS, nhạc cục bộ, lịch sử phát cục bộ và bộ nhớ đệm WASM hoàn toàn không bị ảnh hưởng (không xóa gì trên tài khoản Google).",
+      clearConfirmAction: "Xóa Cache Google",
+      disconnectConfirmTitle: "Ngắt kết nối tài khoản Google?",
+      disconnectConfirmDesc:
+        "Xóa OAuth access token khỏi RAM và đăng xuất trên thiết bị này. Bạn có thể chọn giữ hoặc xóa bản sao dữ liệu đã lưu cục bộ.",
+      disconnectOnly: "Đăng xuất (giữ bản lưu)",
+      disconnectAndClear: "Đăng xuất & xóa bản lưu",
+      homeSectionTitle: "Dữ liệu YouTube từ tài khoản Google",
+      homeSectionDesc: "Bản sao chỉ đọc được lưu cục bộ trên thiết bị của bạn.",
+      homeTeaserDesc:
+        "Tùy chọn: kết nối tài khoản Google trong Cài đặt để xem Kênh, Đăng ký và Playlist ngay tại đây.",
+      openSettingsBtn: "Cài đặt tài khoản",
+      tabChannel: "Kênh của tôi",
+      tabSubscriptions: "Đăng ký",
+      tabPlaylists: "Playlist của tôi",
+      tabUnsupported: "Giới hạn API",
+      subscribersLabel: "người đăng ký",
+      videosLabel: "video",
+      viewsLabel: "lượt xem",
+      noChannelFound: "Tài khoản Google này chưa có kênh YouTube công khai.",
+      noSubscriptions: "Tài khoản này chưa đăng ký kênh nào.",
+      noPlaylists: "Không tìm thấy playlist khả dụng nào.",
+      noPlaylistItems: "Playlist này chưa có video hiển thị.",
+      backToPlaylists: "Quay lại danh sách Playlist",
+      openOnYoutube: "Mở trên YouTube",
+      loadMore: "Tải thêm",
+      loading: "Đang tải dữ liệu tài khoản YouTube...",
+      unsupportedHistoryTitle: "Lịch sử xem riêng tư & Danh sách Xem sau",
+      unsupportedHistoryBody:
+        "YouTube không cung cấp lịch sử xem riêng tư hoặc danh sách Xem sau qua YouTube Data API chuẩn.",
+      unsupportedFeedTitle: "Bảng tin Đề xuất cá nhân hóa",
+      unsupportedFeedBody:
+        "YouTube Data API không trả về thuật toán đề xuất Trang chủ riêng tư của youtube.com. Danh sách Khám phá bên dưới là video phổ biến công khai.",
+      localPlaybackNote:
+        "Lưu ý: Mục 'Xem tiếp' phía trên là lịch sử phát của riêng TM-Youtube lưu trên thiết bị này, không đồng bộ từ Google.",
+      tokenExpiredBanner:
+        "Đang hiển thị bản lưu cục bộ. Phiên cấp quyền tạm thời trong RAM đã hết sau khi tải lại trang — bấm Kết nối lại khi muốn đồng bộ mới.",
+      exportSuccess: "Đã xuất tệp JSON bản lưu Google cục bộ",
+      cacheCleared: "Đã xóa bản lưu dữ liệu Google trên thiết bị",
+      disconnectedToast: "Đã đăng xuất tài khoản Google trên thiết bị",
+      revokedToast: "Đã ngắt kết nối và gửi yêu cầu thu hồi quyền OAuth",
     },
     home: {
       title: "Trung tâm Media",

@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // TM-Youtube keeps all user and Google/YouTube data strictly local on-device in IndexedDB (Dexie).
+    // Firestore is locked down by default with zero client read/write access.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -6,6 +6,12 @@
   },
   "installCommand": "pnpm install --frozen-lockfile || npm install",
   "buildCommand": "pnpm build || npm run build",
+  "rewrites": [
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://tidy-airway-d6t0w.firebaseapp.com/__/auth/:path*"
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",

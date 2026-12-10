@@ -40,6 +40,10 @@
 
 :root {
   color-scheme: light;
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
   --background: 220 20% 98%;
   --foreground: 224 22% 11%;
   --card: 0 0% 100%;
@@ -174,6 +178,8 @@
   body {
     height: 100%;
     overflow: hidden;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-family: var(--font-sans);
@@ -245,8 +251,16 @@
   overscroll-behavior-y: contain;
 }
 
+.pwa-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
 .mobile-dock-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 /* Flat Glassmorphism surfaces (with opaque fallback) */

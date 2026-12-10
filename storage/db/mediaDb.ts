@@ -190,6 +190,105 @@ export interface RuntimeAssetMetadataRecord {
   updatedAt: number;
 }
 
+export type GoogleYouTubeAuthHistoryState =
+  | 'not-authorized'
+  | 'authorized-before'
+  | 'revoked'
+  | 'unknown';
+
+export interface LocalGoogleAccountRecord {
+  id: string; // Google OIDC sub (or stable provider uid)
+  firebaseUid?: string;
+  email?: string;
+  name?: string;
+  pictureUrl?: string;
+  connectedAt: number;
+  lastIdentitySeenAt: number;
+  youtubeAuthorizationState: GoogleYouTubeAuthHistoryState;
+}
+
+export interface LocalYouTubeChannelRecord {
+  id: string; // `${googleAccountSub}:${channelId}`
+  channelId: string;
+  googleAccountSub: string;
+  title?: string;
+  description?: string;
+  customUrl?: string;
+  thumbnailUrl?: string;
+  publishedAt?: string;
+  subscriberCount?: string;
+  videoCount?: string;
+  viewCount?: string;
+  uploadsPlaylistId?: string;
+  fetchedAt: number;
+}
+
+export interface LocalYouTubeSubscriptionRecord {
+  id: string; // `${googleAccountSub}:${subscriptionId}`
+  subscriptionId: string;
+  googleAccountSub: string;
+  channelId: string;
+  channelTitle?: string;
+  channelDescription?: string;
+  thumbnailUrl?: string;
+  subscribedAt?: string;
+  totalItemCount?: number;
+  newItemCount?: number;
+  orderIndex: number;
+  fetchedAt: number;
+}
+
+export interface LocalYouTubePlaylistRecord {
+  id: string; // `${googleAccountSub}:${playlistId}`
+  playlistId: string;
+  googleAccountSub: string;
+  title: string;
+  description?: string;
+  channelId?: string;
+  channelTitle?: string;
+  itemCount?: number;
+  privacyStatus?: string;
+  thumbnailUrl?: string;
+  publishedAt?: string;
+  orderIndex: number;
+  fetchedAt: number;
+}
+
+export interface LocalYouTubePlaylistItemRecord {
+  id: string; // `${googleAccountSub}:${playlistItemId}`
+  playlistItemId: string;
+  googleAccountSub: string;
+  playlistId: string;
+  videoId?: string;
+  position: number;
+  title?: string;
+  channelTitle?: string;
+  channelId?: string;
+  thumbnailUrl?: string;
+  publishedAt?: string;
+  durationLabel?: string;
+  fetchedAt: number;
+}
+
+export type GoogleCacheResourceType =
+  | 'channel'
+  | 'subscriptions'
+  | 'playlists'
+  | 'playlist-items'
+  | 'video-details';
+
+export interface GoogleDataCacheMetadataRecord {
+  id: string; // `${googleAccountSub}:${resourceType}:${resourceId ?? 'all'}`
+  googleAccountSub: string;
+  resourceType: GoogleCacheResourceType;
+  resourceId?: string;
+  fetchedAt: number;
+  expiresAt: number;
+  pageToken?: string;
+  isComplete: boolean;
+  lastErrorCode?: string;
+}
+
 class MediaDatabase extends Dexie {
   tracks!: Table<TrackRecord, string>;
   playlists!: Table<PlaylistRecord, string>;
@@ -204,6 +303,12 @@ class MediaDatabase extends Dexie {
   appSettings!: Table<AppSettingRecord, string>;
   runtimeStates!: Table<RuntimeStateRecord, string>;
   runtimeAssets!: Table<RuntimeAssetMetadataRecord, string>;
+  googleAccounts!: Table<LocalGoogleAccountRecord, string>;
+  googleYouTubeChannels!: Table<LocalYouTubeChannelRecord, string>;
+  googleYouTubeSubscriptions!: Table<LocalYouTubeSubscriptionRecord, string>;
+  googleYouTubePlaylists!: Table<LocalYouTubePlaylistRecord, string>;
+  googleYouTubePlaylistItems!: Table<LocalYouTubePlaylistItemRecord, string>;
+  googleDataCacheMeta!: Table<GoogleDataCacheMetadataRecord, string>;
 
   constructor() {
     super('tm_youtube_media_db');
@@ -234,6 +339,17 @@ class MediaDatabase extends Dexie {
     this.version(4).stores({
       runtimeStates: 'id, runtimeId, activeVersion, updatedAt',
       runtimeAssets: 'id, [namespace+assetId], namespace, status, updatedAt',
+    });
+
+    this.version(5).stores({
+      googleAccounts: 'id, lastIdentitySeenAt',
+      googleYouTubeChannels: 'id, googleAccountSub, channelId, fetchedAt',
+      googleYouTubeSubscriptions:
+        'id, [googleAccountSub+channelId], googleAccountSub, channelId, fetchedAt',
+      googleYouTubePlaylists: 'id, googleAccountSub, playlistId, fetchedAt',
+      googleYouTubePlaylistItems:
+        'id, [googleAccountSub+playlistId], [googleAccountSub+playlistId+position], googleAccountSub, playlistId, videoId, fetchedAt',
+      googleDataCacheMeta: 'id, googleAccountSub, [googleAccountSub+resourceType], expiresAt',
     });
   }
 }

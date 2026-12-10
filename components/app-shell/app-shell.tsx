@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -17,7 +18,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  Youtube,
+  UserCircle2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -37,8 +38,10 @@ import { IconButton } from "@/components/shared/icon-button";
 import { OfflineIndicator } from "@/components/shared/pwa-controls";
 import { CommandPalette } from "@/components/shared/command-palette";
 import { SettingsSlideover } from "@/components/shared/settings-slideover";
+import { AccountModal } from "@/components/shared/account-modal";
 import { GlobalAudioPlayer } from "@/components/media/global-audio-player";
 import { PlayerHost } from "@/components/player/player-host";
+import { useGoogleAccountStore } from "@/stores/google-account-store";
 import { usePreferencesStore, useT } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
 
@@ -77,7 +80,18 @@ export function AppShell({
   const setSettingsSlideoverOpen = useUiStore(
     (s) => s.setSettingsSlideoverOpen,
   );
+  const setAccountModalOpen = useUiStore((s) => s.setAccountModalOpen);
   const compactDensity = usePreferencesStore((s) => s.compactDensity);
+  const accountProfile = useGoogleAccountStore((s) => s.profile);
+  const accountStatus = useGoogleAccountStore((s) => s.status);
+  const hasInMemoryToken = useGoogleAccountStore((s) => s.hasInMemoryToken);
+  const [failedHeaderAvatarUrl, setFailedHeaderAvatarUrl] = React.useState<
+    string | null
+  >(null);
+  const headerAvatarFailed = Boolean(
+    accountProfile?.pictureUrl &&
+      failedHeaderAvatarUrl === accountProfile.pictureUrl,
+  );
   const { t } = useT();
   const [legalDialog, setLegalDialog] = React.useState<
     "privacy" | "terms" | null
@@ -180,6 +194,7 @@ export function AppShell({
     <div className="app-viewport bg-background text-foreground">
       <CommandPalette />
       <SettingsSlideover />
+      <AccountModal />
 
       {/* Privacy & Terms Dialog triggered from sidebar footer */}
       <Dialog
@@ -378,7 +393,7 @@ export function AppShell({
 
         {/* Right Content Column: min-h-0 ensures internal scroll container fills height cleanly */}
         <div className="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
-          <header className="glass-header z-20 flex h-12 md:h-13 shrink-0 items-center justify-between gap-3 px-4 md:px-6">
+          <header className="glass-header pwa-header z-20 flex min-h-12 md:min-h-13 shrink-0 items-center justify-between gap-3 md:px-6">
             <div className="flex items-center gap-2.5 min-w-0">
               {isHiddenMode && (
                 <IconButton
@@ -436,6 +451,48 @@ export function AppShell({
                 variant="outline"
                 onClick={() => setSettingsSlideoverOpen(true)}
               />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label={accountProfile?.name || accountProfile?.email || t.header.account}
+                    onClick={() => setAccountModalOpen(true)}
+                    className="relative shrink-0"
+                  >
+                    {accountProfile?.pictureUrl && !headerAvatarFailed ? (
+                      <Image
+                        src={accountProfile.pictureUrl}
+                        alt={accountProfile.name || accountProfile.email || t.header.account}
+                        width={22}
+                        height={22}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedHeaderAvatarUrl(accountProfile.pictureUrl ?? null)
+                        }
+                        className="h-[22px] w-[22px] rounded-full object-cover"
+                      />
+                    ) : (
+                      <UserCircle2 className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    {accountProfile && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-background",
+                          accountStatus === "youtube-authorized" && hasInMemoryToken
+                            ? "bg-success"
+                            : "bg-warning",
+                        )}
+                      />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {accountProfile?.name || accountProfile?.email || t.header.account}
+                </TooltipContent>
+              </Tooltip>
             </div>
           </header>
 

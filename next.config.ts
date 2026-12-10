@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 
+const firebaseProjectId = (
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+  process.env.FIREBASE_PROJECT_ID ||
+  ""
+).trim();
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   devIndicators: false,
@@ -29,12 +35,36 @@ const nextConfig: NextConfig = {
         port: "",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "lh3.googleusercontent.com",
+        port: "",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "yt3.googleusercontent.com",
+        port: "",
+        pathname: "/**",
+      },
     ],
   },
   output: "standalone",
   transpilePackages: ["motion"],
   // Pyodide + the yt-dlp wheel must stay on disk: bundling them breaks the wasm/wheel lookups.
   serverExternalPackages: ["@project516/yt-dlp-wasm", "pyodide"],
+  async rewrites() {
+    return {
+      beforeFiles: firebaseProjectId
+        ? [
+            {
+              source: "/__/auth/:path*",
+              destination: `https://${firebaseProjectId}.firebaseapp.com/__/auth/:path*`,
+            },
+          ]
+        : [],
+    };
+  },
   async headers() {
     return [
       {

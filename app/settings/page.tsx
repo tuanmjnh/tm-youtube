@@ -6,6 +6,7 @@ import { HardDrive, ShieldCheck, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AppearanceControls } from '@/components/shared/appearance-controls';
+import { GoogleAccountCard } from '@/components/settings/google-account-card';
 import { PWAInstallButton, usePWAInstall } from '@/components/shared/pwa-controls';
 import { useT } from '@/stores/preferences-store';
 
@@ -86,6 +87,8 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         </div>
+
+        <GoogleAccountCard />
       </div>
     </div>
   );

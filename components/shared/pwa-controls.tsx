@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Download, RefreshCw, Share, WifiOff } from 'lucide-react';
+import { Download, PlusSquare, RefreshCw, Share, WifiOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { getPlatformInfo } from '@/lib/platform';
 import { useT } from '@/stores/preferences-store';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -34,15 +35,13 @@ export function usePWAInstall() {
 
   const isStandalone = React.useSyncExternalStore(
     emptySubscribe,
-    () =>
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true,
+    () => getPlatformInfo().isStandalone,
     () => false
   );
 
   const isIOS = React.useSyncExternalStore(
     emptySubscribe,
-    () => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()),
+    () => getPlatformInfo().isIOS,
     () => false
   );
 
@@ -94,7 +93,7 @@ export function PWAInstallButton() {
 
   if (isInstallable) {
     return (
-      <Button size="sm" variant="outline" onClick={() => void install()}>
+      <Button size="sm" variant="outline" onClick={() => void install()} className="min-h-[40px] md:min-h-0">
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{t.header.install}</span>
       </Button>
@@ -104,26 +103,52 @@ export function PWAInstallButton() {
   if (isIOS) {
     return (
       <>
-        <Button size="sm" variant="outline" onClick={() => setShowIOSGuide(true)}>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setShowIOSGuide(true)}
+          className="min-h-[40px] md:min-h-0"
+        >
           <Share className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t.header.install}</span>
         </Button>
         <Dialog open={showIOSGuide} onOpenChange={setShowIOSGuide}>
-          <DialogContent>
+          <DialogContent className="max-w-sm">
             <DialogHeader>
-              <DialogTitle>Install TM Youtube on iOS</DialogTitle>
-              <DialogDescription>
-                Safari installs web apps from the Share sheet.
-              </DialogDescription>
+              <DialogTitle>{t.pwa.iosTitle}</DialogTitle>
+              <DialogDescription>{t.pwa.iosDesc}</DialogDescription>
             </DialogHeader>
-            <ol className="mt-3 space-y-2 text-xs text-muted-foreground">
-              <li>1. Tap the Share icon in the Safari toolbar.</li>
-              <li>2. Scroll down and select Add to Home Screen.</li>
-              <li>3. Confirm by tapping Add.</li>
+            <ol className="mt-3 space-y-2.5 text-xs text-foreground">
+              <li className="flex items-start gap-2.5 rounded-[8px] border border-border bg-muted/40 p-2.5">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-primary/15 text-primary">
+                  <Share className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-muted-foreground mr-1">
+                    1.
+                  </span>
+                  <span>{t.pwa.iosStep1}</span>
+                </div>
+              </li>
+              <li className="flex items-start gap-2.5 rounded-[8px] border border-border bg-muted/40 p-2.5">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-primary/15 text-primary">
+                  <PlusSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-muted-foreground mr-1">
+                    2.
+                  </span>
+                  <span>{t.pwa.iosStep2}</span>
+                </div>
+              </li>
+              <li className="px-1 text-[11px] text-muted-foreground">
+                <span className="font-mono tabular-nums mr-1">3.</span>
+                <span>{t.pwa.iosStep3}</span>
+              </li>
             </ol>
             <div className="mt-4 flex justify-end">
               <Button size="sm" onClick={() => setShowIOSGuide(false)}>
-                Done
+                {t.pwa.done}
               </Button>
             </div>
           </DialogContent>
@@ -134,12 +159,17 @@ export function PWAInstallButton() {
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setShowManualGuide(true)}>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => setShowManualGuide(true)}
+        className="min-h-[40px] md:min-h-0"
+      >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{t.header.install}</span>
       </Button>
       <Dialog open={showManualGuide} onOpenChange={setShowManualGuide}>
-        <DialogContent>
+        <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>{t.settings.pwaTitle}</DialogTitle>
             <DialogDescription>{t.settings.pwaManual}</DialogDescription>
@@ -177,6 +207,7 @@ export function OfflineIndicator() {
 
 export function ServiceWorkerRegistrar() {
   const [waitingWorker, setWaitingWorker] = React.useState<ServiceWorker | null>(null);
+  const { t } = useT();
 
   React.useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
@@ -226,7 +257,7 @@ export function ServiceWorkerRegistrar() {
 
   return (
     <div className="fixed right-4 top-16 z-[60] flex items-center gap-2 rounded-[8px] border border-border bg-card px-3 py-2 shadow-lg">
-      <span className="text-xs font-medium text-foreground">App update ready</span>
+      <span className="text-xs font-medium text-foreground">{t.pwa.updateReady}</span>
       <Button
         size="xs"
         onClick={() => {
@@ -235,7 +266,7 @@ export function ServiceWorkerRegistrar() {
         }}
       >
         <RefreshCw className="h-3 w-3" aria-hidden="true" />
-        Reload
+        {t.pwa.reload}
       </Button>
     </div>
   );

@@ -7,9 +7,10 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: 'TM YouTube',
     description:
       'Local-first PWA media hub: browse and watch YouTube, listen to audio in-app, and download permitted media into OPFS.',
-    start_url: '/',
+    start_url: '/?source=pwa',
     scope: '/',
     display: 'standalone',
+    orientation: 'any',
     background_color: '#0f172a',
     theme_color: '#2563eb',
     icons: [
