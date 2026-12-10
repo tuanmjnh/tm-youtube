@@ -19,6 +19,7 @@ import { Artwork } from '@/components/shared/artwork';
 import type { YouTubeSuggestResponse } from '@/modules/youtube/domain/types';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
+import { triggerYouTubeVideoSelection } from '@/modules/youtube/utils/selectYouTubeVideo';
 import { useT } from '@/stores/preferences-store';
 import { useUiStore } from '@/stores/ui-store';
 
@@ -143,7 +144,16 @@ export function CommandPalette() {
                     <Command.Item
                       value={`youtube-watch-${trimmed}`}
                       keywords={[trimmed]}
-                      onSelect={() => navigate(`/youtube/watch/${encodeURIComponent(ytMatch.videoId!)}`)}
+                      onSelect={() => {
+                        const vid = ytMatch.videoId!;
+                        triggerYouTubeVideoSelection({
+                          videoId: vid,
+                          title: `YouTube Video (${vid})`,
+                          thumbnailUrl: '',
+                          channelTitle: 'YouTube',
+                        });
+                        navigate(youtubeWatchHref(vid));
+                      }}
                       className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
                     >
                       <Youtube className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -184,7 +194,10 @@ export function CommandPalette() {
                     key={video.videoId}
                     value={`${video.videoId} ${video.title} ${video.channelTitle}`}
                     keywords={[trimmed]}
-                    onSelect={() => navigate(youtubeWatchHref(video.videoId))}
+                    onSelect={() => {
+                      triggerYouTubeVideoSelection(video);
+                      navigate(youtubeWatchHref(video.videoId));
+                    }}
                     className="flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] text-foreground aria-selected:bg-accent"
                   >
                     <Artwork

@@ -3,7 +3,18 @@
 import * as React from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Bookmark, BookmarkCheck, ExternalLink, Music, ShieldCheck, X, Youtube } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  ExternalLink,
+  Headphones,
+  Loader2,
+  Music,
+  Play,
+  ShieldCheck,
+  X,
+  Youtube,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -32,6 +43,10 @@ import {
   OFFICIAL_CURATED_YOUTUBE_VIDEOS,
 } from '@/modules/youtube/services/youtubeCatalog';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
+import {
+  triggerYouTubeListen,
+  triggerYouTubeVideoSelection,
+} from '@/modules/youtube/utils/selectYouTubeVideo';
 import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
 
@@ -44,7 +59,14 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [bookmarkState, setBookmarkState] = React.useState<{ videoId: string; saved: boolean } | null>(null);
+  const [listening, setListening] = React.useState(false);
   const isBookmarked = bookmarkState?.videoId === videoId ? bookmarkState.saved : false;
+  const sourceKind = usePlayerStore((s) => s.sourceKind);
+  const currentSource = usePlayerStore((s) => s.currentSource);
+  const isWatchingHere =
+    sourceKind === 'youtube-embed' &&
+    currentSource?.kind === 'youtube-embed' &&
+    currentSource.videoId === videoId;
 
   const { data: videoData } = useQuery<YouTubeVideoResponse>({
     queryKey: ['youtube-video', videoId],
@@ -110,13 +132,7 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
     );
   }, [activeVideoId, videoTitle, videoThumbnail, videoChannel, videoKids, videoEmbeddable]);
 
-  React.useEffect(() => {
-    return () => {
-      if (usePlayerStore.getState().sourceKind === 'youtube-embed') {
-        playerCoordinator.stopPlayback();
-      }
-    };
-  }, []);
+  // Intentionally do NOT stop playback on unmount so navigating between app tabs keeps the player running.
 
   const madeForKids = video?.madeForKids === true;
   const duration = video ? videoDurationLabel(video) : undefined;
@@ -149,6 +165,41 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
     router.push(query ? `/?${query}` : '/', { scroll: false });
   };
 
+  const handleWatchNow = () => {
+    triggerYouTubeVideoSelection({
+      videoId,
+      title: video?.title ?? `YouTube Video (${videoId})`,
+      thumbnailUrl: video?.thumbnailUrl ?? '',
+      channelTitle: video?.channelTitle ?? 'YouTube',
+      madeForKids: video?.madeForKids,
+      embeddable: video?.embeddable,
+    });
+  };
+
+  const handleListenAudioOnly = async () => {
+    if (listening) return;
+    setListening(true);
+    try {
+      await triggerYouTubeListen(
+        video ?? {
+          videoId,
+          title: `YouTube Video (${videoId})`,
+          channelId: '',
+          channelTitle: 'YouTube',
+          thumbnailUrl: '',
+          metadataFetchedAt: 0,
+        },
+        {
+          preparing: t.youtube.listenPreparing,
+          downloading: t.youtube.listenDownloading,
+          error: t.youtube.listenError,
+        }
+      );
+    } finally {
+      setListening(false);
+    }
+  };
+
   const noticeText = videoData?.notice
     ? videoData.errorCode === 'YOUTUBE_API_KEY_MISSING'
       ? t.youtube.noticeApiKeyMissing
@@ -160,10 +211,36 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
   return (
     <section className="space-y-4" aria-label={video?.title ?? t.youtube.moreVideos}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={close} aria-label={t.youtube.closeTheater}>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.youtube.closeTheater}</span>
+          </Button>
+          {!isWatchingHere && video?.embeddable !== false && (
+            <Button
+              size="sm"
+              onClick={handleWatchNow}
+              title={t.youtube.watchWithVideo}
+              aria-label={t.youtube.watchWithVideo}
+            >
+              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.youtube.watch}</span>
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant={isWatchingHere ? 'secondary' : 'outline'}
+            onClick={() => void handleListenAudioOnly()}
+            disabled={listening}
+            title={t.youtube.listenAudioOnly}
+            aria-label={t.youtube.listenAudioOnly}
+          >
+            {listening ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{t.youtube.listen}</span>
           </Button>
           <YouTubeNoticeBadges
             items={[
@@ -189,7 +266,7 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" asChild>
             <a href={youtubeMusicExternalUrl(videoId)} target="_blank" rel="noopener noreferrer">
               <Music className="h-3.5 w-3.5" aria-hidden="true" />

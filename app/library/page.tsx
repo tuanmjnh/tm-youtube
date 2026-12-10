@@ -2,7 +2,18 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Bookmark, ExternalLink, Film, FolderOpen, History, ListMusic, Music, Play, Trash2 } from 'lucide-react';
+import {
+  Bookmark,
+  ExternalLink,
+  FolderOpen,
+  Headphones,
+  History,
+  ListMusic,
+  Loader2,
+  Music,
+  Play,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -28,7 +39,45 @@ import {
   shouldCreateAudioTrack,
 } from '@/modules/downloader/transfer/transferManager';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
+import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
+import {
+  isModifiedMouseEvent,
+  triggerYouTubeListen,
+  triggerYouTubeVideoSelection,
+  warmYouTubeIframeApi,
+} from '@/modules/youtube/utils/selectYouTubeVideo';
+import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
+
+function extractYouTubeVideoId(trackId: string): string | null {
+  return trackId.startsWith('trk_yt_') ? trackId.slice('trk_yt_'.length) : null;
+}
+
+function isVideoDownloadFile(file: DownloadJobRecord): boolean {
+  return (
+    Boolean(file.opfsKey) &&
+    !isAudioDownload(file) &&
+    (Boolean(file.outputMimeType?.startsWith('video/')) ||
+      /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(file.outputName))
+  );
+}
+
+function buildAudioTrackFromVideoJob(file: DownloadJobRecord): TrackRecord {
+  return {
+    id: `trk_vid_audio_${file.id}`,
+    title: file.sourceTitle || file.outputName,
+    artist: file.creator || 'Local Video',
+    artworkUrl: file.thumbnailUrl,
+    durationSeconds: file.durationSeconds,
+    mimeType: (file.outputMimeType || 'audio/mp4').replace(/^video\//, 'audio/'),
+    sourceType: 'opfs-file',
+    sourceProviderId: file.providerId,
+    opfsKey: file.opfsKey,
+    fileSizeBytes: file.bytesDownloaded,
+    rights: 'user-owned',
+    createdAt: file.createdAt,
+  };
+}
 
 export default function LibraryPage() {
   const { t } = useT();
@@ -38,6 +87,7 @@ export default function LibraryPage() {
   const [playlists, setPlaylists] = React.useState<PlaylistRecord[]>([]);
   const [history, setHistory] = React.useState<HistoryRecord[]>([]);
   const [bookmarks, setBookmarks] = React.useState<YouTubeBookmarkRecord[]>([]);
+  const [listeningId, setListeningId] = React.useState<string | null>(null);
 
   const loadAll = React.useCallback(async () => {
     const [t, f, p, h, b] = await Promise.all([
@@ -76,6 +126,25 @@ export default function LibraryPage() {
       active = false;
     };
   }, []);
+
+  const tracksById = React.useMemo(
+    () => new Map(tracks.map((tr) => [tr.id, tr])),
+    [tracks]
+  );
+
+  const handleListenYoutube = async (video: YouTubeVideoItem, busyKey: string) => {
+    if (listeningId) return;
+    setListeningId(busyKey);
+    try {
+      await triggerYouTubeListen(video, {
+        preparing: t.youtube.listenPreparing,
+        downloading: t.youtube.listenDownloading,
+        error: t.youtube.listenError,
+      });
+    } finally {
+      setListeningId(null);
+    }
+  };
 
   const q = search.trim().toLowerCase();
 
@@ -125,32 +194,106 @@ export default function LibraryPage() {
             <Card>
               <CardContent className="p-3 divide-y divide-border">
                 {tracks
-                  .filter((t) => !q || t.title.toLowerCase().includes(q))
-                  .map((track) => (
-                    <div key={track.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <Artwork
-                          src={track.artworkUrl}
-                          alt={track.title}
-                          kind={track.sourceType === 'podcast' ? 'podcast' : 'audio'}
-                          size="xs"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-medium">{track.title}</p>
-                          <p className="truncate text-[11px] text-muted-foreground">
-                            {track.artist || 'Local Audio'} · {track.sourceType}
-                          </p>
+                  .filter((tr) => !q || tr.title.toLowerCase().includes(q))
+                  .map((track) => {
+                    const ytVideoId = extractYouTubeVideoId(track.id);
+                    const matchingVideoJob = track.opfsKey
+                      ? files.find((f) => f.opfsKey === track.opfsKey && isVideoDownloadFile(f))
+                      : undefined;
+                    const ytVideoPayload = ytVideoId
+                      ? {
+                          videoId: ytVideoId,
+                          title: track.title,
+                          thumbnailUrl: track.artworkUrl ?? '',
+                          channelTitle: track.artist || 'YouTube',
+                        }
+                      : null;
+
+                    return (
+                      <div key={track.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <Artwork
+                            src={track.artworkUrl}
+                            alt={track.title}
+                            kind={
+                              ytVideoId
+                                ? 'youtube'
+                                : track.sourceType === 'podcast'
+                                  ? 'podcast'
+                                  : 'audio'
+                            }
+                            size="xs"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-medium">{track.title}</p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {track.artist || 'Local Audio'} · {track.sourceType}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {ytVideoPayload && (
+                            <Button size="xs" asChild>
+                              <Link
+                                href={youtubeWatchHref(ytVideoPayload.videoId)}
+                                onPointerEnter={warmYouTubeIframeApi}
+                                onClick={(event) => {
+                                  if (isModifiedMouseEvent(event)) return;
+                                  triggerYouTubeVideoSelection(ytVideoPayload);
+                                }}
+                                title={t.youtube.watchWithVideo}
+                                aria-label={`${t.youtube.watchWithVideo}: ${track.title}`}
+                              >
+                                <Play className="h-3 w-3" aria-hidden="true" />
+                                <span>{t.youtube.watch}</span>
+                              </Link>
+                            </Button>
+                          )}
+                          {!ytVideoPayload && matchingVideoJob?.opfsKey && (
+                            <Button
+                              size="xs"
+                              title={t.youtube.watchWithVideo}
+                              aria-label={`${t.youtube.watchWithVideo}: ${track.title}`}
+                              onClick={() =>
+                                void playerCoordinator.selectSource(
+                                  {
+                                    kind: 'video',
+                                    id: `opfs_vid_${matchingVideoJob.id}`,
+                                    target: {
+                                      title: matchingVideoJob.sourceTitle || matchingVideoJob.outputName,
+                                      opfsKey: matchingVideoJob.opfsKey,
+                                      isHls: false,
+                                      mimeType: matchingVideoJob.outputMimeType,
+                                    },
+                                  },
+                                  { autoplay: true, origin: 'user-action' }
+                                )
+                              }
+                            >
+                              <Play className="h-3 w-3" aria-hidden="true" />
+                              <span>{t.youtube.watch}</span>
+                            </Button>
+                          )}
+                          <Button
+                            size="xs"
+                            variant={ytVideoPayload || matchingVideoJob ? 'outline' : 'default'}
+                            title={t.youtube.listenAudioOnly}
+                            aria-label={`${t.youtube.listenAudioOnly}: ${track.title}`}
+                            onClick={() =>
+                              void playerCoordinator.selectTrack(track, tracks, {
+                                autoplay: true,
+                                origin: 'user-action',
+                              })
+                            }
+                          >
+                            <Headphones className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.youtube.listen}</span>
+                          </Button>
                         </div>
                       </div>
-                      <Button
-                        size="xs"
-                        onClick={() => void playerCoordinator.selectTrack(track, tracks)}
-                      >
-                        <Play className="h-3 w-3" aria-hidden="true" />
-                        <span>{t.music.play}</span>
-                      </Button>
-                    </div>
-                  ))}
+                    );
+                  })}
               </CardContent>
             </Card>
           )}
@@ -173,74 +316,102 @@ export default function LibraryPage() {
               <CardContent className="p-3 divide-y divide-border">
                 {files
                   .filter((f) => !q || f.outputName.toLowerCase().includes(q))
-                  .map((file) => (
-                    <div key={file.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium">{file.outputName}</p>
-                        <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                          {formatBytes(file.bytesDownloaded)} · {formatRelativeDate(file.updatedAt)}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <StatusBadge
-                          label={file.exportedToDevice ? t.downloads.savedToDevice : t.downloads.storedInApp}
-                          tone={file.exportedToDevice ? 'neutral' : 'success'}
-                        />
-                        {shouldCreateAudioTrack(file) && file.opfsKey && (
-                          <Button
-                            size="xs"
-                            onClick={async () => {
-                              const track = await ensureAudioTrack(file);
-                              if (track) void playerCoordinator.selectTrack(track, tracks);
-                            }}
-                          >
-                            <Play className="h-3 w-3" aria-hidden="true" />
-                            <span>{t.music.play}</span>
-                          </Button>
-                        )}
-                        {file.opfsKey &&
-                          !isAudioDownload(file) &&
-                          (file.outputMimeType?.startsWith('video/') ||
-                            /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(file.outputName)) && (
+                  .map((file) => {
+                    const isVideoFile = isVideoDownloadFile(file);
+                    const isAudioFile = shouldCreateAudioTrack(file) && Boolean(file.opfsKey);
+                    return (
+                      <div key={file.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13px] font-medium">{file.outputName}</p>
+                          <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                            {formatBytes(file.bytesDownloaded)} · {formatRelativeDate(file.updatedAt)}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <StatusBadge
+                            label={file.exportedToDevice ? t.downloads.savedToDevice : t.downloads.storedInApp}
+                            tone={file.exportedToDevice ? 'neutral' : 'success'}
+                          />
+                          {isVideoFile && file.opfsKey && (
+                            <>
+                              <Button
+                                size="xs"
+                                title={t.youtube.watchWithVideo}
+                                aria-label={`${t.youtube.watchWithVideo}: ${file.sourceTitle || file.outputName}`}
+                                onClick={() =>
+                                  void playerCoordinator.selectSource(
+                                    {
+                                      kind: 'video',
+                                      id: `opfs_vid_${file.id}`,
+                                      target: {
+                                        title: file.sourceTitle || file.outputName,
+                                        opfsKey: file.opfsKey,
+                                        isHls: false,
+                                        mimeType: file.outputMimeType,
+                                      },
+                                    },
+                                    { autoplay: true, origin: 'user-action' }
+                                  )
+                                }
+                              >
+                                <Play className="h-3 w-3" aria-hidden="true" />
+                                <span>{t.youtube.watch}</span>
+                              </Button>
+                              <Button
+                                size="xs"
+                                variant="outline"
+                                title={t.youtube.listenAudioOnly}
+                                aria-label={`${t.youtube.listenAudioOnly}: ${file.sourceTitle || file.outputName}`}
+                                onClick={() => {
+                                  const audioTrack = buildAudioTrackFromVideoJob(file);
+                                  void playerCoordinator.selectTrack(audioTrack, [audioTrack], {
+                                    autoplay: true,
+                                    origin: 'user-action',
+                                  });
+                                }}
+                              >
+                                <Headphones className="h-3 w-3" aria-hidden="true" />
+                                <span>{t.youtube.listen}</span>
+                              </Button>
+                            </>
+                          )}
+                          {isAudioFile && !isVideoFile && (
                             <Button
                               size="xs"
-                              onClick={() =>
-                                void playerCoordinator.selectSource(
-                                  {
-                                    kind: 'video',
-                                    id: `opfs_vid_${file.id}`,
-                                    target: {
-                                      title: file.sourceTitle || file.outputName,
-                                      opfsKey: file.opfsKey,
-                                      isHls: false,
-                                      mimeType: file.outputMimeType,
-                                    },
-                                  },
-                                  { autoplay: true, origin: 'user-action' }
-                                )
-                              }
+                              title={t.youtube.listenAudioOnly}
+                              aria-label={`${t.youtube.listenAudioOnly}: ${file.sourceTitle || file.outputName}`}
+                              onClick={async () => {
+                                const track = await ensureAudioTrack(file);
+                                if (track) {
+                                  void playerCoordinator.selectTrack(track, tracks, {
+                                    autoplay: true,
+                                    origin: 'user-action',
+                                  });
+                                }
+                              }}
                             >
-                              <Film className="h-3 w-3" aria-hidden="true" />
-                              <span>{t.video.playVideo}</span>
+                              <Headphones className="h-3 w-3" aria-hidden="true" />
+                              <span>{t.youtube.listen}</span>
                             </Button>
                           )}
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={async () => {
-                            const res = await exportDownloadToDevice(file.id);
-                            if (res !== 'not-found') {
-                              toast.success('Exported to device');
-                              await loadAll();
-                            }
-                          }}
-                        >
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                          <span>Save</span>
-                        </Button>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={async () => {
+                              const res = await exportDownloadToDevice(file.id);
+                              if (res !== 'not-found') {
+                                toast.success('Exported to device');
+                                await loadAll();
+                              }
+                            }}
+                          >
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                            <span>Save</span>
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
               </CardContent>
             </Card>
           )}
@@ -288,16 +459,78 @@ export default function LibraryPage() {
           ) : (
             <Card>
               <CardContent className="p-3 divide-y divide-border">
-                {history.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between gap-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-medium">{item.title}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {item.artist || 'Audio'} · {formatRelativeDate(item.playedAt)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                {history
+                  .filter((item) => !q || item.title.toLowerCase().includes(q))
+                  .map((item) => {
+                    const matchedTrack = tracksById.get(item.trackId);
+                    const ytVideoId = extractYouTubeVideoId(item.trackId);
+                    const ytItem: YouTubeVideoItem | null = ytVideoId
+                      ? {
+                          videoId: ytVideoId,
+                          title: item.title,
+                          channelId: '',
+                          channelTitle: item.artist || 'YouTube',
+                          thumbnailUrl: matchedTrack?.artworkUrl ?? '',
+                          metadataFetchedAt: 0,
+                        }
+                      : null;
+
+                    return (
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13px] font-medium">{item.title}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {item.artist || 'Audio'} · {formatRelativeDate(item.playedAt)}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {ytItem && (
+                            <Button size="xs" asChild>
+                              <Link
+                                href={youtubeWatchHref(ytItem.videoId)}
+                                onPointerEnter={warmYouTubeIframeApi}
+                                onClick={(event) => {
+                                  if (isModifiedMouseEvent(event)) return;
+                                  triggerYouTubeVideoSelection(ytItem);
+                                }}
+                                title={t.youtube.watchWithVideo}
+                                aria-label={`${t.youtube.watchWithVideo}: ${item.title}`}
+                              >
+                                <Play className="h-3 w-3" aria-hidden="true" />
+                                <span>{t.youtube.watch}</span>
+                              </Link>
+                            </Button>
+                          )}
+                          {(matchedTrack || ytItem) && (
+                            <Button
+                              size="xs"
+                              variant={ytItem ? 'outline' : 'default'}
+                              disabled={listeningId === `hist_${item.id}`}
+                              title={t.youtube.listenAudioOnly}
+                              aria-label={`${t.youtube.listenAudioOnly}: ${item.title}`}
+                              onClick={() => {
+                                if (matchedTrack) {
+                                  void playerCoordinator.selectTrack(matchedTrack, tracks, {
+                                    autoplay: true,
+                                    origin: 'user-action',
+                                  });
+                                } else if (ytItem) {
+                                  void handleListenYoutube(ytItem, `hist_${item.id}`);
+                                }
+                              }}
+                            >
+                              {listeningId === `hist_${item.id}` ? (
+                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Headphones className="h-3 w-3" aria-hidden="true" />
+                              )}
+                              <span>{t.youtube.listen}</span>
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
               </CardContent>
             </Card>
           )}
@@ -317,42 +550,103 @@ export default function LibraryPage() {
             />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {bookmarks.map((bm) => (
-                <Card key={bm.id} className="overflow-hidden">
-                  <Link href={`/youtube/watch/${encodeURIComponent(bm.videoId)}`}>
-                    <Artwork
-                      src={bm.thumbnailUrl}
-                      alt={bm.title}
-                      kind="youtube"
-                      aspectRatio="video"
-                      size="full"
-                      className="rounded-none border-0 border-b border-border"
-                    />
-                  </Link>
-                  <div className="p-3 flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+              {bookmarks
+                .filter((bm) => !q || bm.title.toLowerCase().includes(q))
+                .map((bm) => {
+                  const ytVideo: YouTubeVideoItem = {
+                    videoId: bm.videoId,
+                    title: bm.title,
+                    channelId: bm.channelId ?? '',
+                    channelTitle: bm.channelTitle ?? 'YouTube',
+                    thumbnailUrl: bm.thumbnailUrl ?? '',
+                    durationLabel: bm.durationLabel,
+                    metadataFetchedAt: bm.metadataFetchedAt ?? 0,
+                  };
+                  const watchHref = youtubeWatchHref(bm.videoId);
+                  return (
+                    <Card key={bm.id} className="overflow-hidden flex flex-col">
                       <Link
-                        href={`/youtube/watch/${encodeURIComponent(bm.videoId)}`}
-                        className="line-clamp-2 text-[13px] font-medium hover:text-primary"
+                        href={watchHref}
+                        onPointerEnter={warmYouTubeIframeApi}
+                        onClick={(event) => {
+                          if (isModifiedMouseEvent(event)) return;
+                          triggerYouTubeVideoSelection(ytVideo);
+                        }}
                       >
-                        {bm.title}
+                        <Artwork
+                          src={bm.thumbnailUrl}
+                          alt={bm.title}
+                          kind="youtube"
+                          aspectRatio="video"
+                          size="full"
+                          className="rounded-none border-0 border-b border-border"
+                        />
                       </Link>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        Saved link · Official player only
-                      </p>
-                    </div>
-                    <IconButton
-                      icon={Trash2}
-                      label={`Remove ${bm.title}`}
-                      size="icon-sm"
-                      onClick={async () => {
-                        await db.youtubeBookmarks.delete(bm.id);
-                        await loadAll();
-                      }}
-                    />
-                  </div>
-                </Card>
-              ))}
+                      <div className="p-3 flex flex-1 flex-col justify-between gap-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <Link
+                              href={watchHref}
+                              onPointerEnter={warmYouTubeIframeApi}
+                              onClick={(event) => {
+                                if (isModifiedMouseEvent(event)) return;
+                                triggerYouTubeVideoSelection(ytVideo);
+                              }}
+                              className="line-clamp-2 text-[13px] font-medium hover:text-primary"
+                            >
+                              {bm.title}
+                            </Link>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              {bm.channelTitle || 'YouTube'}
+                            </p>
+                          </div>
+                          <IconButton
+                            icon={Trash2}
+                            label={`Remove ${bm.title}`}
+                            size="icon-sm"
+                            onClick={async () => {
+                              await db.youtubeBookmarks.delete(bm.id);
+                              await loadAll();
+                            }}
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-1.5 border-t border-border pt-2">
+                          <Button size="xs" asChild>
+                            <Link
+                              href={watchHref}
+                              onPointerEnter={warmYouTubeIframeApi}
+                              onClick={(event) => {
+                                if (isModifiedMouseEvent(event)) return;
+                                triggerYouTubeVideoSelection(ytVideo);
+                              }}
+                              title={t.youtube.watchWithVideo}
+                              aria-label={`${t.youtube.watchWithVideo}: ${bm.title}`}
+                            >
+                              <Play className="h-3 w-3" aria-hidden="true" />
+                              <span>{t.youtube.watch}</span>
+                            </Link>
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            disabled={listeningId === bm.id}
+                            title={t.youtube.listenAudioOnly}
+                            aria-label={`${t.youtube.listenAudioOnly}: ${bm.title}`}
+                            onClick={() => void handleListenYoutube(ytVideo, bm.id)}
+                          >
+                            {listeningId === bm.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Headphones className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            <span>{t.youtube.listen}</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
             </div>
           )}
         </TabsContent>

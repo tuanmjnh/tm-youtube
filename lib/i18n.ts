@@ -175,7 +175,10 @@ export interface TranslationDictionary {
     errorTitle: string;
     errorDesc: string;
     watch: string;
+    watchWithVideo: string;
     listen: string;
+    listenAudioOnly: string;
+    openTheater: string;
     listenPreparing: string;
     listenDownloading: string;
     listenError: string;
@@ -525,7 +528,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorDesc:
         "Check your network connection or paste a direct YouTube video link above.",
       watch: "Watch",
+      watchWithVideo: "Watch (with video)",
       listen: "Listen",
+      listenAudioOnly: "Listen (audio only)",
+      openTheater: "Open video view",
       listenPreparing: "Preparing the audio stream...",
       listenDownloading: "Downloading audio...",
       listenError: "Could not start audio playback",
@@ -898,7 +904,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorDesc:
         "Kiểm tra kết nối mạng hoặc dán trực tiếp link video YouTube ở trên.",
       watch: "Xem ngay",
+      watchWithVideo: "Xem ngay (có hình ảnh)",
       listen: "Nghe",
+      listenAudioOnly: "Nghe (nhạc không hình)",
+      openTheater: "Mở trang video",
       listenPreparing: "Đang chuẩn bị luồng âm thanh...",
       listenDownloading: "Đang tải âm thanh...",
       listenError: "Không phát được âm thanh",

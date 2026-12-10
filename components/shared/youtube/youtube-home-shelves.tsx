@@ -65,14 +65,15 @@ export function ContinueWatchingShelf() {
   const [videoIds, setVideoIds] = React.useState<string[]>([]);
 
   React.useEffect(() => {
-    let active = true;
-    async function load() {
-      const history = getYouTubeWatchHistory(SHELF_LIMIT);
-      if (active) setVideoIds(history);
-    }
-    void load();
+    const sync = () => {
+      setVideoIds(getYouTubeWatchHistory(SHELF_LIMIT));
+    };
+    sync();
+    window.addEventListener('tm-watch-history-updated', sync);
+    window.addEventListener('storage', sync);
     return () => {
-      active = false;
+      window.removeEventListener('tm-watch-history-updated', sync);
+      window.removeEventListener('storage', sync);
     };
   }, []);
 

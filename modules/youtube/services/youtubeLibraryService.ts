@@ -91,6 +91,7 @@ export function recordYouTubeWatch(videoId: string): void {
   );
   try {
     window.localStorage.setItem(WATCH_HISTORY_KEY, JSON.stringify(list));
+    window.dispatchEvent(new Event('tm-watch-history-updated'));
   } catch {
     // Private mode or quota: viewing still works, history just isn't persisted.
   }
@@ -100,6 +101,7 @@ export function clearYouTubeWatchHistory(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(WATCH_HISTORY_KEY);
+    window.dispatchEvent(new Event('tm-watch-history-updated'));
   } catch {
     // Nothing to clear if storage is blocked.
   }
@@ -147,7 +149,10 @@ export async function listenToYouTubeVideo(
   const trackId = `trk_yt_${video.videoId}`;
   const cached = await db.tracks.get(trackId);
   if (cached?.opfsKey && (await readOpfsFile(cached.opfsKey))) {
-    await playerCoordinator.selectTrack(cached, [cached]);
+    await playerCoordinator.selectTrack(cached, [cached], {
+      autoplay: true,
+      origin: 'user-action',
+    });
     return;
   }
 
@@ -196,7 +201,10 @@ export async function listenToYouTubeVideo(
     createdAt: Date.now(),
   };
   await db.tracks.put(track);
-  await playerCoordinator.selectTrack(track, [track]);
+  await playerCoordinator.selectTrack(track, [track], {
+    autoplay: true,
+    origin: 'user-action',
+  });
 }
 
 export async function toggleYouTubeBookmark(video: YouTubeVideoItem): Promise<boolean> {

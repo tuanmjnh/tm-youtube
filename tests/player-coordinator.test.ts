@@ -291,4 +291,33 @@ describe('player coordinator', () => {
     expect(log).toEqual(['video:attach']);
     expect(c.snapshot().status).toBe('paused');
   });
+
+  it('upgrades an inflight deep-link attach to autoplay when user clicks Watch', async () => {
+    const c = createPlayerCoordinator(freshStore());
+    c.setHostElement({} as HTMLElement);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    c.registerAdapterFactory('video', () => ({
+      ...fakeAdapter('video', log),
+      attach: async () => {
+        log.push('video:attach');
+        await gate;
+      },
+    }));
+
+    const source = {
+      kind: 'video' as const,
+      id: 'v1',
+      target: { title: 'Deep link', src: 'https://example.com/1.mp4' },
+    };
+
+    const deepLinkAttach = c.selectSource(source, { origin: 'deep-link', autoplay: false });
+    const userWatch = c.selectSource(source, { origin: 'user-action', autoplay: true });
+    release();
+    await Promise.all([deepLinkAttach, userWatch]);
+
+    expect(log).toEqual(['video:attach', 'video:play']);
+  });
 });

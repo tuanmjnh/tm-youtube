@@ -8,6 +8,8 @@ import {
   Bookmark,
   Download,
   HardDrive,
+  Headphones,
+  Loader2,
   Music,
   Pause,
   Play,
@@ -30,6 +32,13 @@ import {
 } from '@/modules/downloader/transfer/transferManager';
 import { getStorageSummary, type StorageSummary } from '@/storage/opfs/opfsStorage';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
+import {
+  isModifiedMouseEvent,
+  triggerYouTubeListen,
+  triggerYouTubeVideoSelection,
+  warmYouTubeIframeApi,
+} from '@/modules/youtube/utils/selectYouTubeVideo';
+import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
@@ -42,6 +51,7 @@ export default function WorkspacePage() {
   const [recentJobs, setRecentJobs] = React.useState<DownloadJobRecord[]>([]);
   const [bookmarks, setBookmarks] = React.useState<YouTubeBookmarkRecord[]>([]);
   const [storage, setStorage] = React.useState<StorageSummary | null>(null);
+  const [listeningId, setListeningId] = React.useState<string | null>(null);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const playerStatus = usePlayerStore((s) => s.status);
@@ -77,7 +87,13 @@ export default function WorkspacePage() {
 
     const ytTarget = parseYouTubeUrl(val);
     if (ytTarget?.videoId) {
-      router.push(`/youtube/watch/${encodeURIComponent(ytTarget.videoId)}`);
+      triggerYouTubeVideoSelection({
+        videoId: ytTarget.videoId,
+        title: `YouTube Video (${ytTarget.videoId})`,
+        thumbnailUrl: '',
+        channelTitle: 'YouTube',
+      });
+      router.push(youtubeWatchHref(ytTarget.videoId));
       return;
     }
 
@@ -198,26 +214,51 @@ export default function WorkspacePage() {
                     </p>
                   </div>
                 </div>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    if (sourceKind === 'audio') {
-                      void playerCoordinator.togglePlayback();
-                    } else {
-                      void playerCoordinator.selectTrack(currentTrack, undefined, {
-                        resumePosition: true,
-                        origin: 'user-action',
-                      });
-                    }
-                  }}
-                >
-                  {isAudioPlaying ? (
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {currentTrack.id.startsWith('trk_yt_') && (
+                    <Button size="sm" variant="outline" asChild>
+                      <Link
+                        href={youtubeWatchHref(currentTrack.id.slice('trk_yt_'.length))}
+                        onPointerEnter={warmYouTubeIframeApi}
+                        onClick={(event) => {
+                          if (isModifiedMouseEvent(event)) return;
+                          const vid = currentTrack.id.slice('trk_yt_'.length);
+                          triggerYouTubeVideoSelection({
+                            videoId: vid,
+                            title: currentTrack.title,
+                            thumbnailUrl: currentTrack.artworkUrl ?? '',
+                            channelTitle: currentTrack.artist || 'YouTube',
+                          });
+                        }}
+                        title={t.youtube.watchWithVideo}
+                        aria-label={`${t.youtube.watchWithVideo}: ${currentTrack.title}`}
+                      >
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.youtube.watch}</span>
+                      </Link>
+                    </Button>
                   )}
-                  <span>{isAudioPlaying ? t.home.pause : t.home.resume}</span>
-                </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      if (sourceKind === 'audio') {
+                        void playerCoordinator.togglePlayback();
+                      } else {
+                        void playerCoordinator.selectTrack(currentTrack, undefined, {
+                          resumePosition: true,
+                          origin: 'user-action',
+                        });
+                      }
+                    }}
+                  >
+                    {isAudioPlaying ? (
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{isAudioPlaying ? t.home.pause : t.home.resume}</span>
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="flex items-center justify-between gap-3 rounded-[8px] border border-dashed border-border p-3">
@@ -276,14 +317,44 @@ export default function WorkspacePage() {
                         </p>
                       </div>
                     </div>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      aria-label={`Play ${track.title}`}
-                      onClick={() => void playerCoordinator.selectTrack(track, recentTracks)}
-                    >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {track.id.startsWith('trk_yt_') && (
+                        <Button size="xs" variant="ghost" asChild>
+                          <Link
+                            href={youtubeWatchHref(track.id.slice('trk_yt_'.length))}
+                            onPointerEnter={warmYouTubeIframeApi}
+                            onClick={(event) => {
+                              if (isModifiedMouseEvent(event)) return;
+                              const vid = track.id.slice('trk_yt_'.length);
+                              triggerYouTubeVideoSelection({
+                                videoId: vid,
+                                title: track.title,
+                                thumbnailUrl: track.artworkUrl ?? '',
+                                channelTitle: track.artist || 'YouTube',
+                              });
+                            }}
+                            title={t.youtube.watchWithVideo}
+                            aria-label={`${t.youtube.watchWithVideo}: ${track.title}`}
+                          >
+                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </Button>
+                      )}
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        title={t.youtube.listenAudioOnly}
+                        aria-label={`${t.youtube.listenAudioOnly}: ${track.title}`}
+                        onClick={() =>
+                          void playerCoordinator.selectTrack(track, recentTracks, {
+                            autoplay: true,
+                            origin: 'user-action',
+                          })
+                        }
+                      >
+                        <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -424,26 +495,69 @@ export default function WorkspacePage() {
                 </p>
               ) : (
                 <div className="space-y-1.5">
-                  {bookmarks.map((bm) => (
-                    <div key={bm.id} className="flex items-center gap-1">
-                      <Link
-                        href={`/youtube/watch/${encodeURIComponent(bm.videoId)}`}
-                        className="block min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-xs text-foreground hover:bg-accent transition-colors"
-                      >
-                        {bm.title}
-                      </Link>
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        aria-label={`${t.youtube.watch}: ${bm.title}`}
-                        onClick={() =>
-                          router.push(`/youtube/watch/${encodeURIComponent(bm.videoId)}`)
-                        }
-                      >
-                        <Play className="h-3 w-3" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  ))}
+                  {bookmarks.map((bm) => {
+                    const ytItem = {
+                      videoId: bm.videoId,
+                      title: bm.title,
+                      channelId: bm.channelId ?? '',
+                      channelTitle: bm.channelTitle ?? 'YouTube',
+                      thumbnailUrl: bm.thumbnailUrl ?? '',
+                      durationLabel: bm.durationLabel,
+                      metadataFetchedAt: bm.metadataFetchedAt ?? 0,
+                    };
+                    const href = youtubeWatchHref(bm.videoId);
+                    return (
+                      <div key={bm.id} className="flex items-center gap-1">
+                        <Link
+                          href={href}
+                          onPointerEnter={warmYouTubeIframeApi}
+                          onClick={(event) => {
+                            if (isModifiedMouseEvent(event)) return;
+                            triggerYouTubeVideoSelection(ytItem);
+                          }}
+                          className="block min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-xs text-foreground hover:bg-accent transition-colors"
+                        >
+                          {bm.title}
+                        </Link>
+                        <Button size="xs" variant="ghost" asChild>
+                          <Link
+                            href={href}
+                            onPointerEnter={warmYouTubeIframeApi}
+                            onClick={(event) => {
+                              if (isModifiedMouseEvent(event)) return;
+                              triggerYouTubeVideoSelection(ytItem);
+                            }}
+                            title={t.youtube.watchWithVideo}
+                            aria-label={`${t.youtube.watchWithVideo}: ${bm.title}`}
+                          >
+                            <Play className="h-3 w-3" aria-hidden="true" />
+                          </Link>
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          disabled={listeningId === bm.id}
+                          title={t.youtube.listenAudioOnly}
+                          aria-label={`${t.youtube.listenAudioOnly}: ${bm.title}`}
+                          onClick={() => {
+                            if (listeningId) return;
+                            setListeningId(bm.id);
+                            void triggerYouTubeListen(ytItem, {
+                              preparing: t.youtube.listenPreparing,
+                              downloading: t.youtube.listenDownloading,
+                              error: t.youtube.listenError,
+                            }).finally(() => setListeningId(null));
+                          }}
+                        >
+                          {listeningId === bm.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Headphones className="h-3 w-3" aria-hidden="true" />
+                          )}
+                        </Button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

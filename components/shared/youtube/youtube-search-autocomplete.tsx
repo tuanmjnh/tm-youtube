@@ -311,6 +311,7 @@ export function YouTubeSearchAutocomplete({
                     >
                       <YouTubeVideoRow
                         video={item.video}
+                        showActions={false}
                         onSelect={() => {
                           setOpen(false);
                           setActiveIndex(-1);

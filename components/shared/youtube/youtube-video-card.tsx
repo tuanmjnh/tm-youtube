@@ -17,7 +17,6 @@ import {
 import type { YouTubeVideoItem } from '@/modules/youtube/domain/types';
 import {
   isYouTubeBookmarked,
-  listenToYouTubeVideo,
   toggleYouTubeBookmark,
 } from '@/modules/youtube/services/youtubeLibraryService';
 import {
@@ -29,6 +28,7 @@ import {
 } from '@/modules/youtube/utils/youtubeFormat';
 import {
   isModifiedMouseEvent,
+  triggerYouTubeListen,
   triggerYouTubeVideoSelection,
   warmYouTubeIframeApi,
 } from '@/modules/youtube/utils/selectYouTubeVideo';
@@ -68,18 +68,11 @@ export const YouTubeVideoCard = React.memo(function YouTubeVideoCard({
 
   const handleListen = async () => {
     setListening(true);
-    const toastId = toast.loading(t.youtube.listenPreparing);
     try {
-      await listenToYouTubeVideo(video, (stage) => {
-        toast.loading(stage === 'extract' ? t.youtube.listenPreparing : t.youtube.listenDownloading, {
-          id: toastId,
-        });
-      });
-      toast.dismiss(toastId);
-    } catch (err) {
-      toast.error(t.youtube.listenError, {
-        id: toastId,
-        description: err instanceof Error ? err.message : undefined,
+      await triggerYouTubeListen(video, {
+        preparing: t.youtube.listenPreparing,
+        downloading: t.youtube.listenDownloading,
+        error: t.youtube.listenError,
       });
     } finally {
       setListening(false);
@@ -161,6 +154,8 @@ export const YouTubeVideoCard = React.memo(function YouTubeVideoCard({
                 href={youtubePlayerHref(video.videoId, search)}
                 scroll={false}
                 onClick={handleWatchClick}
+                title={t.youtube.watchWithVideo}
+                aria-label={`${t.youtube.watchWithVideo}: ${video.title}`}
               >
                 <Play className="h-3 w-3" aria-hidden="true" />
                 <span>{t.youtube.watch}</span>
@@ -171,7 +166,8 @@ export const YouTubeVideoCard = React.memo(function YouTubeVideoCard({
               variant="outline"
               onClick={() => void handleListen()}
               disabled={listening}
-              aria-label={`${t.youtube.listen}: ${video.title}`}
+              title={t.youtube.listenAudioOnly}
+              aria-label={`${t.youtube.listenAudioOnly}: ${video.title}`}
             >
               {listening ? (
                 <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />

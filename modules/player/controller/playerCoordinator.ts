@@ -57,6 +57,7 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
   let pending: { source: PlaybackSource; options?: CoordinatorSelectOptions } | null = null;
   // Guards the async window before `active` exists, so a doubled effect cannot attach twice.
   let inflight: { adapter: PlaybackAdapter; source: PlaybackSource } | null = null;
+  let inflightAutoplay = false;
   // Bumped on every select/stop so a stale async attach or event cannot mutate a newer session.
   let generation = 0;
   const factories = new Map<PlaybackSource['kind'], () => PlaybackAdapter>();
@@ -108,6 +109,7 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
     if (inflight) {
       const stale = inflight;
       inflight = null;
+      inflightAutoplay = false;
       try {
         stale.adapter.destroy();
       } catch {
@@ -161,6 +163,9 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
         inflight.source.kind === source.kind &&
         inflight.source.id === source.id
       ) {
+        if (options?.origin === 'user-action' && shouldAutoplaySource(options)) {
+          inflightAutoplay = true;
+        }
         return;
       }
 
@@ -238,6 +243,7 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
 
       const adapter = factory();
       inflight = { adapter, source };
+      inflightAutoplay = wantAutoplay;
       try {
         await adapter.attach(host, source, emit, options);
       } catch (error) {
@@ -246,6 +252,7 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
           return;
         }
         inflight = null;
+        inflightAutoplay = false;
         patch({ status: 'error', lastError: error instanceof Error ? error.message : String(error) });
         adapter.destroy();
         return;
@@ -254,12 +261,14 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
         adapter.destroy();
         return;
       }
+      const shouldPlayOnReady = wantAutoplay || inflightAutoplay;
       inflight = null;
+      inflightAutoplay = false;
 
       active = { adapter, source };
       syncVisualMediaSession(source);
 
-      if (!wantAutoplay) {
+      if (!shouldPlayOnReady) {
         patch({ status: 'paused' });
         return;
       }

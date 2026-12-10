@@ -1,13 +1,18 @@
 'use client';
 
 import * as React from 'react';
-import { Film, Loader2, Play, RotateCcw, X } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Film, Headphones, Loader2, Play, RotateCcw, X, Youtube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import { createDirectAudioAdapter } from '@/modules/player/adapters/directAudioAdapter';
 import { createHtmlVideoAdapter } from '@/modules/player/adapters/htmlVideoAdapter';
 import { createYouTubeIframeAdapter } from '@/modules/player/adapters/youtubeIframeAdapter';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
+import { triggerYouTubeListen } from '@/modules/youtube/utils/selectYouTubeVideo';
+import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
+import type { TrackRecord } from '@/storage/db/mediaDb';
 import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
 
@@ -19,6 +24,150 @@ function registerFactoriesOnce() {
   playerCoordinator.registerAdapterFactory('audio', createDirectAudioAdapter);
   playerCoordinator.registerAdapterFactory('video', createHtmlVideoAdapter);
   playerCoordinator.registerAdapterFactory('youtube-embed', createYouTubeIframeAdapter);
+}
+
+function PlayerHostHeader() {
+  const { t } = useT();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [listening, setListening] = React.useState(false);
+
+  const sourceKind = usePlayerStore((s) => s.sourceKind);
+  const currentSource = usePlayerStore((s) => s.currentSource);
+
+  if (sourceKind === 'video' && currentSource?.kind === 'video') {
+    const canListenAudioOnly =
+      !currentSource.target.isHls &&
+      Boolean(currentSource.target.opfsKey || currentSource.target.src);
+
+    const handleSwitchLocalVideoToAudio = () => {
+      if (!canListenAudioOnly) return;
+      const track: TrackRecord = {
+        id: `aud_${currentSource.id}`,
+        title: currentSource.target.title || t.player.localVideo,
+        artist: t.player.localVideo,
+        mimeType: (currentSource.target.mimeType || 'audio/mp4').replace(/^video\//, 'audio/'),
+        sourceType: currentSource.target.opfsKey ? 'opfs-file' : 'direct-audio',
+        sourceProviderId: currentSource.target.opfsKey ? 'opfs-local' : 'direct-http',
+        opfsKey: currentSource.target.opfsKey,
+        url: currentSource.target.opfsKey ? undefined : currentSource.target.src,
+        rights: 'user-owned',
+        createdAt: Date.now(),
+      };
+      void playerCoordinator.selectTrack(track, [track], {
+        autoplay: true,
+        origin: 'user-action',
+      });
+    };
+
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Film className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate text-xs font-medium text-foreground">
+            {currentSource.target.title || t.player.localVideo}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {canListenAudioOnly && (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={handleSwitchLocalVideoToAudio}
+              title={t.youtube.listenAudioOnly}
+              aria-label={t.youtube.listenAudioOnly}
+            >
+              <Headphones className="h-3 w-3" aria-hidden="true" />
+              <span>{t.youtube.listen}</span>
+            </Button>
+          )}
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => playerCoordinator.stopPlayback()}
+            aria-label={t.player.close}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.player.close}</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (sourceKind === 'youtube-embed' && currentSource?.kind === 'youtube-embed') {
+    const activeUrlVideoId = pathname === '/' ? searchParams.get('v') : null;
+    if (activeUrlVideoId === currentSource.videoId) {
+      return null;
+    }
+
+    const handleSwitchYoutubeToAudio = async () => {
+      if (listening) return;
+      setListening(true);
+      try {
+        await triggerYouTubeListen(
+          {
+            videoId: currentSource.videoId,
+            title: currentSource.title,
+            channelId: '',
+            channelTitle: currentSource.channelTitle ?? 'YouTube',
+            thumbnailUrl: currentSource.thumbnailUrl ?? '',
+            metadataFetchedAt: 0,
+          },
+          {
+            preparing: t.youtube.listenPreparing,
+            downloading: t.youtube.listenDownloading,
+            error: t.youtube.listenError,
+          }
+        );
+      } finally {
+        setListening(false);
+      }
+    };
+
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-3 py-2">
+        <Link
+          href={youtubeWatchHref(currentSource.videoId)}
+          className="flex min-w-0 flex-1 items-center gap-2 hover:text-primary transition-colors"
+          title={t.youtube.openTheater}
+        >
+          <Youtube className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="truncate text-xs font-medium text-foreground">
+            {currentSource.title}
+          </span>
+        </Link>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => void handleSwitchYoutubeToAudio()}
+            disabled={listening}
+            title={t.youtube.listenAudioOnly}
+            aria-label={t.youtube.listenAudioOnly}
+          >
+            {listening ? (
+              <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+            ) : (
+              <Headphones className="h-3 w-3" aria-hidden="true" />
+            )}
+            <span>{t.youtube.listen}</span>
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => playerCoordinator.stopPlayback()}
+            aria-label={t.player.close}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.player.close}</span>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 /**
@@ -52,30 +201,12 @@ export function PlayerHost() {
 
   const visible = sourceKind === 'youtube-embed' || sourceKind === 'video';
   const hasNotice = status === 'blocked' || (status === 'error' && Boolean(lastError));
-  const videoTitle =
-    currentSource?.kind === 'video' ? currentSource.target.title : null;
 
   return (
     <div className={visible || hasNotice ? 'w-full pb-4 space-y-2' : 'hidden'}>
-      {sourceKind === 'video' && (
-        <div className="flex items-center justify-between gap-2 rounded-[10px] border border-border bg-card px-3 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Film className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <span className="truncate text-xs font-medium text-foreground">
-              {videoTitle || t.player.localVideo}
-            </span>
-          </div>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => playerCoordinator.stopPlayback()}
-            aria-label={t.player.close}
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.player.close}</span>
-          </Button>
-        </div>
-      )}
+      <React.Suspense fallback={null}>
+        <PlayerHostHeader />
+      </React.Suspense>
 
       {status === 'blocked' && (
         <div className="flex items-center justify-between gap-2 rounded-[8px] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
