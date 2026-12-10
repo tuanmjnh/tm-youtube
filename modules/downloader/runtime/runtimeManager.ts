@@ -185,7 +185,7 @@ export class RuntimeManager {
 
     this.state = {
       cacheState: 'unknown',
-      engineState: this.deps.getEngineStatus(),
+      engineState: 'idle',
       manifest: null,
       activeNamespace: null,
       targetNamespace: null,

@@ -111,9 +111,16 @@ function cacheStateBadgeProps(
   }
 }
 
+const subscribeNoop = () => () => {};
+
 export function WasmRuntimeCard() {
   const { t } = useT();
   const pr = t.providersRuntime;
+  const mounted = React.useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  );
   const [snapshot, setSnapshot] = React.useState<RuntimeStatusSnapshot>(() =>
     runtimeManager.getSnapshot()
   );
@@ -125,38 +132,63 @@ export function WasmRuntimeCard() {
     return unsubscribe;
   }, []);
 
-  const isBusy =
-    snapshot.cacheState === 'checking' ||
-    snapshot.cacheState === 'downloading' ||
-    snapshot.cacheState === 'verifying';
-  const isDownloadingOrVerifying =
-    snapshot.cacheState === 'downloading' || snapshot.cacheState === 'verifying';
+  const viewSnapshot = React.useMemo<RuntimeStatusSnapshot>(
+    () =>
+      mounted
+        ? snapshot
+        : {
+            cacheState: 'unknown',
+            engineState: 'idle',
+            manifest: null,
+            activeNamespace: null,
+            targetNamespace: null,
+            validRequiredCount: 0,
+            totalRequiredCount: 0,
+            totalCachedBytes: 0,
+            estimatedTotalBytes: 0,
+            progress: null,
+            autoPrepare: false,
+            lastError: null,
+            lastCheckedAt: null,
+            lastPreparedAt: null,
+            capabilities: null,
+            assets: [],
+          },
+    [mounted, snapshot]
+  );
 
-  const badge = cacheStateBadgeProps(snapshot.cacheState, pr);
+  const isBusy =
+    viewSnapshot.cacheState === 'checking' ||
+    viewSnapshot.cacheState === 'downloading' ||
+    viewSnapshot.cacheState === 'verifying';
+  const isDownloadingOrVerifying =
+    viewSnapshot.cacheState === 'downloading' || viewSnapshot.cacheState === 'verifying';
+
+  const badge = cacheStateBadgeProps(viewSnapshot.cacheState, pr);
 
   const engineLabel =
-    snapshot.engineState === 'ready'
+    viewSnapshot.engineState === 'ready'
       ? pr.clientEngineReady
-      : snapshot.engineState === 'loading'
+      : viewSnapshot.engineState === 'loading'
         ? pr.clientEngineLoading
-        : snapshot.engineState === 'failed'
+        : viewSnapshot.engineState === 'failed'
           ? pr.clientEngineFailed
-          : snapshot.engineState === 'idle'
+          : viewSnapshot.engineState === 'idle'
             ? pr.clientEngineIdle
             : pr.clientEngineUnsupported;
 
   const engineTone =
-    snapshot.engineState === 'ready'
+    viewSnapshot.engineState === 'ready'
       ? 'success'
-      : snapshot.engineState === 'failed'
+      : viewSnapshot.engineState === 'failed'
         ? 'danger'
         : 'neutral';
 
   const progressPct =
-    snapshot.progress && snapshot.progress.bytesTotal > 0
+    viewSnapshot.progress && viewSnapshot.progress.bytesTotal > 0
       ? Math.min(
           100,
-          Math.round((snapshot.progress.bytesLoaded / snapshot.progress.bytesTotal) * 100)
+          Math.round((viewSnapshot.progress.bytesLoaded / viewSnapshot.progress.bytesTotal) * 100)
         )
       : undefined;
 
@@ -193,13 +225,13 @@ export function WasmRuntimeCard() {
             <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1">
               <p className="text-muted-foreground">{pr.manifestVersionLabel}</p>
               <p className="font-mono font-semibold text-foreground tabular-nums">
-                {snapshot.manifest
-                  ? `v${snapshot.manifest.runtimeVersion} (m${snapshot.manifest.manifestVersion})`
+                {viewSnapshot.manifest
+                  ? `v${viewSnapshot.manifest.runtimeVersion} (m${viewSnapshot.manifest.manifestVersion})`
                   : '—'}
               </p>
-              {snapshot.manifest && (
+              {viewSnapshot.manifest && (
                 <p className="font-mono text-[11px] text-muted-foreground">
-                  Pyodide {snapshot.manifest.pyodideVersion} · FFmpeg {snapshot.manifest.ffmpegCoreVersion}
+                  Pyodide {viewSnapshot.manifest.pyodideVersion} · FFmpeg {viewSnapshot.manifest.ffmpegCoreVersion}
                 </p>
               )}
             </div>
@@ -207,13 +239,13 @@ export function WasmRuntimeCard() {
             <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1">
               <p className="text-muted-foreground">{pr.assetsValidLabel}</p>
               <p className="font-mono font-semibold text-foreground tabular-nums">
-                {snapshot.totalRequiredCount > 0
-                  ? `${snapshot.validRequiredCount} / ${snapshot.totalRequiredCount}`
+                {viewSnapshot.totalRequiredCount > 0
+                  ? `${viewSnapshot.validRequiredCount} / ${viewSnapshot.totalRequiredCount}`
                   : '—'}
               </p>
-              {snapshot.lastPreparedAt && (
+              {viewSnapshot.lastPreparedAt && (
                 <p className="text-[11px] text-muted-foreground">
-                  {pr.lastPreparedLabel}: {formatRelativeDate(snapshot.lastPreparedAt)}
+                  {pr.lastPreparedLabel}: {formatRelativeDate(viewSnapshot.lastPreparedAt)}
                 </p>
               )}
             </div>
@@ -221,11 +253,11 @@ export function WasmRuntimeCard() {
             <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1">
               <p className="text-muted-foreground">{pr.storageUsedLabel}</p>
               <p className="font-mono font-semibold text-foreground tabular-nums">
-                {formatBytes(snapshot.totalCachedBytes)}
+                {formatBytes(viewSnapshot.totalCachedBytes)}
               </p>
-              {snapshot.estimatedTotalBytes > 0 && (
+              {viewSnapshot.estimatedTotalBytes > 0 && (
                 <p className="font-mono text-[11px] text-muted-foreground tabular-nums">
-                  est. ~{formatBytes(snapshot.estimatedTotalBytes)}
+                  est. ~{formatBytes(viewSnapshot.estimatedTotalBytes)}
                 </p>
               )}
             </div>
@@ -239,21 +271,21 @@ export function WasmRuntimeCard() {
           </div>
 
           {/* Live Download / Verify Progress */}
-          {isDownloadingOrVerifying && snapshot.progress && (
+          {isDownloadingOrVerifying && viewSnapshot.progress && (
             <div className="rounded-[8px] border border-border bg-muted/30 p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-foreground">
-                  {snapshot.progress.phase === 'downloading'
+                  {viewSnapshot.progress.phase === 'downloading'
                     ? pr.downloadingPhase
                     : pr.verifyingPhase}
-                  {snapshot.progress.currentAssetId
-                    ? ` (${snapshot.progress.currentAssetId})`
+                  {viewSnapshot.progress.currentAssetId
+                    ? ` (${viewSnapshot.progress.currentAssetId})`
                     : ''}
                 </span>
                 <span className="font-mono tabular-nums text-muted-foreground">
-                  {snapshot.progress.completedAssets}/{snapshot.progress.totalAssets} ·{' '}
-                  {formatBytes(snapshot.progress.bytesLoaded)} /{' '}
-                  {formatBytes(snapshot.progress.bytesTotal)}
+                  {viewSnapshot.progress.completedAssets}/{viewSnapshot.progress.totalAssets} ·{' '}
+                  {formatBytes(viewSnapshot.progress.bytesLoaded)} /{' '}
+                  {formatBytes(viewSnapshot.progress.bytesTotal)}
                 </span>
               </div>
               <Progress value={progressPct} indeterminate={progressPct === undefined} />
@@ -261,12 +293,12 @@ export function WasmRuntimeCard() {
           )}
 
           {/* Error Banner */}
-          {snapshot.lastError && (
+          {viewSnapshot.lastError && (
             <div className="flex items-start gap-2 rounded-[8px] border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="font-mono font-semibold">{snapshot.lastError.code}</p>
-                <p>{snapshot.lastError.message}</p>
+                <p className="font-mono font-semibold">{viewSnapshot.lastError.code}</p>
+                <p>{viewSnapshot.lastError.message}</p>
               </div>
             </div>
           )}
@@ -282,7 +314,7 @@ export function WasmRuntimeCard() {
                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{pr.cancelBtn}</span>
               </Button>
-            ) : snapshot.cacheState === 'outdated' ? (
+            ) : viewSnapshot.cacheState === 'outdated' ? (
               <Button
                 size="sm"
                 disabled={isBusy}
@@ -291,7 +323,7 @@ export function WasmRuntimeCard() {
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{pr.updateBtn}</span>
               </Button>
-            ) : snapshot.cacheState === 'repair-needed' ? (
+            ) : viewSnapshot.cacheState === 'repair-needed' ? (
               <Button
                 size="sm"
                 disabled={isBusy}
@@ -300,7 +332,7 @@ export function WasmRuntimeCard() {
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{pr.repairBtn}</span>
               </Button>
-            ) : snapshot.cacheState === 'failed' ? (
+            ) : viewSnapshot.cacheState === 'failed' ? (
               <Button
                 size="sm"
                 disabled={isBusy}
@@ -312,7 +344,7 @@ export function WasmRuntimeCard() {
             ) : (
               <Button
                 size="sm"
-                disabled={isBusy || snapshot.cacheState === 'unsupported' || snapshot.cacheState === 'ready'}
+                disabled={isBusy || viewSnapshot.cacheState === 'unsupported' || viewSnapshot.cacheState === 'ready'}
                 onClick={() => void runtimeManager.prepare()}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -323,7 +355,7 @@ export function WasmRuntimeCard() {
             <Button
               size="sm"
               variant="outline"
-              disabled={isBusy || snapshot.cacheState === 'unsupported'}
+              disabled={isBusy || viewSnapshot.cacheState === 'unsupported'}
               onClick={() => void runtimeManager.checkRuntime(true)}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -335,8 +367,8 @@ export function WasmRuntimeCard() {
               variant="outline"
               disabled={
                 isDownloadingOrVerifying ||
-                snapshot.cacheState === 'not-prepared' ||
-                snapshot.cacheState === 'unsupported'
+                viewSnapshot.cacheState === 'not-prepared' ||
+                viewSnapshot.cacheState === 'unsupported'
               }
               onClick={() => setConfirmClearOpen(true)}
             >
@@ -361,7 +393,7 @@ export function WasmRuntimeCard() {
               <p className="text-[11px] text-muted-foreground">{pr.autoPrepareDesc}</p>
             </div>
             <Switch
-              checked={snapshot.autoPrepare}
+              checked={viewSnapshot.autoPrepare}
               aria-label={pr.autoPrepareLabel}
               onCheckedChange={(checked) => void runtimeManager.setAutoPrepare(checked)}
             />

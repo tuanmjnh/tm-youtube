@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tm-youtube-shell-v6';
+const CACHE_NAME = 'tm-youtube-shell-v7';
 const RUNTIME_CACHE_PREFIX = 'tm-youtube-runtime-ytdlp-wasm-';
 const SHELL_ASSETS = [
   '/',
@@ -45,7 +45,11 @@ function isAppRuntimeCacheKey(key) {
 }
 
 function isAllowlistedRuntimeRequest(url) {
-  if (url.origin === self.location.origin && url.pathname.startsWith('/vendor/yt-dlp-wasm/')) {
+  if (
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/vendor/yt-dlp-wasm/') &&
+    url.pathname !== '/vendor/yt-dlp-wasm/runtime-manifest.json'
+  ) {
     return true;
   }
   if (

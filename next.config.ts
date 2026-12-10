@@ -78,6 +78,15 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/vendor/yt-dlp-wasm/runtime-manifest.json",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+        ],
+      },
+      {
         source: "/(.*)",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },

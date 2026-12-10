@@ -154,11 +154,20 @@ export function resolveEffectiveManifest(
   };
 
   const resolvedAssets = manifest.assets.map((asset) => {
-    if (pyBase && asset.id in pyFileById) {
-      const nextUrl = `${pyBase}/${pyFileById[asset.id]}`;
+    const normalizedAsset: RuntimeAssetSpec =
+      asset.id === 'pyodide_asm_js' || asset.url.endsWith('/pyodide.asm.js')
+        ? {
+            ...asset,
+            id: 'pyodide_asm_mjs',
+            url: asset.url.replace(/\/pyodide\.asm\.js$/, '/pyodide.asm.mjs'),
+          }
+        : asset;
+
+    if (pyBase && normalizedAsset.id in pyFileById) {
+      const nextUrl = `${pyBase}/${pyFileById[normalizedAsset.id]}`;
       const nextOrigin = classifyOverrideOrigin(nextUrl);
       return {
-        ...asset,
+        ...normalizedAsset,
         url: nextUrl,
         originType: nextOrigin,
         corsRequired: nextOrigin !== 'self-hosted',
@@ -166,11 +175,11 @@ export function resolveEffectiveManifest(
         expectedBytes: undefined,
       };
     }
-    if (ffBase && asset.id in ffFileById) {
-      const nextUrl = `${ffBase}/${ffFileById[asset.id]}`;
+    if (ffBase && normalizedAsset.id in ffFileById) {
+      const nextUrl = `${ffBase}/${ffFileById[normalizedAsset.id]}`;
       const nextOrigin = classifyOverrideOrigin(nextUrl);
       return {
-        ...asset,
+        ...normalizedAsset,
         url: nextUrl,
         originType: nextOrigin,
         corsRequired: nextOrigin !== 'self-hosted',
@@ -178,10 +187,10 @@ export function resolveEffectiveManifest(
         expectedBytes: undefined,
       };
     }
-    if (customWheel && asset.kind === 'wheel') {
+    if (customWheel && normalizedAsset.kind === 'wheel') {
       const nextOrigin = classifyOverrideOrigin(customWheel);
       return {
-        ...asset,
+        ...normalizedAsset,
         url: customWheel,
         originType: nextOrigin,
         corsRequired: nextOrigin !== 'self-hosted',
@@ -189,7 +198,7 @@ export function resolveEffectiveManifest(
         expectedBytes: undefined,
       };
     }
-    return asset;
+    return normalizedAsset;
   });
 
   return validateRuntimeManifest({

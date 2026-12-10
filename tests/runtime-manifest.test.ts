@@ -95,4 +95,27 @@ describe('WASM runtime manifest & self-host verification', () => {
     const whl = overridden.assets.find((a) => a.kind === 'wheel');
     expect(whl?.url).toBe('https://assets.example.com/yt_dlp.whl');
   });
+
+  it('normalizes legacy pyodide_asm_js / pyodide.asm.js entries to pyodide_asm_mjs / pyodide.asm.mjs', () => {
+    const raw = validateRuntimeManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+    const legacy = {
+      ...raw,
+      assets: raw.assets.map((asset) =>
+        asset.id === 'pyodide_asm_mjs'
+          ? {
+              ...asset,
+              id: 'pyodide_asm_js',
+              url: `https://cdn.jsdelivr.net/pyodide/v${raw.pyodideVersion}/full/pyodide.asm.js`,
+            }
+          : asset
+      ),
+    };
+
+    const normalized = resolveEffectiveManifest(legacy, {});
+    const pyAsm = normalized.assets.find((a) => a.id === 'pyodide_asm_mjs');
+    expect(pyAsm?.url).toBe(
+      `https://cdn.jsdelivr.net/pyodide/v${raw.pyodideVersion}/full/pyodide.asm.mjs`
+    );
+    expect(normalized.assets.some((a) => a.url.endsWith('/pyodide.asm.js'))).toBe(false);
+  });
 });

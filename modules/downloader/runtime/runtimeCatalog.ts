@@ -12,7 +12,7 @@ export async function fetchRuntimeManifest(
   fetchImpl: typeof fetch = fetch
 ): Promise<RuntimeAssetManifest> {
   const res = await fetchImpl(RUNTIME_MANIFEST_URL, {
-    cache: 'no-cache',
+    cache: 'no-store',
     credentials: 'same-origin',
   });
   if (!res.ok) {
