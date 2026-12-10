@@ -168,7 +168,7 @@ export function YouTubeGoogleSection() {
       )}
 
       {status === 'token-expired' && hasCachedData && (
-        <div className="flex items-center justify-between gap-2 border-y border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
           <span>{t.google.tokenExpiredBanner}</span>
           <Button
             size="xs"
@@ -188,7 +188,7 @@ export function YouTubeGoogleSection() {
       )}
 
       {/* Segmented Interactive Tabs */}
-      <div className="flex flex-wrap items-center gap-1 rounded-[8px] border border-border bg-muted/50 p-1 w-fit max-w-full overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-1 rounded-[8px] border border-border bg-muted/50 p-1 w-full sm:w-fit max-w-full">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -303,7 +303,7 @@ export function YouTubeGoogleSection() {
           {(dataset?.subscriptions.length ?? 0) === 0 ? (
             <p className="text-xs text-muted-foreground">{t.google.noSubscriptions}</p>
           ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {dataset!.subscriptions.map((subItem) => (
                 <a
                   key={subItem.id}
@@ -402,7 +402,7 @@ export function YouTubeGoogleSection() {
               ) : (selectedPlaylistState?.items.length ?? 0) === 0 ? (
                 <p className="text-xs text-muted-foreground">{t.google.noPlaylistItems}</p>
               ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                   {selectedPlaylistState!.items
                     .filter((item): item is typeof item & { videoId: string } => Boolean(item.videoId))
                     .map((item) => {
@@ -437,7 +437,7 @@ export function YouTubeGoogleSection() {
             <p className="text-xs text-muted-foreground">{t.google.noPlaylists}</p>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {dataset!.playlists.map((pl) => (
                   <button
                     key={pl.id}

@@ -122,8 +122,8 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-foreground">
             {t.youtube.title}
           </h1>
@@ -202,7 +202,7 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
         <EmptyState icon={Youtube} title={t.youtube.emptyTitle} description={t.youtube.emptyDesc} />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 2xl:gap-4">
             {items.map((video) => (
               <YouTubeVideoCard key={video.videoId} video={video} />
             ))}

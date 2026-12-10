@@ -32,7 +32,7 @@ export function SettingsSlideover() {
           <DialogDescription>{t.settings.quickSettingsDesc}</DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 flex-1 min-h-0 overflow-y-auto pr-1 space-y-5">
+        <div className="mt-4 flex-1 min-h-0 overflow-y-auto pr-1 pb-2 space-y-5">
           <AppearanceControls compact />
 
           <div className="space-y-2 border-t border-border pt-3">
@@ -52,12 +52,12 @@ export function SettingsSlideover() {
 
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-xs font-semibold text-foreground">{t.nav.toolsSystem}</p>
-            <div className="grid grid-cols-1 gap-1.5">
+            <div className="grid grid-cols-1 gap-2 md:gap-1.5">
               <Button
                 size="sm"
                 variant="outline"
                 asChild
-                className="justify-between"
+                className="justify-between min-h-[42px] md:min-h-0"
                 onClick={() => setOpen(false)}
               >
                 <Link href="/settings">
@@ -72,7 +72,7 @@ export function SettingsSlideover() {
                 size="sm"
                 variant="outline"
                 asChild
-                className="justify-between"
+                className="justify-between min-h-[42px] md:min-h-0"
                 onClick={() => setOpen(false)}
               >
                 <Link href="/settings/storage">
@@ -87,7 +87,7 @@ export function SettingsSlideover() {
                 size="sm"
                 variant="outline"
                 asChild
-                className="justify-between"
+                className="justify-between min-h-[42px] md:min-h-0"
                 onClick={() => setOpen(false)}
               >
                 <Link href="/settings/providers">

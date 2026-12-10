@@ -41,7 +41,7 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
             size="sm"
             variant={locale === 'en' ? 'default' : 'outline'}
             onClick={() => setLocale('en')}
-            className="justify-between"
+            className="justify-between min-h-[40px] md:min-h-0"
           >
             <span>English (EN)</span>
             {locale === 'en' && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -50,7 +50,7 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
             size="sm"
             variant={locale === 'vi' ? 'default' : 'outline'}
             onClick={() => setLocale('vi')}
-            className="justify-between"
+            className="justify-between min-h-[40px] md:min-h-0"
           >
             <span>Tiếng Việt (VI)</span>
             {locale === 'vi' && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -67,6 +67,7 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
             size="sm"
             variant={mounted && theme === 'light' ? 'default' : 'outline'}
             onClick={() => setTheme('light')}
+            className="min-h-[40px] md:min-h-0"
           >
             <Sun className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.settings.light}</span>
@@ -75,6 +76,7 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
             size="sm"
             variant={mounted && theme === 'dark' ? 'default' : 'outline'}
             onClick={() => setTheme('dark')}
+            className="min-h-[40px] md:min-h-0"
           >
             <Moon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.settings.dark}</span>
@@ -83,6 +85,7 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
             size="sm"
             variant={mounted && theme === 'system' ? 'default' : 'outline'}
             onClick={() => setTheme('system')}
+            className="min-h-[40px] md:min-h-0"
           >
             <Monitor className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.settings.system}</span>
@@ -107,7 +110,7 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
                 variant={active ? 'secondary' : 'outline'}
                 onClick={() => setAccentColor(item.id)}
                 className={cn(
-                  'justify-start gap-2',
+                  'justify-start gap-2 min-h-[40px] md:min-h-0',
                   active && 'border-primary/60 ring-1 ring-primary/40'
                 )}
               >
@@ -124,14 +127,14 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
 
-      {/* Desktop Sidebar Navigation Mode: Full / Icon / Hidden */}
-      <div className="space-y-2 border-t border-border pt-3">
+      {/* Desktop / Tablet Sidebar Navigation Mode: Full / Icon / Hidden */}
+      <div className="hidden md:block space-y-2 border-t border-border pt-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <PanelLeft className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             <span>{t.settings.sidebarModeTitle}</span>
           </div>
-          <span className="text-[11px] text-muted-foreground">Desktop</span>
+          <span className="text-[11px] text-muted-foreground">Desktop / Tablet</span>
         </div>
         <p className="text-[11px] text-muted-foreground">{t.settings.sidebarModeDesc}</p>
         <div className="grid grid-cols-3 gap-2">

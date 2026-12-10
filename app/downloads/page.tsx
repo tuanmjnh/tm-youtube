@@ -238,7 +238,7 @@ function DownloadsPageInner() {
           </p>
         </div>
 
-        <label className="inline-flex items-center gap-2 rounded-[6px] border border-border bg-card px-2.5 py-1.5 text-xs">
+        <label className="inline-flex items-center justify-between sm:justify-start gap-2.5 self-start md:self-auto rounded-[6px] border border-border bg-card px-3 py-2 sm:py-1.5 text-xs cursor-pointer">
           <Switch
             checked={wakeLockEnabled}
             onCheckedChange={async (checked) => {
@@ -447,10 +447,10 @@ function DownloadsPageInner() {
 
                 return (
                   <div key={job.id} className="py-3 space-y-2">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="truncate text-[13px] font-semibold text-foreground">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <p className="truncate max-w-full text-[13px] font-semibold text-foreground">
                             {job.sourceTitle}
                           </p>
                           <JobStatusBadge status={job.status} />
@@ -465,11 +465,11 @@ function DownloadsPageInner() {
                           {metrics?.etaSeconds ? ` · ETA ${formatDuration(metrics.etaSeconds)}` : ''}
                         </p>
                         {job.lastErrorMessage && (
-                          <p className="mt-1 text-xs text-destructive">{job.lastErrorMessage}</p>
+                          <p className="mt-1 text-xs text-destructive break-words">{job.lastErrorMessage}</p>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         {caps.canPause && (
                           <IconButton
                             icon={Pause}

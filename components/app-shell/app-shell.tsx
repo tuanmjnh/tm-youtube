@@ -150,6 +150,19 @@ export function AppShell({
     { href: "/settings", label: t.nav.settings, icon: Settings },
   ];
 
+  const mobileNav = [
+    { href: "/", label: t.nav.home, ariaLabel: t.nav.home, icon: Home },
+    { href: "/downloads", label: t.nav.downloads, ariaLabel: t.nav.downloads, icon: Download },
+    { href: "/library", label: t.nav.library, ariaLabel: t.nav.library, icon: FolderOpen },
+    {
+      href: "/workspace",
+      label: t.nav.mobileDashboard,
+      ariaLabel: t.nav.dashboard,
+      icon: LayoutGrid,
+    },
+    { href: "/settings", label: t.nav.settings, ariaLabel: t.nav.settings, icon: Settings },
+  ];
+
   const renderNavLink = (
     item: {
       href: string;
@@ -393,8 +406,8 @@ export function AppShell({
 
         {/* Right Content Column: min-h-0 ensures internal scroll container fills height cleanly */}
         <div className="flex flex-1 flex-col min-w-0 min-h-0 overflow-hidden">
-          <header className="glass-header pwa-header z-20 flex min-h-12 md:min-h-13 shrink-0 items-center justify-between gap-3 md:px-6">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <header className="glass-header pwa-header z-20 flex min-h-13 md:min-h-13 shrink-0 items-center justify-between gap-2 sm:gap-3 md:px-6 2xl:px-8">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               {isHiddenMode && (
                 <IconButton
                   icon={PanelLeftOpen}
@@ -409,19 +422,19 @@ export function AppShell({
 
               <Link
                 href="/"
-                className="flex md:hidden items-center gap-2 font-semibold tracking-tight text-foreground whitespace-nowrap shrink-0"
+                className="flex md:hidden items-center gap-2 font-semibold tracking-tight text-foreground whitespace-nowrap shrink-0 min-h-[40px]"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-primary text-primary-foreground">
-                  <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-primary text-primary-foreground shrink-0">
+                  <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                 </span>
-                <span className="text-sm">TM Youtube</span>
+                <span className="text-[15px]">TM Youtube</span>
               </Link>
 
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setCommandOpen(true)}
-                className="hidden sm:inline-flex w-56 lg:w-72 justify-between text-muted-foreground dark:text-white font-normal"
+                className="hidden sm:inline-flex w-52 md:w-64 lg:w-80 xl:w-96 justify-between text-muted-foreground dark:text-white font-normal"
               >
                 <span className="flex items-center gap-2 truncate">
                   <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -433,13 +446,15 @@ export function AppShell({
               </Button>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <OfflineIndicator />
               <div className="sm:hidden">
                 <IconButton
                   icon={Search}
                   label={t.header.searchPlaceholder}
-                  size="icon-sm"
+                  size="icon"
+                  variant="outline"
+                  className="h-9 w-9"
                   onClick={() => setCommandOpen(true)}
                 />
               </div>
@@ -449,6 +464,7 @@ export function AppShell({
                 tooltip={t.header.quickSettings}
                 size="icon-sm"
                 variant="outline"
+                className="h-9 w-9 md:h-7.5 md:w-7.5"
                 onClick={() => setSettingsSlideoverOpen(true)}
               />
               <Tooltip>
@@ -459,7 +475,7 @@ export function AppShell({
                     variant="outline"
                     aria-label={accountProfile?.name || accountProfile?.email || t.header.account}
                     onClick={() => setAccountModalOpen(true)}
-                    className="relative shrink-0"
+                    className="relative shrink-0 h-9 w-9 md:h-7.5 md:w-7.5"
                   >
                     {accountProfile?.pictureUrl && !headerAvatarFailed ? (
                       <Image
@@ -500,10 +516,10 @@ export function AppShell({
           <main className="scroll-region">
             <div
               className={cn(
-                "mx-auto w-full max-w-[1440px] 2xl:max-w-[1800px]",
+                "mx-auto w-full max-w-[1440px] 2xl:max-w-[1840px]",
                 compactDensity
-                  ? "px-3 py-3 md:px-4 md:py-4"
-                  : "px-4 py-4 md:px-6 md:py-5",
+                  ? "px-3 py-3 sm:px-4 md:px-5 md:py-4 2xl:px-7"
+                  : "px-3.5 py-3.5 sm:px-4 md:px-6 md:py-5 2xl:px-8",
               )}
             >
               <PlayerHost />
@@ -521,23 +537,25 @@ export function AppShell({
         aria-label="Mobile bottom navigation"
         className="glass-surface md:hidden z-30 shrink-0 border-x-0 border-b-0 mobile-dock-safe"
       >
-        <div className="grid grid-cols-5 h-13 items-center">
-          {primaryNav.map((item) => {
+        <div className="grid grid-cols-5 h-14 items-center px-1">
+          {mobileNav.map((item) => {
             const Icon = item.icon;
             const active = isRouteActive(pathname, item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-label={item.ariaLabel}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium transition-colors min-h-[44px]",
+                  "flex flex-col items-center justify-center gap-0.5 rounded-[8px] py-1 text-[10px] font-medium leading-tight transition-colors min-h-[44px]",
                   active
                     ? "text-primary"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span className="truncate max-w-full px-1">{item.label}</span>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
               </Link>
             );
           })}

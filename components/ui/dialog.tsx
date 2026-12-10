@@ -34,10 +34,10 @@ export const DialogContent = React.forwardRef<
 >(({ className, children, side = 'center', showClose = true, ...props }, ref) => {
   const positionClasses =
     side === 'right'
-      ? 'fixed inset-y-0 right-0 z-[70] flex h-full w-full max-w-md flex-col border-l border-border bg-card shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right'
+      ? 'fixed inset-y-0 right-0 z-[70] flex h-full w-full max-w-md sm:max-w-md flex-col border-l border-border bg-card shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right'
       : side === 'bottom'
-        ? 'fixed inset-x-0 bottom-0 z-[70] flex max-h-[90dvh] w-full flex-col rounded-t-[16px] border-t border-border bg-card shadow-xl mobile-dock-safe data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom'
-        : 'fixed left-1/2 top-1/2 z-[70] flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-[12px] border border-border bg-card shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95';
+        ? 'fixed inset-x-0 bottom-0 z-[70] flex max-h-[88dvh] w-full flex-col rounded-t-[18px] border-t border-border bg-card shadow-xl mobile-dock-safe data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom'
+        : 'fixed left-1/2 top-1/2 z-[70] flex max-h-[88dvh] w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-[12px] border border-border bg-card shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95';
 
   return (
     <DialogPortal>
@@ -54,7 +54,7 @@ export const DialogContent = React.forwardRef<
         {showClose && (
           <DialogPrimitive.Close
             aria-label="Close"
-            className="absolute right-3 top-3 inline-flex h-7 w-7 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            className="absolute right-2.5 top-2.5 md:right-3 md:top-3 inline-flex h-9 w-9 md:h-7 md:w-7 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <X className="h-4 w-4" />
           </DialogPrimitive.Close>
@@ -66,7 +66,7 @@ export const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('flex flex-col gap-1 pr-7 shrink-0', className)} {...props} />;
+  return <div className={cn('flex flex-col gap-1 pr-10 md:pr-8 shrink-0', className)} {...props} />;
 }
 
 export const DialogTitle = React.forwardRef<

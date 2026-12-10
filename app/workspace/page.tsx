@@ -197,7 +197,7 @@ export default function WorkspacePage() {
           </CardHeader>
           <CardContent>
             {currentTrack ? (
-              <div className="flex items-center justify-between gap-3 rounded-[8px] border border-border bg-muted/40 p-2.5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between rounded-[8px] border border-border bg-muted/40 p-2.5">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Artwork
                     src={currentTrack.artworkUrl}
@@ -205,7 +205,7 @@ export default function WorkspacePage() {
                     kind={currentTrack.sourceType === 'podcast' ? 'podcast' : 'audio'}
                     size="sm"
                   />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium text-foreground">
                       {currentTrack.title}
                     </p>
@@ -214,7 +214,7 @@ export default function WorkspacePage() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {currentTrack.id.startsWith('trk_yt_') && (
                     <Button size="sm" variant="outline" asChild>
                       <Link
@@ -363,7 +363,7 @@ export default function WorkspacePage() {
         </Card>
 
         {/* Recent Downloads */}
-        <Card className="md:col-span-4 lg:col-span-5">
+        <Card className="md:col-span-4 lg:col-span-4">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle>{t.home.recentDownloads}</CardTitle>
@@ -398,7 +398,7 @@ export default function WorkspacePage() {
                   return (
                     <div
                       key={job.id}
-                      className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                      className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
                     >
                       <Link href="/downloads" className="min-w-0 flex-1 hover:text-primary">
                         <p className="truncate text-[13px] font-medium">{job.sourceTitle}</p>
@@ -409,45 +409,47 @@ export default function WorkspacePage() {
                           {formatRelativeDate(job.updatedAt)}
                         </p>
                       </Link>
-                      <JobStatusBadge status={job.status} />
-                      {isPlayable &&
-                        (isVideo ? (
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            aria-label={`Play ${job.sourceTitle}`}
-                            onClick={() =>
-                              void playerCoordinator.selectSource(
-                                {
-                                  kind: 'video',
-                                  id: `opfs_vid_${job.id}`,
-                                  target: {
-                                    title: job.sourceTitle,
-                                    opfsKey: job.opfsKey,
-                                    isHls: false,
-                                    mimeType: job.outputMimeType,
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <JobStatusBadge status={job.status} />
+                        {isPlayable &&
+                          (isVideo ? (
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              aria-label={`Play ${job.sourceTitle}`}
+                              onClick={() =>
+                                void playerCoordinator.selectSource(
+                                  {
+                                    kind: 'video',
+                                    id: `opfs_vid_${job.id}`,
+                                    target: {
+                                      title: job.sourceTitle,
+                                      opfsKey: job.opfsKey,
+                                      isHls: false,
+                                      mimeType: job.outputMimeType,
+                                    },
                                   },
-                                },
-                                { autoplay: true, origin: 'user-action' }
-                              )
-                            }
-                          >
-                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                        ) : (
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            aria-label={`Play ${job.sourceTitle}`}
-                            onClick={() => {
-                              void ensureAudioTrack(job).then((track) => {
-                                if (track) void playerCoordinator.selectTrack(track, [track]);
-                              });
-                            }}
-                          >
-                            <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                        ))}
+                                  { autoplay: true, origin: 'user-action' }
+                                )
+                              }
+                            >
+                              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          ) : (
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              aria-label={`Play ${job.sourceTitle}`}
+                              onClick={() => {
+                                void ensureAudioTrack(job).then((track) => {
+                                  if (track) void playerCoordinator.selectTrack(track, [track]);
+                                });
+                              }}
+                            >
+                              <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          ))}
+                      </div>
                     </div>
                   );
                 })}
@@ -457,7 +459,7 @@ export default function WorkspacePage() {
         </Card>
 
         {/* Storage & YouTube Shortcuts */}
-        <Card className="md:col-span-8 lg:col-span-3">
+        <Card className="md:col-span-8 lg:col-span-4">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle>{t.home.storageAndBookmarks}</CardTitle>

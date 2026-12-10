@@ -35,13 +35,13 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-[6px] border px-2 py-0.5 text-[11px] font-medium leading-tight',
+        'inline-flex max-w-full min-w-0 items-center gap-1 whitespace-nowrap shrink-0 rounded-[6px] border px-2 py-0.5 text-[11px] font-medium leading-tight',
         TONE_CLASSES[tone],
         className
       )}
     >
       {icon}
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
     </span>
   );
 }

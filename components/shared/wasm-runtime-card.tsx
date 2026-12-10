@@ -206,14 +206,14 @@ export function WasmRuntimeCard() {
     <>
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
               <span>{pr.managerTitle}</span>
             </CardTitle>
             <CardDescription>{pr.managerDesc}</CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full shrink-0">
             <StatusBadge label={`${pr.cacheStateLabel}: ${badge.label}`} tone={badge.tone} icon={badge.icon} />
             <StatusBadge label={`${pr.engineStateLabel}: ${engineLabel}`} tone={engineTone} />
           </div>

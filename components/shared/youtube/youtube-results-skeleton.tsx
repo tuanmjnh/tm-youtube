@@ -5,7 +5,10 @@ import { cn } from '@/lib/utils';
 export function YouTubeResultsSkeleton({ count = 8, className }: { count?: number; className?: string }) {
   return (
     <div
-      className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4', className)}
+      className={cn(
+        'grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 2xl:gap-4',
+        className
+      )}
       aria-hidden="true"
     >
       {Array.from({ length: count }).map((_, index) => (

@@ -48,6 +48,7 @@ export interface TranslationDictionary {
     workspace: string;
     toolsSystem: string;
     dashboard: string;
+    mobileDashboard: string;
     home: string;
     youtube: string;
     downloads: string;
@@ -460,6 +461,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       workspace: "Workspace",
       toolsSystem: "Tools & System",
       dashboard: "Dashboard",
+      mobileDashboard: "Workspace",
       home: "Home",
       youtube: "YouTube",
       downloads: "Downloads",
@@ -927,6 +929,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       workspace: "Không gian chính",
       toolsSystem: "Công cụ & Hệ thống",
       dashboard: "Bảng điều khiển",
+      mobileDashboard: "Tổng quan",
       home: "Trang chủ",
       youtube: "YouTube",
       downloads: "Tải xuống",

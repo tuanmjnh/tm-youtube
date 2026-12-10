@@ -17,7 +17,11 @@ export function YouTubeCategoryChips({
   if (categories.length === 0) return null;
 
   return (
-    <div className="flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="YouTube categories">
+    <div
+      className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"
+      role="group"
+      aria-label="YouTube categories"
+    >
       {[{ id: '', title: allLabel }, ...categories].map((category) => {
         const id = category.id || null;
         const active = selectedId === id;
@@ -28,7 +32,7 @@ export function YouTubeCategoryChips({
             onClick={() => onSelect(id)}
             aria-pressed={active}
             className={cn(
-              'shrink-0 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors',
+              'shrink-0 whitespace-nowrap rounded-[6px] border px-3 py-1.5 sm:px-2.5 sm:py-1 text-xs font-medium transition-colors min-h-[36px] sm:min-h-0 cursor-pointer',
               active
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'border-border bg-card text-muted-foreground hover:bg-accent/50 hover:text-foreground'

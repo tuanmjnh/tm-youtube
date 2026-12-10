@@ -170,12 +170,22 @@ export default function LibraryPage() {
       </div>
 
       <Tabs defaultValue="audio">
-        <TabsList className="flex-wrap">
-          <TabsTrigger value="audio">{t.library.tabAudio} ({tracks.length})</TabsTrigger>
-          <TabsTrigger value="files">{t.library.tabFiles} ({files.length})</TabsTrigger>
-          <TabsTrigger value="playlists">{t.library.tabPlaylists} ({playlists.length})</TabsTrigger>
-          <TabsTrigger value="history">{t.library.tabHistory} ({history.length})</TabsTrigger>
-          <TabsTrigger value="youtube">{t.library.tabYoutube} ({bookmarks.length})</TabsTrigger>
+        <TabsList className="w-full sm:w-fit flex-wrap justify-start">
+          <TabsTrigger value="audio" className="min-h-[34px] sm:min-h-0">
+            {t.library.tabAudio} ({tracks.length})
+          </TabsTrigger>
+          <TabsTrigger value="files" className="min-h-[34px] sm:min-h-0">
+            {t.library.tabFiles} ({files.length})
+          </TabsTrigger>
+          <TabsTrigger value="playlists" className="min-h-[34px] sm:min-h-0">
+            {t.library.tabPlaylists} ({playlists.length})
+          </TabsTrigger>
+          <TabsTrigger value="history" className="min-h-[34px] sm:min-h-0">
+            {t.library.tabHistory} ({history.length})
+          </TabsTrigger>
+          <TabsTrigger value="youtube" className="min-h-[34px] sm:min-h-0">
+            {t.library.tabYoutube} ({bookmarks.length})
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="audio">
@@ -210,7 +220,7 @@ export default function LibraryPage() {
                       : null;
 
                     return (
-                      <div key={track.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+                      <div key={track.id} className="flex flex-col gap-2.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 flex-1 items-center gap-2.5">
                           <Artwork
                             src={track.artworkUrl}
@@ -224,7 +234,7 @@ export default function LibraryPage() {
                             }
                             size="xs"
                           />
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate text-[13px] font-medium">{track.title}</p>
                             <p className="truncate text-[11px] text-muted-foreground">
                               {track.artist || 'Local Audio'} · {track.sourceType}
@@ -232,7 +242,7 @@ export default function LibraryPage() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                           {ytVideoPayload && (
                             <Button size="xs" asChild>
                               <Link
@@ -320,7 +330,7 @@ export default function LibraryPage() {
                     const isVideoFile = isVideoDownloadFile(file);
                     const isAudioFile = shouldCreateAudioTrack(file) && Boolean(file.opfsKey);
                     return (
-                      <div key={file.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+                      <div key={file.id} className="flex flex-col gap-2.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[13px] font-medium">{file.outputName}</p>
                           <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
@@ -425,7 +435,7 @@ export default function LibraryPage() {
               description="Playlists you build appear here."
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {playlists.map((pl) => (
                 <Card key={pl.id} className="p-4 flex items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -476,14 +486,14 @@ export default function LibraryPage() {
                       : null;
 
                     return (
-                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5">
+                      <div key={item.id} className="flex flex-col gap-2.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[13px] font-medium">{item.title}</p>
                           <p className="text-[11px] text-muted-foreground">
                             {item.artist || 'Audio'} · {formatRelativeDate(item.playedAt)}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                           {ytItem && (
                             <Button size="xs" asChild>
                               <Link
@@ -549,7 +559,7 @@ export default function LibraryPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {bookmarks
                 .filter((bm) => !q || bm.title.toLowerCase().includes(q))
                 .map((bm) => {

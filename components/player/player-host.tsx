@@ -203,13 +203,19 @@ export function PlayerHost() {
   const hasNotice = status === 'blocked' || (status === 'error' && Boolean(lastError));
 
   return (
-    <div className={visible || hasNotice ? 'w-full pb-4 space-y-2' : 'hidden'}>
+    <div
+      className={
+        visible || hasNotice
+          ? 'mx-auto w-full max-w-[min(100%,1240px,calc(68dvh*16/9))] pb-4 space-y-2'
+          : 'hidden'
+      }
+    >
       <React.Suspense fallback={null}>
         <PlayerHostHeader />
       </React.Suspense>
 
       {status === 'blocked' && (
-        <div className="flex items-center justify-between gap-2 rounded-[8px] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
           <span>{t.player.playbackBlocked}</span>
           <Button
             size="xs"

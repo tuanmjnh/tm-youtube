@@ -66,7 +66,9 @@ export function GlobalAudioPlayer() {
   const effectiveKind = sourceKind ?? currentSource.kind;
   const capabilities = storeCapabilities ?? capabilityFor(effectiveKind);
   const isAudio = effectiveKind === 'audio';
-  const activeAudioTrack = isAudio ? (currentTrack ?? currentSource.kind === 'audio' ? currentTrack ?? (currentSource.kind === 'audio' ? currentSource.track : null) : null) : null;
+  const activeAudioTrack = isAudio
+    ? (currentTrack ?? (currentSource.kind === 'audio' ? currentSource.track : null))
+    : null;
 
   const displayTitle =
     currentSource.kind === 'youtube-embed'
@@ -113,9 +115,9 @@ export function GlobalAudioPlayer() {
       <div
         role="region"
         aria-label="Unified media player controls"
-        className="glass-surface shrink-0 border-x-0 border-b-0 px-3 pt-1.5 pb-2 md:px-5"
+        className="glass-surface shrink-0 border-x-0 border-b-0 px-2.5 pt-1.5 pb-2 sm:px-4 md:px-6 2xl:px-8"
       >
-        <div className="mx-auto max-w-[1440px] 2xl:max-w-[1800px] space-y-1">
+        <div className="mx-auto max-w-[1440px] 2xl:max-w-[1840px] space-y-1">
           {/* Single interactive full-width seekbar (suppressed inline when full modal is open) */}
           {!fullPlayerOpen && (
             <PlayerSeekBar
@@ -127,13 +129,13 @@ export function GlobalAudioPlayer() {
             />
           )}
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
             {/* Left: Artwork + Title/Subtitle */}
             {isAudio ? (
               <button
                 type="button"
                 onClick={() => setFullPlayerOpen(true)}
-                className="flex min-w-0 flex-1 items-center gap-2.5 text-left rounded-[6px] p-0.5 hover:bg-accent/50 transition-colors cursor-pointer md:max-w-xs"
+                className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5 text-left rounded-[6px] p-0.5 hover:bg-accent/50 transition-colors cursor-pointer md:max-w-sm lg:max-w-md"
               >
                 <Artwork
                   src={artworkSrc}
@@ -142,16 +144,16 @@ export function GlobalAudioPlayer() {
                   size="xs"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-foreground">
+                  <p className="truncate text-xs sm:text-[13px] font-medium text-foreground">
                     {displayTitle}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-[10px] sm:text-[11px] text-muted-foreground">
                     {displaySubtitle}
                   </p>
                 </div>
               </button>
             ) : (
-              <div className="flex min-w-0 flex-1 items-center gap-2.5 md:max-w-xs">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5 md:max-w-sm lg:max-w-md">
                 <Artwork
                   src={artworkSrc}
                   alt={displayTitle}
@@ -159,10 +161,10 @@ export function GlobalAudioPlayer() {
                   size="xs"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-medium text-foreground">
+                  <p className="truncate text-xs sm:text-[13px] font-medium text-foreground">
                     {displayTitle}
                   </p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-[10px] sm:text-[11px] text-muted-foreground">
                     {displaySubtitle}
                   </p>
                 </div>
@@ -170,7 +172,7 @@ export function GlobalAudioPlayer() {
             )}
 
             {/* Center: Transport */}
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
               {capabilities.shuffle && (
                 <div className="hidden md:flex items-center gap-1">
                   <IconButton
@@ -281,7 +283,7 @@ export function GlobalAudioPlayer() {
       {/* Full-Screen / Mobile Now Playing Modal (Audio only) */}
       {isAudio && activeAudioTrack && (
         <Dialog open={fullPlayerOpen} onOpenChange={setFullPlayerOpen}>
-          <DialogContent side={isMobile ? 'bottom' : 'center'} className="max-w-md">
+          <DialogContent side={isMobile ? 'bottom' : 'center'} className="md:max-w-md">
             <DialogHeader>
               <div className="flex items-center justify-between">
                 <DialogTitle className="text-sm font-medium text-muted-foreground">
@@ -291,7 +293,6 @@ export function GlobalAudioPlayer() {
                   size="xs"
                   variant="ghost"
                   onClick={() => setFullPlayerOpen(false)}
-                  className="mr-6"
                 >
                   <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                   {t.player.minimize}
@@ -302,121 +303,123 @@ export function GlobalAudioPlayer() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="mt-3 flex flex-col items-center text-center">
-              <Artwork
-                src={activeAudioTrack.artworkUrl}
-                alt={activeAudioTrack.title}
-                kind={activeAudioTrack.sourceType === 'podcast' ? 'podcast' : 'audio'}
-                className="h-44 w-44 sm:h-52 sm:w-52 rounded-[14px] shadow-md"
-              />
-              <h2 className="mt-4 max-w-full truncate text-base font-semibold text-foreground">
-                {activeAudioTrack.title}
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {activeAudioTrack.artist || 'Local Audio'} · {activeAudioTrack.sourceType}
-              </p>
-            </div>
+            <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1">
+              <div className="flex flex-col items-center text-center">
+                <Artwork
+                  src={activeAudioTrack.artworkUrl}
+                  alt={activeAudioTrack.title}
+                  kind={activeAudioTrack.sourceType === 'podcast' ? 'podcast' : 'audio'}
+                  className="h-40 w-40 sm:h-52 sm:w-52 rounded-[14px] shadow-md"
+                />
+                <h2 className="mt-4 max-w-full truncate text-base font-semibold text-foreground">
+                  {activeAudioTrack.title}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {activeAudioTrack.artist || 'Local Audio'} · {activeAudioTrack.sourceType}
+                </p>
+              </div>
 
-            <div className="mt-5">
-              <PlayerSeekBar
-                positionSeconds={positionSeconds}
-                durationSeconds={effectiveDuration}
-                disabled={!capabilities.seek}
-                ariaLabel={t.player.seekPosition}
-                onCommit={(val) => playerCoordinator.seek(val)}
-              />
-            </div>
+              <div className="mt-5">
+                <PlayerSeekBar
+                  positionSeconds={positionSeconds}
+                  durationSeconds={effectiveDuration}
+                  disabled={!capabilities.seek}
+                  ariaLabel={t.player.seekPosition}
+                  onCommit={(val) => playerCoordinator.seek(val)}
+                />
+              </div>
 
-            <div className="mt-4 flex items-center justify-center gap-3">
-              <IconButton
-                icon={Shuffle}
-                label="Toggle shuffle"
-                variant={shuffle ? 'secondary' : 'ghost'}
-                onClick={() => audioPlaybackService.toggleShuffle()}
-              />
-              <IconButton
-                icon={SkipBack}
-                label="Previous track"
-                variant="outline"
-                onClick={() => void audioPlaybackService.previousTrack()}
-              />
-              <Button
-                size="lg"
-                aria-label={isPlaying ? t.player.pause : t.player.play}
-                onClick={() => void playerCoordinator.togglePlayback()}
-                className="h-10 px-6"
-              >
-                {isPlaying ? (
-                  <Pause className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Play className="h-4 w-4" aria-hidden="true" />
+              <div className="mt-4 flex items-center justify-center gap-2 sm:gap-3">
+                <IconButton
+                  icon={Shuffle}
+                  label="Toggle shuffle"
+                  variant={shuffle ? 'secondary' : 'ghost'}
+                  onClick={() => audioPlaybackService.toggleShuffle()}
+                />
+                <IconButton
+                  icon={SkipBack}
+                  label="Previous track"
+                  variant="outline"
+                  onClick={() => void audioPlaybackService.previousTrack()}
+                />
+                <Button
+                  size="lg"
+                  aria-label={isPlaying ? t.player.pause : t.player.play}
+                  onClick={() => void playerCoordinator.togglePlayback()}
+                  className="h-10 px-5 sm:px-6"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{isPlaying ? t.player.pause : t.player.play}</span>
+                </Button>
+                <IconButton
+                  icon={SkipForward}
+                  label="Next track"
+                  variant="outline"
+                  onClick={() => void audioPlaybackService.nextTrack()}
+                />
+                <IconButton
+                  icon={RepeatIcon}
+                  label={`Repeat mode: ${repeat}`}
+                  variant={repeat !== 'off' ? 'secondary' : 'ghost'}
+                  onClick={() => audioPlaybackService.cycleRepeat()}
+                />
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                {capabilities.sleepTimer && (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button size="xs" variant={sleepTimerEndsAt ? 'secondary' : 'outline'}>
+                        <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{sleepTimerEndsAt ? t.player.sleepTimerActive : t.player.sleepTimer}</span>
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-48 p-2 z-[80]">
+                      <p className="mb-1.5 px-1 text-[11px] font-medium text-muted-foreground">
+                        Stop playback after
+                      </p>
+                      <div className="grid grid-cols-2 gap-1">
+                        {[15, 30, 45, 60].map((mins) => (
+                          <Button
+                            key={mins}
+                            size="xs"
+                            variant="outline"
+                            onClick={() => audioPlaybackService.setSleepTimer(mins)}
+                          >
+                            {mins} min
+                          </Button>
+                        ))}
+                        {sleepTimerEndsAt && (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            className="col-span-2"
+                            onClick={() => audioPlaybackService.setSleepTimer(null)}
+                          >
+                            Turn off timer
+                          </Button>
+                        )}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 )}
-                <span>{isPlaying ? t.player.pause : t.player.play}</span>
-              </Button>
-              <IconButton
-                icon={SkipForward}
-                label="Next track"
-                variant="outline"
-                onClick={() => void audioPlaybackService.nextTrack()}
-              />
-              <IconButton
-                icon={RepeatIcon}
-                label={`Repeat mode: ${repeat}`}
-                variant={repeat !== 'off' ? 'secondary' : 'ghost'}
-                onClick={() => audioPlaybackService.cycleRepeat()}
-              />
-            </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-              {capabilities.sleepTimer && (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button size="xs" variant={sleepTimerEndsAt ? 'secondary' : 'outline'}>
-                      <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{sleepTimerEndsAt ? t.player.sleepTimerActive : t.player.sleepTimer}</span>
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-48 p-2">
-                    <p className="mb-1.5 px-1 text-[11px] font-medium text-muted-foreground">
-                      Stop playback after
-                    </p>
-                    <div className="grid grid-cols-2 gap-1">
-                      {[15, 30, 45, 60].map((mins) => (
-                        <Button
-                          key={mins}
-                          size="xs"
-                          variant="outline"
-                          onClick={() => audioPlaybackService.setSleepTimer(mins)}
-                        >
-                          {mins} min
-                        </Button>
-                      ))}
-                      {sleepTimerEndsAt && (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          className="col-span-2"
-                          onClick={() => audioPlaybackService.setSleepTimer(null)}
-                        >
-                          Turn off timer
-                        </Button>
-                      )}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              )}
-
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => {
-                  setFullPlayerOpen(false);
-                  setQueueSheetOpen(true);
-                }}
-              >
-                <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.player.queue} ({queueIds.length})</span>
-              </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onClick={() => {
+                    setFullPlayerOpen(false);
+                    setQueueSheetOpen(true);
+                  }}
+                >
+                  <ListMusic className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.player.queue} ({queueIds.length})</span>
+                </Button>
+              </div>
             </div>
           </DialogContent>
         </Dialog>

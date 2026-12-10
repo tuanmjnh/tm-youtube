@@ -210,7 +210,7 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
 
   return (
     <section className="space-y-4" aria-label={video?.title ?? t.youtube.moreVideos}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={close} aria-label={t.youtube.closeTheater}>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -295,8 +295,8 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-8 space-y-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 2xl:gap-6">
+        <div className="lg:col-span-7 xl:col-span-8 space-y-3 min-w-0">
           {video?.embeddable === false && (
             <Card>
               <CardContent className="flex flex-col items-start gap-3 p-4 text-xs text-muted-foreground">
@@ -316,7 +316,7 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
           )}
 
           <div className="rounded-[12px] border border-border bg-card p-4 space-y-2">
-            <h1 className="text-base md:text-lg font-semibold text-foreground">
+            <h1 className="text-base md:text-lg font-semibold text-foreground break-words">
               {video?.title || `YouTube Video (${videoId})`}
             </h1>
             <p className="text-xs text-muted-foreground">
@@ -324,19 +324,19 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
               {duration && ` · ${duration}`}
             </p>
             {video?.description && (
-              <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground pt-1">
+              <p className="whitespace-pre-line break-words text-xs leading-relaxed text-muted-foreground pt-1">
                 {video.description}
               </p>
             )}
           </div>
         </div>
 
-        <div className="lg:col-span-4 space-y-2.5">
+        <div className="lg:col-span-5 xl:col-span-4 space-y-2.5 min-w-0">
           <h2 className="text-sm font-semibold text-foreground">{t.youtube.moreVideos}</h2>
           {relatedItems.length === 0 ? (
             <EmptyState icon={Youtube} title={t.youtube.emptyTitle} description={t.youtube.emptyDesc} />
           ) : (
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
               {relatedItems.map((item) => (
                 <YouTubeVideoRow key={item.videoId} video={item} />
               ))}

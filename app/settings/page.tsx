@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const { t } = useT();
 
   return (
-    <div className="space-y-4 max-w-4xl">
+    <div className="space-y-5">
       <div>
         <h1 className="text-xl md:text-2xl font-semibold tracking-tight text-foreground">
           {t.settings.title}
@@ -25,8 +25,8 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-        <Card className="md:col-span-7">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-start">
+        <Card className="lg:col-span-6 xl:col-span-5">
           <CardHeader>
             <CardTitle>{t.settings.quickSettingsTitle}</CardTitle>
             <CardDescription>{t.settings.quickSettingsDesc}</CardDescription>
@@ -36,59 +36,59 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <div className="md:col-span-5 space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t.settings.pwaTitle}</CardTitle>
-              <CardDescription>{t.settings.pwaDesc}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {isInstalled
-                    ? t.settings.pwaStandalone
-                    : isInstallable
-                      ? t.settings.pwaReady
-                      : t.settings.pwaManual}
-                </span>
-              </div>
-              <PWAInstallButton />
-            </CardContent>
-          </Card>
+        <GoogleAccountCard className="lg:col-span-6 xl:col-span-7" />
+      </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t.settings.storageTitle}</CardTitle>
-              <CardDescription>{t.settings.storageDesc}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button size="sm" variant="outline" asChild>
-                <Link href="/settings/storage">
-                  <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t.settings.manageStorage}</span>
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Card className="flex flex-col justify-between">
+          <CardHeader>
+            <CardTitle>{t.settings.pwaTitle}</CardTitle>
+            <CardDescription>{t.settings.pwaDesc}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
+              <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isInstalled
+                  ? t.settings.pwaStandalone
+                  : isInstallable
+                    ? t.settings.pwaReady
+                    : t.settings.pwaManual}
+              </span>
+            </div>
+            <PWAInstallButton />
+          </CardContent>
+        </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>{t.settings.providersTitle}</CardTitle>
-              <CardDescription>{t.settings.providersDesc}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button size="sm" variant="outline" asChild>
-                <Link href="/settings/providers">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t.settings.viewProviders}</span>
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+        <Card className="flex flex-col justify-between">
+          <CardHeader>
+            <CardTitle>{t.settings.storageTitle}</CardTitle>
+            <CardDescription>{t.settings.storageDesc}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/settings/storage">
+                <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.settings.manageStorage}</span>
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
 
-        <GoogleAccountCard />
+        <Card className="flex flex-col justify-between sm:col-span-2 lg:col-span-1">
+          <CardHeader>
+            <CardTitle>{t.settings.providersTitle}</CardTitle>
+            <CardDescription>{t.settings.providersDesc}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/settings/providers">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.settings.viewProviders}</span>
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

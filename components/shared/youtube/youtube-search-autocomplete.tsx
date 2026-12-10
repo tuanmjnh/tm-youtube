@@ -214,7 +214,7 @@ export function YouTubeSearchAutocomplete({
             setOpen(true);
           }}
           aria-label="Clear search"
-          className="absolute right-2 top-2 rounded-[4px] p-0.5 text-muted-foreground hover:text-foreground"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-[4px] p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -225,7 +225,7 @@ export function YouTubeSearchAutocomplete({
           id={`${inputId}-listbox`}
           role="listbox"
           aria-label={t.youtube.searchPlaceholder}
-          className="absolute left-0 right-0 top-full z-40 mt-1 max-h-[70vh] overflow-y-auto rounded-[10px] border border-border bg-card p-1.5 shadow-lg"
+          className="absolute left-0 right-0 top-full z-40 mt-1 max-h-[min(60dvh,440px)] overflow-y-auto rounded-[10px] border border-border bg-card p-1.5 shadow-lg"
         >
           {queryItem && (
             <div className="mb-1">

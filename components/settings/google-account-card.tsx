@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { cn } from '@/lib/utils';
 import { getGoogleAuthRuntimeConfig } from '@/modules/google/auth/firebaseClient';
 import { useGoogleAccountStore } from '@/stores/google-account-store';
 import { useT } from '@/stores/preferences-store';
@@ -356,10 +357,10 @@ export function GoogleAccountPanel() {
   );
 }
 
-export function GoogleAccountCard() {
+export function GoogleAccountCard({ className }: { className?: string }) {
   const { t } = useT();
   return (
-    <Card className="md:col-span-12">
+    <Card className={cn('md:col-span-12', className)}>
       <CardHeader>
         <CardTitle>{t.google.settingsCardTitle}</CardTitle>
         <CardDescription>{t.google.settingsCardDesc}</CardDescription>
