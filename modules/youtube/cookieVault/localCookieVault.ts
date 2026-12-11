@@ -346,5 +346,4 @@ export function __resetCookieVaultForTest(): void {
   sessionMeta = null;
   sessionUpdatedAt = null;
   revision = 0;
-  listeners.clear();
 }
