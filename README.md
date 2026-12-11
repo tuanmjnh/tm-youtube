@@ -56,7 +56,7 @@ Copy `.env.example` to `.env.local` and configure optional variables:
 
 - `/` is the YouTube surface: a regional popular feed, category chips, autocomplete with local recent searches, paginated search (`/?q=…`), saved links and continue-watching. The separate `/youtube` discovery route is gone.
 - **Watch** opens `/youtube/watch/[videoId]` in the official IFrame player.
-- **Listen** runs entirely in the browser: `@project516/yt-dlp-wasm` extracts an audio-only stream, the bytes go to OPFS and become a local `trk_yt_<videoId>` track played by the global player. A second Listen replays from OPFS without extracting again. Needs JSPI (Chrome 137+, Firefox 153+, Safari 27+); the ~43 MB engine downloads on first use.
+- **Listen** uses `@project516/yt-dlp-wasm` in the browser to resolve an audio-only stream URL, then hands that source to the unified player. Progressive audio streams directly; HLS audio uses the dedicated HLS audio adapter. It does not save the media bytes to OPFS or create a download job. Needs JSPI (Chrome 137+, Firefox 153+, Safari 27+); the ~43 MB engine downloads on first use.
 - `/music` and `/music/podcasts` were removed; the Library (`/library`) holds audio, playlists and history. See `docs/decisions/003-youtube-client-side-listening.md`.
 - `/downloads` accepts 1000+ other sites: yt-dlp runs in the tab (Pyodide + ffmpeg.wasm in a Worker, needs JSPI) and writes straight into OPFS. The server routes `/api/downloader/{inspect,fetch}` are the fallback for browsers without JSPI; the in-tab engine reaches the network through `/api/ytdlp-proxy` (same-origin, SSRF-guarded) or a Cloudflare Worker you host. YouTube links stay out of this queue.
 
@@ -66,9 +66,9 @@ Copy `.env.example` to `.env.local` and configure optional variables:
 
 Optional, to keep proxying off this server: set `NEXT_PUBLIC_YTDLP_PROXY_URL` (and `NEXT_PUBLIC_YTDLP_PROXY_KEY` if the proxy requires it). The key is public - it ships in the page - so only use a rotateable value.
 
-On a hosted deployment the proxy's IP is a datacenter IP and YouTube answers "Sign in to confirm you're not a bot". Fix it by setting `YOUTUBE_COOKIES` to a Netscape `cookies.txt` exported from a signed-in YouTube session (or `YOUTUBE_COOKIES_B64` with the same text base64-encoded). The server-side extractor reads the env directly; the in-browser engine fetches it once from `/api/ytdlp-cookies` and passes it to yt-dlp as `cookiefile`, so nothing else needs changing. Cookies expire after weeks to months - re-export when the error returns.
+YouTube may challenge extraction requests from cloud/datacenter proxy IPs with "Sign in to confirm you're not a bot". The in-browser engine makes upstream requests through its configured CORS proxy, so the upstream service sees that proxy's IP. The `yt-dlp-wasm` project documents that YouTube often refuses Cloudflare Worker/datacenter IPs and recommends a trusted proxy hosted on a home network for this specific limitation. This is not guaranteed to remove every YouTube challenge.
 
-> Those cookies are readable by anything that can load the app. Only enable this on a private deployment (Vercel Deployment Protection, a password, or a personal domain). A residential proxy (`NEXT_PUBLIC_YTDLP_PROXY_URL`) is the alternative that keeps credentials off the client.
+TM-Youtube deliberately does **not** distribute a shared Google session cookie jar to browsers. Do not add `YOUTUBE_COOKIES`, `YOUTUBE_COOKIES_B64`, a cookie-export endpoint, or automated session-renewal jobs. A CORS proxy access key compiled into `NEXT_PUBLIC_*` is visible to visitors and is not a secret; enforce access control at the proxy itself. When YouTube challenges a request, show the official-player fallback instead of attempting to bypass the challenge.
 
 ## Deployment & CI/CD
 

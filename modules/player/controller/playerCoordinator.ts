@@ -31,6 +31,8 @@ export interface PlayerCoordinator {
   stopPlayback(options?: { clearSession?: boolean }): void;
   togglePlayback(): Promise<void>;
   getActiveAdapter(): PlaybackAdapter | null;
+  /** Monotonic revision changed whenever a source is selected or playback is stopped. */
+  getGeneration(): number;
   snapshot(): PlayerStoreState;
 }
 
@@ -382,6 +384,10 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
 
     getActiveAdapter() {
       return active?.adapter ?? null;
+    },
+
+    getGeneration() {
+      return generation;
     },
 
     snapshot() {

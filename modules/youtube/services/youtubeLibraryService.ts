@@ -12,6 +12,19 @@ const RECENT_SEARCHES_KEY = 'tm_youtube_recent_searches';
 const MAX_HISTORY = 30;
 const DEFAULT_LIMIT = 8;
 
+let listenRequestSequence = 0;
+
+function assertListenRequestIsCurrent(requestId: number, coordinatorGeneration: number): void {
+  if (
+    requestId !== listenRequestSequence ||
+    playerCoordinator.getGeneration() !== coordinatorGeneration
+  ) {
+    const error = new Error('This Listen request was replaced by a newer playback action.');
+    error.name = 'AbortError';
+    throw error;
+  }
+}
+
 function readRecentSearches(): string[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -150,16 +163,26 @@ export async function listenToYouTubeVideo(
     throw new Error('This browser cannot extract audio in-page (JSPI is required).');
   }
 
+  // A new Listen action owns playback immediately, not only after extraction completes.
+  // stopPlayback also bumps the coordinator generation, invalidating any older pending action.
+  const requestId = ++listenRequestSequence;
+  playerCoordinator.stopPlayback();
+  const coordinatorGeneration = playerCoordinator.getGeneration();
+
   const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
 
   onStage?.('extract');
   const descriptor = await extractMediaInBrowser(videoUrl);
+  assertListenRequestIsCurrent(requestId, coordinatorGeneration);
+
   const bestAudio = pickBestAudioFormat(descriptor.formats);
   if (!bestAudio?.directUrl) {
     throw new Error('No direct audio stream is available for this video.');
   }
 
+  assertListenRequestIsCurrent(requestId, coordinatorGeneration);
   onStage?.('stream');
+
   const isHls =
     bestAudio.protocol?.toLowerCase().includes('m3u8') ||
     bestAudio.directUrl.toLowerCase().includes('.m3u8');
@@ -179,6 +202,8 @@ export async function listenToYouTubeVideo(
     createdAt: Date.now(),
   };
 
+  // Check once more immediately before handing the source to the coordinator.
+  assertListenRequestIsCurrent(requestId, coordinatorGeneration);
   await playerCoordinator.selectTrack(track, [track], {
     autoplay: true,
     origin: 'user-action',
