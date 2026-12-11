@@ -289,6 +289,28 @@ export interface GoogleDataCacheMetadataRecord {
   lastErrorCode?: string;
 }
 
+/** Encrypted, opt-in YouTube cookie jar. Never contains plaintext cookie text. */
+export interface LocalCookieVaultRecord {
+  id: string;
+  format: 'netscape';
+  encryption: 'AES-GCM';
+  ciphertext: ArrayBuffer;
+  iv: Uint8Array;
+  protectionMode: 'device-key';
+  createdAt: number;
+  updatedAt: number;
+  importedRowCount: number;
+  relevantDomainCount: number;
+  expiredRowCount: number;
+  vaultRevision: number;
+}
+
+/** Non-extractable AES-GCM key; structured-cloned into IndexedDB by the browser. */
+export interface LocalCookieVaultKeyRecord {
+  id: string;
+  key: CryptoKey;
+}
+
 class MediaDatabase extends Dexie {
   tracks!: Table<TrackRecord, string>;
   playlists!: Table<PlaylistRecord, string>;
@@ -309,6 +331,8 @@ class MediaDatabase extends Dexie {
   googleYouTubePlaylists!: Table<LocalYouTubePlaylistRecord, string>;
   googleYouTubePlaylistItems!: Table<LocalYouTubePlaylistItemRecord, string>;
   googleDataCacheMeta!: Table<GoogleDataCacheMetadataRecord, string>;
+  localCookieVault!: Table<LocalCookieVaultRecord, string>;
+  localCookieVaultKeys!: Table<LocalCookieVaultKeyRecord, string>;
 
   constructor() {
     super('tm_youtube_media_db');
@@ -350,6 +374,12 @@ class MediaDatabase extends Dexie {
       googleYouTubePlaylistItems:
         'id, [googleAccountSub+playlistId], [googleAccountSub+playlistId+position], googleAccountSub, playlistId, videoId, fetchedAt',
       googleDataCacheMeta: 'id, googleAccountSub, [googleAccountSub+resourceType], expiresAt',
+    });
+
+    // Encrypted cookie vault lives in its own tables so it can be deleted independently.
+    this.version(6).stores({
+      localCookieVault: 'id, updatedAt',
+      localCookieVaultKeys: 'id',
     });
   }
 }
