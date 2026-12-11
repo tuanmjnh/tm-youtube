@@ -263,6 +263,13 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
+/* Bottom sheet: keeps the dialog's 1rem gutters, only adds safe-area room. */
+.sheet-safe {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;

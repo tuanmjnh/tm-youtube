@@ -113,6 +113,24 @@ function proxyUrl(): string {
   return new URL(CORS_PROXY ?? '/api/ytdlp-proxy', location.href).href;
 }
 
+/**
+ * YouTube blocks datacenter IPs with the bot check; the operator's cookies fix that only if
+ * yt-dlp itself holds them as `cookiefile`, so the server hands them over here.
+ */
+async function loadCookies(): Promise<string | undefined> {
+  try {
+    const response = await fetch('/api/ytdlp-cookies', {
+      headers: CORS_PROXY_KEY ? { 'X-Ytdlp-Key': CORS_PROXY_KEY } : undefined,
+      cache: 'no-store',
+    });
+    if (response.status !== 200) return undefined;
+    const { cookies } = (await response.json()) as { cookies?: string };
+    return cookies || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function getHandle(): Promise<BrowserYtDlp> {
   if (!hasJspiBrowserApis()) {
     return Promise.reject(new Error('CLIENT_ENGINE_UNSUPPORTED: Browser lacks WebAssembly JSPI support.'));
@@ -123,12 +141,16 @@ function getHandle(): Promise<BrowserYtDlp> {
     notifyEngineStatus();
 
     handlePromise = (async () => {
-      const { createYtDlp } = (await import(
-        /* webpackIgnore: true */ /* turbopackIgnore: true */ ENGINE_URL
-      )) as typeof import('@project516/yt-dlp-wasm');
+      const [{ createYtDlp }, cookies] = await Promise.all([
+        import(/* webpackIgnore: true */ /* turbopackIgnore: true */ ENGINE_URL) as Promise<
+          typeof import('@project516/yt-dlp-wasm')
+        >,
+        loadCookies(),
+      ]);
       const instance = (await createYtDlp({
         corsProxy: proxyUrl(),
         corsProxyKey: CORS_PROXY_KEY,
+        cookies,
         pyodideIndexURL: PYODIDE_URL,
         ffmpegCoreURL: FFMPEG_CORE_URL,
         wheelURL: WHEEL_URL,

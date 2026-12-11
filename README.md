@@ -64,7 +64,11 @@ Copy `.env.example` to `.env.local` and configure optional variables:
 
 `pnpm install` runs `scripts/sync-ytdlp-vendor.mjs`, which copies the yt-dlp-wasm browser runtime into `public/vendor/` (git-ignored). Re-run it with `pnpm sync:ytdlp` after upgrading the package.
 
-Optional, to keep proxying off this server: set `NEXT_PUBLIC_YTDLP_PROXY_URL` (and `NEXT_PUBLIC_YTDLP_PROXY_KEY` if the proxy requires it). The key is public — it ships in the page — so only use a rotateable value.
+Optional, to keep proxying off this server: set `NEXT_PUBLIC_YTDLP_PROXY_URL` (and `NEXT_PUBLIC_YTDLP_PROXY_KEY` if the proxy requires it). The key is public - it ships in the page - so only use a rotateable value.
+
+On a hosted deployment the proxy's IP is a datacenter IP and YouTube answers "Sign in to confirm you're not a bot". Fix it by setting `YOUTUBE_COOKIES` to a Netscape `cookies.txt` exported from a signed-in YouTube session (or `YOUTUBE_COOKIES_B64` with the same text base64-encoded). The server-side extractor reads the env directly; the in-browser engine fetches it once from `/api/ytdlp-cookies` and passes it to yt-dlp as `cookiefile`, so nothing else needs changing. Cookies expire after weeks to months - re-export when the error returns.
+
+> Those cookies are readable by anything that can load the app. Only enable this on a private deployment (Vercel Deployment Protection, a password, or a personal domain). A residential proxy (`NEXT_PUBLIC_YTDLP_PROXY_URL`) is the alternative that keeps credentials off the client.
 
 ## Deployment & CI/CD
 

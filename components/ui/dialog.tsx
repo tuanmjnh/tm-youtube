@@ -36,7 +36,7 @@ export const DialogContent = React.forwardRef<
     side === 'right'
       ? 'fixed inset-y-0 right-0 z-[70] flex h-full w-full max-w-md sm:max-w-md flex-col border-l border-border bg-card shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right'
       : side === 'bottom'
-        ? 'fixed inset-x-0 bottom-0 z-[70] flex max-h-[88dvh] w-full flex-col rounded-t-[18px] border-t border-border bg-card shadow-xl mobile-dock-safe data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom'
+        ? 'fixed inset-x-0 bottom-0 z-[70] flex max-h-[88dvh] w-full flex-col rounded-t-[18px] border-t border-border bg-card shadow-xl sheet-safe data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom'
         : 'fixed left-1/2 top-1/2 z-[70] flex max-h-[88dvh] w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col rounded-[12px] border border-border bg-card shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95';
 
   return (

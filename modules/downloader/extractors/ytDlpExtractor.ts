@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { MediaSourceDescriptor } from '../domain/types';
+import { readCookiesFromEnv } from '@/lib/ytdlpCookies';
 import {
   buildYtDlpDescriptor,
   YTDLP_EXTRACT_OPTIONS,
@@ -28,7 +29,7 @@ export function getYtDlpHandle(): Promise<YtDlpHandle> {
   if (!handlePromise) {
     handlePromise = (async () => {
       const { createYtDlp } = await import('@project516/yt-dlp-wasm');
-      return (await createYtDlp()) as unknown as YtDlpHandle;
+      return (await createYtDlp({ cookies: readCookiesFromEnv() })) as unknown as YtDlpHandle;
     })();
     handlePromise.catch(() => {
       handlePromise = null;
