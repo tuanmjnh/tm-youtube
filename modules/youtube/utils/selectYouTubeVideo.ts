@@ -38,6 +38,8 @@ export function triggerYouTubeVideoSelection(
   );
 }
 
+let activeListenToastId: string | number | null = null;
+
 export interface ListenToastMessages {
   preparing: string;
   downloading: string;
@@ -48,20 +50,39 @@ export async function triggerYouTubeListen(
   video: YouTubeVideoItem,
   messages: ListenToastMessages
 ): Promise<boolean> {
+  if (activeListenToastId !== null) {
+    toast.dismiss(activeListenToastId);
+  }
+
   const toastId = toast.loading(messages.preparing);
+  activeListenToastId = toastId;
+
   try {
     await listenToYouTubeVideo(video, (stage) => {
+      if (activeListenToastId !== toastId) return;
       toast.loading(stage === 'extract' ? messages.preparing : messages.downloading, {
         id: toastId,
       });
     });
+
+    if (activeListenToastId !== toastId) return false;
     toast.dismiss(toastId);
+    activeListenToastId = null;
     return true;
   } catch (err) {
+    // A newer Listen or another player action superseded this request; do not show a stale error.
+    if (activeListenToastId !== toastId) return false;
+    if (err instanceof Error && err.name === 'AbortError') {
+      toast.dismiss(toastId);
+      activeListenToastId = null;
+      return false;
+    }
+
     toast.error(messages.error, {
       id: toastId,
       description: err instanceof Error ? err.message : undefined,
     });
+    activeListenToastId = null;
     return false;
   }
 }
