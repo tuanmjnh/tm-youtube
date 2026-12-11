@@ -40,10 +40,17 @@ import { CommandPalette } from "@/components/shared/command-palette";
 import { SettingsSlideover } from "@/components/shared/settings-slideover";
 import { AccountModal } from "@/components/shared/account-modal";
 import { GlobalAudioPlayer } from "@/components/media/global-audio-player";
+import { StandaloneVideoModal } from "@/modules/video/components/standalone-video-modal";
 import { PlayerHost } from "@/components/player/player-host";
 import { useGoogleAccountStore } from "@/stores/google-account-store";
 import { usePreferencesStore, useT } from "@/stores/preferences-store";
 import { useUiStore } from "@/stores/ui-store";
+
+function VideoModalHost() {
+  const target = useUiStore((s) => s.videoModalTarget);
+  const closeVideoModal = useUiStore((s) => s.closeVideoModal);
+  return <StandaloneVideoModal target={target} onClose={closeVideoModal} />;
+}
 
 function isRouteActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -531,6 +538,7 @@ export function AppShell({
 
       {/* Persistent Music Mini-Player (Independent of YouTube) */}
       <GlobalAudioPlayer />
+      <VideoModalHost />
 
       {/* Mobile Bottom Navigation */}
       <nav

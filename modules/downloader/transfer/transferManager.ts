@@ -30,11 +30,49 @@ export interface ActiveTransferMetrics {
 }
 
 const activeControllers = new Map<string, AbortController>();
+// Jobs handed to a transfer but not yet registered in activeControllers.
+const starting = new Set<string>();
 const activeMetrics = new Map<string, ActiveTransferMetrics>();
 const listeners = new Set<() => void>();
 
 let wakeLockSentinel: WakeLockSentinel | null = null;
 let wakeLockPreferred = false;
+
+const MAX_CONCURRENT_STORAGE_KEY = 'tm-youtube-download-concurrency';
+const DEFAULT_MAX_CONCURRENT = 3;
+
+function readStoredConcurrency(): number {
+  if (typeof window === 'undefined') return DEFAULT_MAX_CONCURRENT;
+  try {
+    const stored = Number(window.localStorage.getItem(MAX_CONCURRENT_STORAGE_KEY));
+    return Number.isFinite(stored) && stored >= 1
+      ? Math.min(10, Math.floor(stored))
+      : DEFAULT_MAX_CONCURRENT;
+  } catch {
+    return DEFAULT_MAX_CONCURRENT;
+  }
+}
+
+let maxConcurrent = readStoredConcurrency();
+
+/** How many transfers the queue may run at once (1–10). */
+export function getMaxConcurrentDownloads(): number {
+  return maxConcurrent;
+}
+
+export function setMaxConcurrentDownloads(value: number): void {
+  const next = Math.floor(Number(value));
+  maxConcurrent = Number.isFinite(next)
+    ? Math.min(10, Math.max(1, next))
+    : DEFAULT_MAX_CONCURRENT;
+  try {
+    window.localStorage.setItem(MAX_CONCURRENT_STORAGE_KEY, String(maxConcurrent));
+  } catch {
+    // Storage may be unavailable in private mode; the in-memory value still applies.
+  }
+  emitChange();
+  void pumpQueue();
+}
 
 function emitChange() {
   for (const listener of listeners) {
@@ -424,6 +462,7 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
     }
     await releaseWakeLockIfIdle();
     emitChange();
+    void pumpQueue();
   }
 
   // Started after cleanup so this job id owns exactly one active controller.
@@ -667,6 +706,7 @@ async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: stri
     }
     await releaseWakeLockIfIdle();
     emitChange();
+    void pumpQueue();
   }
 }
 
@@ -738,11 +778,35 @@ async function finalizeJob(
   }
 }
 
-export async function startDownload(jobId: string, segmentUrls?: string[]): Promise<void> {
+/**
+ * Starts queued jobs up to the concurrency limit. Safe to call repeatedly: a job whose
+ * controller is already registered is skipped, so two quick calls cannot double-start it.
+ */
+async function pumpQueue(): Promise<void> {
+  try {
+    const queued = (await db.downloadJobs.where('status').equals('queued').toArray()).sort(
+      (a, b) => a.createdAt - b.createdAt
+    );
+    for (const job of queued) {
+      if (activeControllers.size + starting.size >= maxConcurrent) break;
+      if (activeControllers.has(job.id) || starting.has(job.id)) continue;
+      // Reserve the slot before the async attach registers its controller, so two
+      // pumps in the same tick cannot start more jobs than the limit.
+      starting.add(job.id);
+      void runProgressiveTransfer(job, job.resumeData?.segmentUrls).finally(() => {
+        starting.delete(job.id);
+      });
+    }
+  } catch {
+    // IndexedDB unavailable: queued jobs stay queued and retry when the user presses resume.
+  }
+}
+
+export async function startDownload(jobId: string): Promise<void> {
   const job = await db.downloadJobs.get(jobId);
   if (!job) return;
   if (activeControllers.has(jobId)) return;
-  void runProgressiveTransfer(job, segmentUrls);
+  await pumpQueue();
 }
 
 export async function pauseDownload(jobId: string): Promise<void> {
@@ -781,7 +845,7 @@ export async function retryDownload(jobId: string): Promise<void> {
     updatedAt: Date.now(),
   });
   emitChange();
-  void runProgressiveTransfer(job, job.resumeData?.segmentUrls);
+  void startDownload(jobId);
 }
 
 export async function exportDownloadToDevice(jobId: string): Promise<'saved-picker' | 'downloaded-blob' | 'not-found'> {

@@ -337,6 +337,13 @@ export interface TranslationDictionary {
     urlPlaceholder: string;
     inspectBtn: string;
     inspectingBtn: string;
+    batchModeLabel: string;
+    batchModeVideo: string;
+    batchModeAudio: string;
+    concurrencyLabel: string;
+    queueAllBtn: string;
+    queueingBtn: string;
+    batchEmpty: string;
     startOpfsDownload: string;
     queueTitle: string;
     queueDesc: string;
@@ -863,6 +870,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       urlPlaceholder: "https://example.com/episode.mp3 or a direct .m3u8 / .xml URL",
       inspectBtn: "Inspect URL",
       inspectingBtn: "Inspecting...",
+      batchModeLabel: "Format for all links",
+      batchModeVideo: "Video best",
+      batchModeAudio: "Audio best",
+      concurrencyLabel: "Parallel downloads",
+      queueAllBtn: "Inspect & queue all",
+      queueingBtn: "Inspecting & queueing...",
+      batchEmpty: "Add at least one URL.",
       startOpfsDownload: "Start OPFS Download",
       queueTitle: "Transfer Queue",
       queueDesc:
@@ -1408,6 +1422,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       urlPlaceholder: "https://example.com/episode.mp3 hoặc URL .m3u8 / .xml trực tiếp",
       inspectBtn: "Kiểm tra URL",
       inspectingBtn: "Đang kiểm tra...",
+      batchModeLabel: "Định dạng cho tất cả link",
+      batchModeVideo: "Video tốt nhất",
+      batchModeAudio: "Âm thanh tốt nhất",
+      concurrencyLabel: "Tải song song",
+      queueAllBtn: "Kiểm tra & xếp hàng",
+      queueingBtn: "Đang kiểm tra & xếp hàng...",
+      batchEmpty: "Hãy nhập ít nhất một URL.",
       startOpfsDownload: "Tải vào OPFS",
       queueTitle: "Hàng đợi truyền tải",
       queueDesc:

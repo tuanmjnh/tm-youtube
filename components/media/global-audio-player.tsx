@@ -319,12 +319,26 @@ export function GlobalAudioPlayer() {
 
             <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1">
               <div className="flex flex-col items-center text-center">
-                <Artwork
-                  src={activeAudioTrack.artworkUrl}
-                  alt={activeAudioTrack.title}
-                  kind={activeAudioTrack.sourceType === 'podcast' ? 'podcast' : 'audio'}
-                  className="h-40 w-40 sm:h-52 sm:w-52 rounded-[14px] shadow-md"
-                />
+                {/* Audio has no video frame; the animated bars show playback state instead. */}
+                <div
+                  className="flex h-40 w-40 items-center justify-center rounded-[14px] bg-gradient-to-br from-primary/25 via-primary/10 to-transparent shadow-md sm:h-52 sm:w-52"
+                  role="img"
+                  aria-label={activeAudioTrack.title}
+                >
+                  <div className="flex h-16 items-end gap-1.5 sm:h-20">
+                    {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                      <span
+                        key={i}
+                        className={`w-2 rounded-full bg-primary/80 ${isPlaying ? 'animate-bounce' : ''}`}
+                        style={{
+                          height: isPlaying ? `${28 + (i % 4) * 12}px` : `${12 + (i % 3) * 6}px`,
+                          animationDelay: `${i * 90}ms`,
+                          animationDuration: '900ms',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
                 <h2 className="mt-4 max-w-full truncate text-base font-semibold text-foreground">
                   {activeAudioTrack.title}
                 </h2>

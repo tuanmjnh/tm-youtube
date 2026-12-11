@@ -48,6 +48,7 @@ import {
 } from '@/modules/youtube/utils/selectYouTubeVideo';
 import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
 import { useT } from '@/stores/preferences-store';
+import { useUiStore } from '@/stores/ui-store';
 
 function extractYouTubeVideoId(trackId: string): string | null {
   return trackId.startsWith('trk_yt_') ? trackId.slice('trk_yt_'.length) : null;
@@ -81,6 +82,8 @@ function buildAudioTrackFromVideoJob(file: DownloadJobRecord): TrackRecord {
 
 export default function LibraryPage() {
   const { t } = useT();
+  const openVideoModal = useUiStore((s) => s.openVideoModal);
+  const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
   const [search, setSearch] = React.useState('');
   const [tracks, setTracks] = React.useState<TrackRecord[]>([]);
   const [files, setFiles] = React.useState<DownloadJobRecord[]>([]);
@@ -266,19 +269,12 @@ export default function LibraryPage() {
                               title={t.youtube.watchWithVideo}
                               aria-label={`${t.youtube.watchWithVideo}: ${track.title}`}
                               onClick={() =>
-                                void playerCoordinator.selectSource(
-                                  {
-                                    kind: 'video',
-                                    id: `opfs_vid_${matchingVideoJob.id}`,
-                                    target: {
-                                      title: matchingVideoJob.sourceTitle || matchingVideoJob.outputName,
-                                      opfsKey: matchingVideoJob.opfsKey,
-                                      isHls: false,
-                                      mimeType: matchingVideoJob.outputMimeType,
-                                    },
-                                  },
-                                  { autoplay: true, origin: 'user-action' }
-                                )
+                                openVideoModal({
+                                  title: matchingVideoJob.sourceTitle || matchingVideoJob.outputName,
+                                  opfsKey: matchingVideoJob.opfsKey,
+                                  isHls: false,
+                                  mimeType: matchingVideoJob.outputMimeType,
+                                })
                               }
                             >
                               <Play className="h-3 w-3" aria-hidden="true" />
@@ -290,12 +286,13 @@ export default function LibraryPage() {
                             variant={ytVideoPayload || matchingVideoJob ? 'outline' : 'default'}
                             title={t.youtube.listenAudioOnly}
                             aria-label={`${t.youtube.listenAudioOnly}: ${track.title}`}
-                            onClick={() =>
+                            onClick={() => {
                               void playerCoordinator.selectTrack(track, tracks, {
                                 autoplay: true,
                                 origin: 'user-action',
-                              })
-                            }
+                              });
+                              setFullPlayerOpen(true);
+                            }}
                           >
                             <Headphones className="h-3 w-3" aria-hidden="true" />
                             <span>{t.youtube.listen}</span>
@@ -349,19 +346,12 @@ export default function LibraryPage() {
                                 title={t.youtube.watchWithVideo}
                                 aria-label={`${t.youtube.watchWithVideo}: ${file.sourceTitle || file.outputName}`}
                                 onClick={() =>
-                                  void playerCoordinator.selectSource(
-                                    {
-                                      kind: 'video',
-                                      id: `opfs_vid_${file.id}`,
-                                      target: {
-                                        title: file.sourceTitle || file.outputName,
-                                        opfsKey: file.opfsKey,
-                                        isHls: false,
-                                        mimeType: file.outputMimeType,
-                                      },
-                                    },
-                                    { autoplay: true, origin: 'user-action' }
-                                  )
+                                  openVideoModal({
+                                    title: file.sourceTitle || file.outputName,
+                                    opfsKey: file.opfsKey,
+                                    isHls: false,
+                                    mimeType: file.outputMimeType,
+                                  })
                                 }
                               >
                                 <Play className="h-3 w-3" aria-hidden="true" />
@@ -378,6 +368,7 @@ export default function LibraryPage() {
                                     autoplay: true,
                                     origin: 'user-action',
                                   });
+                                  setFullPlayerOpen(true);
                                 }}
                               >
                                 <Headphones className="h-3 w-3" aria-hidden="true" />
@@ -397,6 +388,7 @@ export default function LibraryPage() {
                                     autoplay: true,
                                     origin: 'user-action',
                                   });
+                                  setFullPlayerOpen(true);
                                 }
                               }}
                             >
@@ -524,6 +516,7 @@ export default function LibraryPage() {
                                     autoplay: true,
                                     origin: 'user-action',
                                   });
+                                  setFullPlayerOpen(true);
                                 } else if (ytItem) {
                                   void handleListenYoutube(ytItem, `hist_${item.id}`);
                                 }

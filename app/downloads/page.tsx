@@ -3,9 +3,6 @@
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
-  AlertTriangle,
-  Ban,
-  CheckCircle2,
   Download,
   ExternalLink,
   Film,
@@ -15,7 +12,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Search,
   Trash2,
   XCircle,
 } from 'lucide-react';
@@ -46,7 +42,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { EmptyState } from '@/components/shared/empty-state';
@@ -56,61 +51,66 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatDuration, formatRelativeDate, formatSpeed } from '@/lib/formatters';
 import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
-import type { MediaFormatDescriptor, MediaSourceDescriptor } from '@/modules/downloader/domain/types';
+import { pickBestFormat, type BatchDownloadMode } from '@/modules/downloader/formatSelection';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import {
   cancelDownload,
   createDownloadJob,
   deleteDownloadFileAndRecord,
+  ensureAudioTrack,
   exportDownloadToDevice,
   getActiveMetrics,
   getDownloadJobCapabilities,
-  ensureAudioTrack,
+  getMaxConcurrentDownloads,
   isAudioDownload,
   pauseDownload,
   retryDownload,
+  setMaxConcurrentDownloads,
   setWakeLockPreference,
   shouldCreateAudioTrack,
   startDownload,
   subscribeTransferUpdates,
 } from '@/modules/downloader/transfer/transferManager';
-import {
-  detectRuntimeCapabilities,
-  evaluateTranscodeGuardrail,
-  type RuntimeCapabilities,
-} from '@/modules/downloader/workers/extractorCapabilities';
 import { useT } from '@/stores/preferences-store';
+import { useUiStore } from '@/stores/ui-store';
+
+type BatchItemStatus = 'pending' | 'inspecting' | 'queued' | 'error';
+
+interface BatchItem {
+  url: string;
+  status: BatchItemStatus;
+  message?: string;
+}
 
 function DownloadsPageInner() {
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
   const { t } = useT();
+  const openVideoModal = useUiStore((s) => s.openVideoModal);
+  const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
 
   const [urlInput, setUrlInput] = React.useState(searchParams.get('url') ?? '');
-  const [inspecting, setInspecting] = React.useState(false);
-  const [descriptor, setDescriptor] = React.useState<MediaSourceDescriptor | null>(null);
-  const [selectedFormatId, setSelectedFormatId] = React.useState<string>('');
+  const [mode, setMode] = React.useState<BatchDownloadMode>('video');
+  const [concurrency, setConcurrency] = React.useState(3);
+  const [busy, setBusy] = React.useState(false);
+  const [batch, setBatch] = React.useState<BatchItem[]>([]);
   const [jobs, setJobs] = React.useState<DownloadJobRecord[]>([]);
   const [detailJob, setDetailJob] = React.useState<DownloadJobRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<DownloadJobRecord | null>(null);
   const [wakeLockEnabled, setWakeLockEnabled] = React.useState(false);
-  const [runtimeCaps, setRuntimeCaps] = React.useState<RuntimeCapabilities | null>(null);
-  const [, setTick] = React.useState(0);
 
   React.useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => {
-      if (active) setRuntimeCaps(detectRuntimeCapabilities());
-    });
-    return () => {
-      active = false;
-    };
+    setConcurrency(getMaxConcurrentDownloads());
   }, []);
+
+  React.useEffect(() => {
+    const paramUrl = searchParams.get('url');
+    if (paramUrl) setUrlInput((prev) => prev || paramUrl);
+  }, [searchParams]);
 
   const loadJobs = React.useCallback(async () => {
     const list = await db.downloadJobs.orderBy('createdAt').reverse().toArray();
     setJobs(list);
-    setTick((t) => t + 1);
   }, []);
 
   React.useEffect(() => {
@@ -132,67 +132,70 @@ function DownloadsPageInner() {
     };
   }, [loadJobs]);
 
-  const handleInspect = React.useCallback(async (targetUrl: string) => {
-    const trimmed = targetUrl.trim();
-    if (!trimmed) return;
-    setInspecting(true);
-    const controller = new AbortController();
-    try {
-      const result = await inspectMediaSource(trimmed, controller.signal);
-      setDescriptor(result);
-      if (result.formats.length > 0) {
-        setSelectedFormatId(result.formats[0].id);
-      } else {
-        setSelectedFormatId('');
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Inspection failed');
-    } finally {
-      setInspecting(false);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    const paramUrl = searchParams.get('url');
-    if (!paramUrl) return;
-    let active = true;
-    queueMicrotask(() => {
-      if (active) setUrlInput(paramUrl);
-    });
-    const controller = new AbortController();
-    inspectMediaSource(paramUrl, controller.signal)
-      .then((result) => {
-        if (!active) return;
-        setUrlInput(paramUrl);
-        setDescriptor(result);
-        setSelectedFormatId(result.formats[0]?.id ?? '');
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [searchParams]);
-
-  const handleQueueDownload = async () => {
-    if (!descriptor) return;
-    const format: MediaFormatDescriptor | undefined =
-      descriptor.formats.find((f) => f.id === selectedFormatId) ?? descriptor.formats[0];
-    if (!format) {
-      toast.error('Select a valid format first.');
+  const handleQueueAll = async () => {
+    const urls = Array.from(
+      new Set(
+        urlInput
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+      )
+    );
+    if (urls.length === 0) {
+      toast.error(t.downloads.batchEmpty);
       return;
     }
 
-    try {
-      const job = await createDownloadJob(descriptor, format);
-      await startDownload(job.id, format.segmentUrls);
-      toast.success(`Queued "${job.sourceTitle}" for OPFS transfer`);
-      setDescriptor(null);
-      setUrlInput('');
-      await loadJobs();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unable to start download');
+    setBusy(true);
+    setBatch(urls.map((url) => ({ url, status: 'pending' })));
+    const controller = new AbortController();
+    let cursor = 0;
+    let queued = 0;
+    let failed = 0;
+
+    const update = (index: number, patch: Partial<BatchItem>) => {
+      setBatch((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+    };
+
+    const worker = async () => {
+      while (cursor < urls.length) {
+        const index = cursor++;
+        const url = urls[index];
+        update(index, { status: 'inspecting' });
+        try {
+          const descriptor = await inspectMediaSource(url, controller.signal);
+          if (!descriptor.capabilities.canDownload) {
+            throw new Error(descriptor.policy.reasonMessage || 'Source does not permit downloading.');
+          }
+          const format = pickBestFormat(descriptor.formats, mode);
+          if (!format) throw new Error('No downloadable format found.');
+          const job = await createDownloadJob(descriptor, format);
+          await startDownload(job.id);
+          queued += 1;
+          update(index, { status: 'queued', message: descriptor.title });
+        } catch (err) {
+          failed += 1;
+          update(index, {
+            status: 'error',
+            message: err instanceof Error ? err.message : 'Unable to queue download',
+          });
+        }
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, urls.length) }, () => worker())
+    );
+
+    setBusy(false);
+    if (queued > 0) {
+      toast.success(`Queued ${queued} download${queued === 1 ? '' : 's'}`);
     }
+    if (failed > 0) {
+      toast.error(`${failed} link${failed === 1 ? '' : 's'} could not be queued`);
+    }
+    if (failed === 0) setUrlInput('');
+    await loadJobs();
   };
 
   const handleExport = async (job: DownloadJobRecord) => {
@@ -209,22 +212,21 @@ function DownloadsPageInner() {
     }
   };
 
+  const handlePlayAudio = (job: DownloadJobRecord) => {
+    void ensureAudioTrack(job).then((track) => {
+      if (!track) return;
+      void playerCoordinator.selectTrack(track, [track], {
+        autoplay: true,
+        origin: 'user-action',
+      });
+      setFullPlayerOpen(true);
+    });
+  };
+
   const activeCount = jobs.filter((j) => j.status === 'downloading' || j.status === 'merging').length;
   const queuedCount = jobs.filter((j) => j.status === 'queued' || j.status === 'paused').length;
   const completedCount = jobs.filter((j) => j.status === 'completed').length;
   const attentionCount = jobs.filter((j) => j.status === 'failed').length;
-
-  const selectedFormat = descriptor
-    ? descriptor.formats.find((f) => f.id === selectedFormatId) ?? descriptor.formats[0]
-    : undefined;
-  const sizeGuardrail =
-    runtimeCaps && selectedFormat?.fileSizeBytes
-      ? evaluateTranscodeGuardrail({
-          sourceUrl: descriptor?.canonicalUrl,
-          estimatedBytes: selectedFormat.fileSizeBytes,
-          capabilities: runtimeCaps,
-        })
-      : null;
 
   return (
     <div className="space-y-4">
@@ -272,7 +274,7 @@ function DownloadsPageInner() {
         </div>
       </div>
 
-      {/* Inspect Source Form */}
+      {/* Multi-URL Queue Form */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle>{t.downloads.inspectTitle}</CardTitle>
@@ -282,139 +284,94 @@ function DownloadsPageInner() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void handleInspect(urlInput);
+              void handleQueueAll();
             }}
-            className="flex flex-col sm:flex-row gap-2"
+            className="space-y-3"
           >
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <Input
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder={t.downloads.urlPlaceholder}
-                aria-label={t.downloads.inspectTitle}
-                className="pl-8"
-              />
-            </div>
-            <Button type="submit" disabled={inspecting}>
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{inspecting ? t.downloads.inspectingBtn : t.downloads.inspectBtn}</span>
-            </Button>
-          </form>
+            <textarea
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              placeholder={t.downloads.urlPlaceholder}
+              aria-label={t.downloads.inspectTitle}
+              rows={4}
+              className="flex w-full resize-y rounded-[6px] border border-input bg-card px-2.5 py-2 text-[13px] text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            />
 
-          {descriptor && (
-            <div className="rounded-[10px] border border-border bg-muted/40 p-3.5 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">{descriptor.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Provider: {descriptor.providerId}
-                    {descriptor.engine === 'client'
-                      ? ' (in this browser)'
-                      : descriptor.engine === 'server'
-                        ? ' (server)'
-                        : ''}{' '}
-                    · Transport: {descriptor.transport}
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    {t.downloads.batchModeLabel}
                   </p>
-                </div>
-                <StatusBadge
-                  label={descriptor.policy.code}
-                  tone={
-                    descriptor.policy.status === 'allowed'
-                      ? 'success'
-                      : descriptor.policy.status === 'blocked'
-                        ? 'danger'
-                        : 'warning'
-                  }
-                  icon={
-                    descriptor.policy.status === 'allowed' ? (
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                    ) : descriptor.policy.status === 'blocked' ? (
-                      <Ban className="h-3 w-3" aria-hidden="true" />
-                    ) : (
-                      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                    )
-                  }
-                />
-              </div>
-
-              {descriptor.policy.reasonMessage && (
-                <p className="text-xs text-muted-foreground">{descriptor.policy.reasonMessage}</p>
-              )}
-
-              {descriptor.warnings && descriptor.warnings.length > 0 && (
-                <div className="space-y-1 text-xs text-warning">
-                  {descriptor.warnings.map((w, i) => (
-                    <p key={i}>{w}</p>
-                  ))}
-                </div>
-              )}
-
-              {sizeGuardrail && !sizeGuardrail.allowed && sizeGuardrail.maxAllowedMb > 0 && (
-                <div className="flex items-start gap-2 rounded-[6px] border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs text-warning">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
-                    {t.downloads.largeFileNotice} ({sizeGuardrail.maxAllowedMb} MB)
-                  </span>
-                </div>
-              )}
-
-              {descriptor.capabilities.canDownload && descriptor.formats.length > 0 && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-border">
-                  <div className="flex flex-wrap gap-1.5">
-                    {descriptor.formats.map((fmt) => (
-                      <Button
-                        key={fmt.id}
-                        size="xs"
-                        variant={selectedFormatId === fmt.id ? 'default' : 'outline'}
-                        onClick={() => setSelectedFormatId(fmt.id)}
-                      >
-                        <span>{fmt.label}</span>
-                        {fmt.fileSizeBytes && (
-                          <span className="font-mono opacity-80">
-                            ({formatBytes(fmt.fileSizeBytes)})
-                          </span>
-                        )}
-                      </Button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {descriptor.capabilities.canPlay &&
-                      descriptor.mediaType !== 'audio' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            const selectedFmt =
-                              descriptor.formats.find((f) => f.id === selectedFormatId) ??
-                              descriptor.formats[0];
-                            const src = selectedFmt?.directUrl || descriptor.canonicalUrl;
-                            void playerCoordinator.selectSource(
-                              {
-                                kind: 'video',
-                                id: `dl_vid_${descriptor.id || src}`,
-                                target: {
-                                  title: descriptor.title,
-                                  src,
-                                  isHls: descriptor.transport === 'hls',
-                                  mimeType: selectedFmt?.mimeType,
-                                },
-                              },
-                              { autoplay: true, origin: 'user-action' }
-                            );
-                          }}
-                        >
-                          <Film className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t.video.playVideo}</span>
-                        </Button>
-                      )}
-                    <Button size="sm" onClick={() => void handleQueueDownload()}>
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t.downloads.startOpfsDownload}</span>
+                  <div className="flex gap-1.5">
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant={mode === 'video' ? 'default' : 'outline'}
+                      onClick={() => setMode('video')}
+                    >
+                      {t.downloads.batchModeVideo}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant={mode === 'audio' ? 'default' : 'outline'}
+                      onClick={() => setMode('audio')}
+                    >
+                      {t.downloads.batchModeAudio}
                     </Button>
                   </div>
                 </div>
-              )}
+
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-medium text-muted-foreground">
+                    {t.downloads.concurrencyLabel}
+                  </span>
+                  <select
+                    value={concurrency}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setConcurrency(next);
+                      setMaxConcurrentDownloads(next);
+                    }}
+                    className="h-8 rounded-[6px] border border-input bg-card px-2 text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <Button type="submit" disabled={busy}>
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{busy ? t.downloads.queueingBtn : t.downloads.queueAllBtn}</span>
+              </Button>
+            </div>
+          </form>
+
+          {batch.length > 0 && (
+            <div className="space-y-1 rounded-[10px] border border-border bg-muted/40 p-3">
+              {batch.map((item, index) => (
+                <div key={`${item.url}-${index}`} className="flex items-start justify-between gap-3 text-xs">
+                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
+                    {item.message || item.url}
+                  </span>
+                  <span
+                    className={
+                      item.status === 'error'
+                        ? 'shrink-0 text-destructive'
+                        : item.status === 'queued'
+                          ? 'shrink-0 text-success'
+                          : 'shrink-0 text-muted-foreground'
+                    }
+                  >
+                    {item.status === 'inspecting' ? t.downloads.inspectingBtn : item.status}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
         </CardContent>
@@ -499,19 +456,12 @@ function DownloadsPageInner() {
                               size="xs"
                               variant="outline"
                               onClick={() =>
-                                void playerCoordinator.selectSource(
-                                  {
-                                    kind: 'video',
-                                    id: `opfs_vid_${job.id}`,
-                                    target: {
-                                      title: job.sourceTitle,
-                                      opfsKey: job.opfsKey,
-                                      isHls: false,
-                                      mimeType: job.outputMimeType,
-                                    },
-                                  },
-                                  { autoplay: true, origin: 'user-action' }
-                                )
+                                openVideoModal({
+                                  title: job.sourceTitle || job.outputName,
+                                  opfsKey: job.opfsKey,
+                                  isHls: false,
+                                  mimeType: job.outputMimeType,
+                                })
                               }
                             >
                               <Film className="h-3 w-3" aria-hidden="true" />
@@ -522,11 +472,7 @@ function DownloadsPageInner() {
                           <Button
                             size="xs"
                             variant="outline"
-                            onClick={() => {
-                              void ensureAudioTrack(job).then((track) => {
-                                if (track) void playerCoordinator.selectTrack(track, [track]);
-                              });
-                            }}
+                            onClick={() => handlePlayAudio(job)}
                           >
                             <Play className="h-3 w-3" aria-hidden="true" />
                             <span>{t.music.play}</span>
