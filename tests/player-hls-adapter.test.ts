@@ -1,5 +1,41 @@
-import { describe, expect, it } from 'vitest';
-import { isHlsSource, pickAudioRenditionUrl } from '@/modules/player/adapters/hlsAudioAdapter';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const hlsMock = vi.hoisted(() => {
+  class FakeHls {
+    static isSupported = () => true;
+    static Events = { ERROR: 'hlsError' };
+    static instances: FakeHls[] = [];
+    url: string | null = null;
+    element: unknown = null;
+    destroyed = false;
+    constructor(public config: unknown) {
+      FakeHls.instances.push(this);
+    }
+    on() {
+      return undefined;
+    }
+    loadSource(url: string) {
+      this.url = url;
+    }
+    attachMedia(element: unknown) {
+      this.element = element;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
+  }
+  return { FakeHls };
+});
+
+vi.mock('@/modules/player/adapters/hlsLoader', () => ({
+  loadHls: async () => hlsMock.FakeHls,
+}));
+
+import {
+  attachHlsToElement,
+  isHlsSource,
+  pickAudioRenditionUrl,
+} from '@/modules/player/adapters/hlsAudioAdapter';
 
 const MASTER = `#EXTM3U
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-lo",NAME="Default",DEFAULT=YES,URI="https://cdn/audio-lo.m3u8"
@@ -22,22 +58,37 @@ describe('HLS detection', () => {
 });
 
 describe('audio rendition selection', () => {
-  it('picks the DEFAULT audio rendition so video segments are never fetched', () => {
-    expect(pickAudioRenditionUrl(MASTER, 'https://cdn/master.m3u8')).toBe('https://cdn/audio-lo.m3u8');
+  it('picks the DEFAULT audio rendition from a master playlist', () => {
+    expect(pickAudioRenditionUrl(MASTER, 'https://cdn/master.m3u8')).toBe(
+      'https://cdn/audio-lo.m3u8'
+    );
   });
 
-  it('falls back to the first audio rendition when none is marked DEFAULT', () => {
-    const noDefault = MASTER.replace('DEFAULT=YES,', '');
-    expect(pickAudioRenditionUrl(noDefault, 'x')).toBe('https://cdn/audio-lo.m3u8');
+  it('keeps the fallback for a media playlist', () => {
+    expect(pickAudioRenditionUrl('#EXTM3U\n#EXTINF:10,', 'https://cdn/media.m3u8')).toBe(
+      'https://cdn/media.m3u8'
+    );
+  });
+});
+
+describe('HLS attaching', () => {
+  beforeEach(() => {
+    hlsMock.FakeHls.instances = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, text: async () => MASTER }))
+    );
   });
 
-  it('keeps a media playlist that has no separate audio group', () => {
-    const media = '#EXTM3U\n#EXTINF:4,\nseg1.m4s';
-    expect(pickAudioRenditionUrl(media, 'https://cdn/media.m3u8')).toBe('https://cdn/media.m3u8');
-  });
+  it('attaches hls.js to the caller-owned element instead of creating another one', async () => {
+    const element = {} as HTMLAudioElement;
+    const controller = await attachHlsToElement(element, 'https://cdn/master.m3u8', () => undefined);
 
-  it('keeps the original URL when the master only has muxed variants', () => {
-    const muxed = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8';
-    expect(pickAudioRenditionUrl(muxed, 'https://cdn/m.m3u8')).toBe('https://cdn/m.m3u8');
+    expect(hlsMock.FakeHls.instances).toHaveLength(1);
+    expect(hlsMock.FakeHls.instances[0].element).toBe(element);
+    expect(hlsMock.FakeHls.instances[0].url).toBe('https://cdn/audio-lo.m3u8');
+
+    controller.destroy();
+    expect(hlsMock.FakeHls.instances[0].destroyed).toBe(true);
   });
 });

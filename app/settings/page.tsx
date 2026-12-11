@@ -2,17 +2,32 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { HardDrive, ShieldCheck, Smartphone } from 'lucide-react';
+import { HardDrive, ShieldCheck, Smartphone, Waves } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AppearanceControls } from '@/components/shared/appearance-controls';
 import { GoogleAccountCard } from '@/components/settings/google-account-card';
 import { PWAInstallButton, usePWAInstall } from '@/components/shared/pwa-controls';
+import {
+  getBackgroundAudioCapabilities,
+  type BackgroundAudioCapabilities,
+} from '@/modules/music/playback/backgroundAudioCapabilities';
 import { useT } from '@/stores/preferences-store';
 
 export default function SettingsPage() {
   const { isInstalled, isInstallable } = usePWAInstall();
   const { t } = useT();
+  const capsRef = React.useRef<BackgroundAudioCapabilities | null>(null);
+  const getCaps = React.useCallback(() => {
+    capsRef.current ??= getBackgroundAudioCapabilities();
+    return capsRef.current;
+  }, []);
+  // Server snapshot null keeps prerendered HTML stable; real caps appear after hydration.
+  const audioCaps = React.useSyncExternalStore(
+    () => () => undefined,
+    getCaps,
+    () => null
+  );
 
   return (
     <div className="space-y-5">
@@ -87,6 +102,30 @@ export default function SettingsPage() {
                 <span>{t.settings.viewProviders}</span>
               </Link>
             </Button>
+          </CardContent>
+        </Card>
+        <Card className="flex flex-col justify-between">
+          <CardHeader>
+            <CardTitle>{t.settings.backgroundAudioTitle}</CardTitle>
+            <CardDescription>
+              {audioCaps
+                ? audioCaps.summary === 'full'
+                  ? t.settings.backgroundAudioSupported
+                  : audioCaps.summary === 'limited'
+                    ? t.settings.backgroundAudioLimited
+                    : t.settings.backgroundAudioUnsupported
+                : '…'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Waves className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {audioCaps?.mediaSession
+                ? t.settings.mediaControlsAvailable
+                : audioCaps
+                  ? t.settings.mediaControlsUnavailable
+                  : '…'}
+            </span>
           </CardContent>
         </Card>
       </div>

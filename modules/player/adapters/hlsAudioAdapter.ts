@@ -1,4 +1,3 @@
-import type { AdapterEvent } from '@/modules/player/domain/playbackAdapter';
 import type { TrackRecord } from '@/storage/db/mediaDb';
 import { loadHls } from './hlsLoader';
 
@@ -19,47 +18,21 @@ export function pickAudioRenditionUrl(master: string, fallback: string): string 
   return preferred?.match(/URI="([^"]+)"/)?.[1] ?? fallback;
 }
 
-export interface HlsAudioEngine {
-  play(): Promise<void>;
-  pause(): void;
-  seek(seconds: number): void;
-  setVolume(volume: number): void;
+export interface HlsController {
   destroy(): void;
 }
 
 /**
- * Audio-only HLS branch. hls.js is imported lazily here, so the main bundle never
- * pays for it unless a track really is HLS.
+ * Attaches hls.js to the caller-owned audio element. The playback service owns that element
+ * for the whole app session, so this only manages the streaming controller: no second
+ * <audio> element is ever created here.
  */
-export async function createHlsAudioEngine(
-  host: HTMLElement,
-  track: TrackRecord,
-  emit: (event: AdapterEvent) => void
-): Promise<HlsAudioEngine> {
-  const audio = document.createElement('audio');
-  audio.preload = 'metadata';
-  audio.className = 'hidden';
-  host.appendChild(audio);
-
-  const fail = (message: string) => emit({ type: 'error', message });
-
-  audio.addEventListener('playing', () => emit({ type: 'status', status: 'playing' }));
-  audio.addEventListener('pause', () => emit({ type: 'status', status: 'paused' }));
-  audio.addEventListener('waiting', () => emit({ type: 'status', status: 'buffering' }));
-  audio.addEventListener('ended', () => emit({ type: 'status', status: 'ended' }));
-  audio.addEventListener('timeupdate', () =>
-    emit({
-      type: 'progress',
-      positionSeconds: audio.currentTime || 0,
-      durationSeconds: Number.isFinite(audio.duration) ? audio.duration : 0,
-    })
-  );
-  audio.addEventListener('error', () => fail('Unable to play this HLS audio source.'));
-
+export async function attachHlsToElement(
+  audio: HTMLAudioElement,
+  sourceUrl: string,
+  onFatalError: (message: string) => void
+): Promise<HlsController> {
   const Hls = await loadHls();
-  let detachNative = false;
-  let hls: InstanceType<typeof Hls> | null = null;
-  const sourceUrl = track.url as string;
 
   if (Hls.isSupported()) {
     let url = sourceUrl;
@@ -69,39 +42,24 @@ export async function createHlsAudioEngine(
       url = pickAudioRenditionUrl(master, sourceUrl);
     } catch {
       // shortcut: a CORS-blocked master keeps muxed video segments on the audio element; upgrade only if CORS-proxying the manifest becomes acceptable.
-      // Keep the master URL; hls.js will still play.
     }
-    hls = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 30 });
-    hls.on(Hls.Events.MANIFEST_PARSED, () => emit({ type: 'status', status: 'loading' }));
+    const hls = new Hls({ enableWorker: true, lowLatencyMode: false, backBufferLength: 30 });
     hls.on(Hls.Events.ERROR, (_event, data) => {
-      if (data.fatal) fail(`HLS audio failed: ${data.details ?? data.type ?? 'unknown'}`);
+      if (data.fatal) onFatalError(`HLS audio failed: ${data.details ?? data.type ?? 'unknown'}`);
     });
     hls.loadSource(url);
     hls.attachMedia(audio);
-  } else if (audio.canPlayType('application/vnd.apple.mpegurl')) {
-    audio.src = sourceUrl;
-    detachNative = true;
-  } else {
-    fail('HLS audio is not supported in this browser.');
+    return { destroy: () => hls.destroy() };
   }
 
-  return {
-    async play() {
-      await audio.play();
-    },
-    pause() {
-      audio.pause();
-    },
-    seek(seconds) {
-      if (audio.readyState > 0) audio.currentTime = seconds;
-    },
-    setVolume(volume) {
-      audio.volume = Math.max(0, Math.min(1, volume));
-    },
-    destroy() {
-      hls?.destroy();
-      if (detachNative) audio.removeAttribute('src');
-      audio.remove();
-    },
-  };
+  if (audio.canPlayType('application/vnd.apple.mpegurl')) {
+    audio.src = sourceUrl;
+    return {
+      destroy: () => {
+        if (audio.src === sourceUrl) audio.removeAttribute('src');
+      },
+    };
+  }
+
+  throw new Error('HLS audio is not supported in this browser.');
 }

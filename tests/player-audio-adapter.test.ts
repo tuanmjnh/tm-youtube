@@ -1,20 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const playTrack = vi.fn(async () => undefined);
+const resumeCurrentTrack = vi.fn(async () => undefined);
 const stopIfCurrentTrack = vi.fn();
 const seek = vi.fn();
-const togglePlayPause = vi.fn(async () => undefined);
+const pause = vi.fn();
+const play = vi.fn(async () => undefined);
 const setVolume = vi.fn();
-const toggleMute = vi.fn();
+const setMuted = vi.fn();
+const getCurrentTrackId = vi.fn((): string | undefined => undefined);
 
 vi.mock('@/modules/music/playback/audioPlaybackService', () => ({
   audioPlaybackService: {
     playTrack,
+    resumeCurrentTrack,
     stopIfCurrentTrack,
     seek,
-    togglePlayPause,
+    pause,
+    play,
     setVolume,
-    toggleMute,
+    setMuted,
+    getCurrentTrackId,
   },
 }));
 
@@ -74,7 +80,36 @@ describe('direct audio adapter', () => {
 
     expect(seek).toHaveBeenCalledWith(42);
     expect(setVolume).toHaveBeenCalledWith(0.3);
-    expect(toggleMute).toHaveBeenCalled();
+    expect(setMuted).toHaveBeenCalledWith(true);
+  });
+
+  it('pauses explicitly instead of toggling', async () => {
+    const { createDirectAudioAdapter } = await import('@/modules/player/adapters/directAudioAdapter');
+    const adapter = createDirectAudioAdapter();
+    await adapter.attach(
+      {} as HTMLElement,
+      { kind: 'audio', id: 'a1', track: { id: 't1' } as never },
+      () => undefined
+    );
+
+    adapter.pause();
+
+    expect(pause).toHaveBeenCalled();
+  });
+
+  it('resumes through the service when the source asks to keep position', async () => {
+    const { createDirectAudioAdapter } = await import('@/modules/player/adapters/directAudioAdapter');
+    const adapter = createDirectAudioAdapter();
+    await adapter.attach(
+      {} as HTMLElement,
+      { kind: 'audio', id: 'a1', track: { id: 't1' } as never, resumePosition: true },
+      () => undefined
+    );
+
+    await adapter.play();
+
+    expect(playTrack).not.toHaveBeenCalled();
+    expect(resumeCurrentTrack).toHaveBeenCalled();
   });
 
   it('stops only the track it owns', async () => {

@@ -1,8 +1,16 @@
 import { db, type TrackRecord } from '@/storage/db/mediaDb';
+import { isHlsSource, attachHlsToElement, type HlsController } from '@/modules/player/adapters/hlsAudioAdapter';
 import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { createOpfsObjectUrl } from '@/storage/opfs/opfsStorage';
 import { usePlayerStore, type RepeatMode } from '@/stores/player-store';
 import { pruneHistory } from './historyMaintenance';
+import {
+  applyMediaSessionMetadata,
+  clearMediaSession,
+  registerMediaSessionActions,
+  setMediaSessionPlaybackState,
+  updateMediaSessionPosition,
+} from './mediaSessionController';
 
 /**
  * Persistent singleton audio playback service.
@@ -11,11 +19,14 @@ import { pruneHistory } from './historyMaintenance';
  */
 class AudioPlaybackService {
   private audio: HTMLAudioElement | null = null;
+  private hls: HlsController | null = null;
   private activeObjectUrl: string | null = null;
   private lastPersistAt = 0;
   private sleepTimeout: number | null = null;
   private initialized = false;
   private expectingAutoplay = false;
+  private pendingSeekSeconds = 0;
+  private sourceLoadToken = 0;
   private localFilesCache = new Map<string, File>();
   private restoreHandler: ((track: TrackRecord) => void) | null = null;
   private pendingRestoreTrack: TrackRecord | null = null;
@@ -38,6 +49,28 @@ class AudioPlaybackService {
     this.localFilesCache.set(trackId, file);
   }
 
+  /**
+   * The one audio output element for the whole app document. HLS attaches to this same
+   * element; no adapter or component creates another one.
+   */
+  getOrCreateAudioElement(): HTMLAudioElement | null {
+    return this.audio;
+  }
+
+  private teardownHls(clearElement = false): void {
+    if (!this.hls) return;
+    try {
+      this.hls.destroy();
+    } catch {
+      // Already destroyed by its own error path.
+    }
+    this.hls = null;
+    if (clearElement && this.audio) {
+      this.audio.removeAttribute('src');
+      this.audio.load();
+    }
+  }
+
   init(): void {
     if (this.initialized || typeof window === 'undefined') return;
     this.initialized = true;
@@ -56,6 +89,11 @@ class AudioPlaybackService {
     });
     audio.addEventListener('loadedmetadata', () => {
       if (!isAudioActive()) return;
+      if (this.pendingSeekSeconds > 0 && Number.isFinite(audio.duration)) {
+        audio.currentTime = Math.min(this.pendingSeekSeconds, audio.duration);
+        this.pendingSeekSeconds = 0;
+      }
+      this.pendingSeekSeconds = 0;
       const dur = Number.isFinite(audio.duration) ? audio.duration : 0;
       const patch: Partial<ReturnType<typeof usePlayerStore.getState>> = {
         durationSeconds: dur,
@@ -64,6 +102,7 @@ class AudioPlaybackService {
         patch.status = 'paused';
       }
       usePlayerStore.getState().patchState(patch);
+      this.syncMediaSessionPosition();
     });
     audio.addEventListener('waiting', () => {
       if (!isAudioActive()) return;
@@ -117,6 +156,27 @@ class AudioPlaybackService {
     });
 
     window.addEventListener('pagehide', () => {
+      // Persist only. Never pause or dispose the element: the browser may keep playing
+      // while the page is hidden, and that state must survive a restore.
+      void this.persistPlaybackState(true);
+    });
+
+    window.addEventListener('pageshow', () => {
+      if (!this.audio || usePlayerStore.getState().sourceKind !== 'audio') return;
+      const state = usePlayerStore.getState();
+      // Reconcile with the real element instead of blindly calling play().
+      if (!this.audio.paused && state.status !== 'playing') {
+        usePlayerStore.getState().patchState({ status: 'playing' });
+        this.syncMediaSessionState('playing');
+      } else if (this.audio.paused && state.status === 'playing') {
+        usePlayerStore.getState().patchState({ status: 'paused' });
+        this.syncMediaSessionState('paused');
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden') return;
+      // Persist the latest position; do not stop playback just because the tab is hidden.
       void this.persistPlaybackState(true);
     });
 
@@ -229,7 +289,9 @@ class AudioPlaybackService {
     if (!this.audio) this.init();
     if (!this.audio) return;
 
+    const loadToken = ++this.sourceLoadToken;
     this.expectingAutoplay = autoplay;
+    this.pendingSeekSeconds = 0;
     this.revokeActiveObjectUrl();
     const resolvedUrl = await this.resolvePlayableUrl(track);
     if (!resolvedUrl) {
@@ -245,10 +307,37 @@ class AudioPlaybackService {
       return;
     }
 
-    this.audio.src = resolvedUrl;
-    if (startAtSeconds > 0) {
-      this.audio.currentTime = startAtSeconds;
+    this.teardownHls();
+    if (isHlsSource(track) || resolvedUrl.toLowerCase().includes('.m3u8')) {
+      try {
+        const controller = await attachHlsToElement(this.audio, resolvedUrl, (message) => {
+          if (this.sourceLoadToken !== loadToken) return;
+          usePlayerStore.getState().patchState({ status: 'error', lastError: message });
+          this.syncMediaSessionState('none');
+        });
+        if (loadToken !== this.sourceLoadToken) {
+          controller.destroy();
+          return;
+        }
+        this.hls = controller;
+        if (startAtSeconds > 0) this.pendingSeekSeconds = startAtSeconds;
+      } catch (error) {
+        if (loadToken !== this.sourceLoadToken) return;
+        this.expectingAutoplay = false;
+        usePlayerStore.getState().patchState({
+          status: 'error',
+          lastError: error instanceof Error ? error.message : String(error),
+        });
+        return;
+      }
+    } else {
+      this.audio.src = resolvedUrl;
+      if (startAtSeconds > 0) {
+        this.audio.currentTime = startAtSeconds;
+      }
     }
+
+    if (loadToken !== this.sourceLoadToken) return;
 
     this.registerMediaSession(track);
 
@@ -270,8 +359,9 @@ class AudioPlaybackService {
           .catch(() => undefined);
         await pruneHistory().catch(() => undefined);
       } catch {
+        this.expectingAutoplay = false;
         usePlayerStore.getState().patchState({
-          status: 'paused',
+          status: 'blocked',
           lastError: 'Tap Play to start audio playback.',
         });
       }
@@ -357,17 +447,12 @@ class AudioPlaybackService {
    */
   pauseForHandoff(): void {
     this.expectingAutoplay = false;
+    this.teardownHls(true);
     if (this.audio && !this.audio.paused) {
       this.audio.pause();
     }
     this.syncMediaSessionState('none');
-    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.metadata = null;
-      } catch {
-        // Ignore read-only MediaSession environments
-      }
-    }
+    clearMediaSession();
     void this.persistPlaybackState(true);
   }
 
@@ -377,25 +462,43 @@ class AudioPlaybackService {
     await this.playTrack(state.currentTrack, undefined, { resumePosition: true });
   }
 
+  /** Explicit play for Media Session / hardware controls. Never toggles. */
+  async play(): Promise<void> {
+    this.init();
+    const state = usePlayerStore.getState();
+    if (!this.audio || !state.currentTrack) return;
+
+    this.registerMediaSession(state.currentTrack);
+    if (!this.audio.src && !this.hls) {
+      await this.loadTrackSource(state.currentTrack, state.positionSeconds, true);
+      return;
+    }
+    this.expectingAutoplay = true;
+    try {
+      await this.audio.play();
+    } catch {
+      this.expectingAutoplay = false;
+      usePlayerStore.getState().patchState({
+        status: 'blocked',
+        lastError: 'Browser prevented playback; tap Play again.',
+      });
+    }
+  }
+
+  /** Explicit pause for Media Session / hardware controls. Never toggles. */
+  pause(): void {
+    this.expectingAutoplay = false;
+    if (this.audio && !this.audio.paused) {
+      this.audio.pause();
+    }
+  }
+
   async togglePlayPause(): Promise<void> {
     if (!this.audio) return;
-    const state = usePlayerStore.getState();
-    if (!state.currentTrack) return;
-
     if (this.audio.paused) {
-      this.registerMediaSession(state.currentTrack);
-      if (!this.audio.src) {
-        await this.loadTrackSource(state.currentTrack, state.positionSeconds, true);
-      } else {
-        await this.audio.play().catch(() => {
-          usePlayerStore.getState().patchState({
-            status: 'blocked',
-            lastError: 'Browser prevented playback; tap Play again.',
-          });
-        });
-      }
+      await this.play();
     } else {
-      this.audio.pause();
+      this.pause();
     }
   }
 
@@ -424,6 +527,15 @@ class AudioPlaybackService {
     const next = !this.audio.muted;
     this.audio.muted = next;
     usePlayerStore.getState().patchState({ muted: next });
+  }
+
+  setMuted(muted: boolean): void {
+    if (this.audio) this.audio.muted = muted;
+    usePlayerStore.getState().patchState({ muted });
+  }
+
+  getCurrentTrackId(): string | undefined {
+    return usePlayerStore.getState().currentTrack?.id;
   }
 
   cycleRepeat(): void {
@@ -504,6 +616,8 @@ class AudioPlaybackService {
     this.removeFromQueue(trackId);
     const state = usePlayerStore.getState();
     if (state.currentTrack?.id === trackId) {
+      this.sourceLoadToken += 1;
+      this.teardownHls(true);
       if (this.audio) {
         this.audio.pause();
         this.audio.removeAttribute('src');
@@ -518,6 +632,7 @@ class AudioPlaybackService {
         durationSeconds: 0,
       });
       this.syncMediaSessionState('none');
+      clearMediaSession();
       void this.persistPlaybackState(true);
     }
   }
@@ -626,78 +741,36 @@ class AudioPlaybackService {
   }
 
   private registerMediaSession(track: TrackRecord): void {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title,
-        artist: track.artist || 'TM Media',
-        album: track.album || 'Local Library',
-        artwork: track.artworkUrl
-          ? [{ src: track.artworkUrl, sizes: '512x512', type: 'image/png' }]
-          : [{ src: '/icons/pwa-512x512.png', sizes: '512x512', type: 'image/png' }],
-      });
-
-      const ms = navigator.mediaSession;
-      ms.setActionHandler('play', () => void this.togglePlayPause());
-      ms.setActionHandler('pause', () => void this.togglePlayPause());
-      ms.setActionHandler('stop', () => {
+    applyMediaSessionMetadata(track);
+    registerMediaSessionActions({
+      play: () => this.play(),
+      pause: () => this.pause(),
+      stop: () => {
         if (this.audio) {
           this.audio.pause();
           this.audio.currentTime = 0;
         }
-      });
-      ms.setActionHandler('previoustrack', () => void this.previousTrack());
-      ms.setActionHandler('nexttrack', () => void this.nextTrack());
-      ms.setActionHandler('seekbackward', (details) => {
-        const offset = details.seekOffset ?? 10;
-        this.seek((this.audio?.currentTime ?? 0) - offset);
-      });
-      ms.setActionHandler('seekforward', (details) => {
-        const offset = details.seekOffset ?? 10;
-        this.seek((this.audio?.currentTime ?? 0) + offset);
-      });
-      ms.setActionHandler('seekto', (details) => {
-        if (typeof details.seekTime === 'number') {
-          this.seek(details.seekTime);
-        }
-      });
-    } catch {
-      // Some browsers restrict specific Media Session handlers
-    }
+        this.syncMediaSessionState('none');
+      },
+      previous: () => this.previousTrack(),
+      next: () => this.nextTrack(),
+      seek: (seconds) => this.seek(seconds),
+      getPosition: () => this.audio?.currentTime ?? 0,
+      getDuration: () => this.audio?.duration ?? 0,
+    });
   }
 
   private syncMediaSessionState(state: MediaSessionPlaybackState): void {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
-    try {
-      navigator.mediaSession.playbackState = state;
-    } catch {
-      // Ignore
-    }
+    setMediaSessionPlaybackState(state);
   }
 
   private syncMediaSessionPosition(): void {
-    if (
-      typeof navigator === 'undefined' ||
-      !('mediaSession' in navigator) ||
-      typeof navigator.mediaSession.setPositionState !== 'function' ||
-      !this.audio
-    ) {
-      return;
-    }
-    const duration = this.audio.duration;
-    const position = this.audio.currentTime;
-    if (Number.isFinite(duration) && duration > 0 && position >= 0 && position <= duration) {
-      try {
-        navigator.mediaSession.setPositionState({
-          duration,
-          playbackRate: this.audio.playbackRate || 1,
-          position,
-        });
-      } catch {
-        // Ignore invalid state errors
-      }
-    }
+    if (!this.audio) return;
+    updateMediaSessionPosition(
+      () => this.audio?.currentTime ?? 0,
+      () => this.audio?.duration ?? 0,
+      this.audio.playbackRate || 1
+    );
   }
 
   private async persistPlaybackState(immediate: boolean): Promise<void> {

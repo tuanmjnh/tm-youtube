@@ -110,6 +110,13 @@ export interface TranslationDictionary {
     providersDesc: string;
     viewProviders: string;
     openFullSettings: string;
+    backgroundAudioTitle: string;
+    backgroundAudioSupported: string;
+    backgroundAudioLimited: string;
+    backgroundAudioUnsupported: string;
+    mediaControlsAvailable: string;
+    mediaControlsUnavailable: string;
+    backgroundAudioHint: string;
   };
   pwa: {
     iosTitle: string;
@@ -533,6 +540,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Review enabled download adapters and YouTube compliance boundaries.",
       viewProviders: "View Providers",
       openFullSettings: "Open Full Settings Page",
+      backgroundAudioTitle: "Background audio",
+      backgroundAudioSupported: "Supported by this browser",
+      backgroundAudioLimited: "Limited (media controls partially available)",
+      backgroundAudioUnsupported: "Unavailable in this browser",
+      mediaControlsAvailable: "Media controls: available",
+      mediaControlsUnavailable: "Media controls: unavailable",
+      backgroundAudioHint:
+        "You can switch apps or lock your phone while audio is playing. Media controls appear when supported by your browser.",
     },
     pwa: {
       iosTitle: "Install TM Youtube on iOS",
@@ -1003,6 +1018,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Xem các adapter tải xuống được bật và ranh giới tuân thủ YouTube.",
       viewProviders: "Xem nguồn cấp",
       openFullSettings: "Mở trang Cài đặt đầy đủ",
+      backgroundAudioTitle: "Âm thanh nền",
+      backgroundAudioSupported: "Trình duyệt này hỗ trợ",
+      backgroundAudioLimited: "Hạn chế (điều khiển media chỉ một phần)",
+      backgroundAudioUnsupported: "Không khả dụng trên trình duyệt này",
+      mediaControlsAvailable: "Điều khiển media: khả dụng",
+      mediaControlsUnavailable: "Điều khiển media: không khả dụng",
+      backgroundAudioHint:
+        "Bạn có thể chuyển ứng dụng hoặc khóa màn hình khi đang phát audio. Điều khiển media sẽ hiện khi trình duyệt hỗ trợ.",
     },
     pwa: {
       iosTitle: "Cài đặt TM Youtube trên iPhone / iPad",

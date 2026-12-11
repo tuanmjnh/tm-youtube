@@ -24,6 +24,7 @@ import { Slider } from '@/components/ui/slider';
 import { Artwork } from '@/components/shared/artwork';
 import { IconButton } from '@/components/shared/icon-button';
 import { PlayerSeekBar } from '@/components/media/player-seek-bar';
+import { toast } from 'sonner';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { capabilityFor } from '@/modules/player/domain/playbackSource';
@@ -55,6 +56,19 @@ export function GlobalAudioPlayer() {
   const queueIndex = usePlayerStore((s) => s.queueIndex);
   const tracksById = usePlayerStore((s) => s.tracksById);
   const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
+
+  // One-time-per-device hint; browsers with blocked storage simply skip it.
+  React.useEffect(() => {
+    if (!isMobile || currentSource?.kind !== 'audio') return;
+    if (status !== 'playing' && status !== 'buffering') return;
+    try {
+      if (window.localStorage.getItem('tm.backgroundAudioHintShown')) return;
+      window.localStorage.setItem('tm.backgroundAudioHintShown', '1');
+      toast(t.settings.backgroundAudioHint);
+    } catch {
+      // Ignore unavailable storage.
+    }
+  }, [isMobile, status, currentSource, t]);
 
   const fullPlayerOpen = useUiStore((s) => s.fullPlayerOpen);
   const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
