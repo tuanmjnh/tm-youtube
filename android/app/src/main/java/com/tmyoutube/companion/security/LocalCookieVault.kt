@@ -107,9 +107,10 @@ class LocalCookieVault(
                     totalRead += read
                 }
                 if (totalRead > NetscapeCookieParser.MAX_COOKIE_FILE_BYTES) {
-                    return@withContext null
+                    null
+                } else {
+                    String(limited, 0, totalRead, StandardCharsets.UTF_8)
                 }
-                String(limited, 0, totalRead, StandardCharsets.UTF_8)
             }
         } ?: return Result.failure(IllegalArgumentException("COOKIE_FILE_INVALID: Unable to read file or file exceeds 2 MB limit."))
 

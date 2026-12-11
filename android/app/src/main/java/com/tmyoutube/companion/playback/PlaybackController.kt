@@ -2,6 +2,7 @@ package com.tmyoutube.companion.playback
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -220,7 +221,7 @@ class PlaybackController(
         }
 
         val currentItem = mc?.currentMediaItem
-        val durationSec = mc?.duration?.takeIf { it > 0L && it != Long.MIN_VALUE }?.div(1000.0) ?: 0.0
+        val durationSec = mc?.duration?.takeIf { it > 0L && it != C.TIME_UNSET }?.div(1000.0) ?: 0.0
         val positionSec = mc?.currentPosition?.coerceAtLeast(0L)?.div(1000.0) ?: 0.0
 
         val queueArray = JSONArray()
