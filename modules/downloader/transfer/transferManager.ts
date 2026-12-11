@@ -55,6 +55,21 @@ function readStoredConcurrency(): number {
 
 let maxConcurrent = readStoredConcurrency();
 
+/** Parse multi-line batch links: trims whitespace, skips blank/# lines, and deduplicates preserving order. */
+export function parseBatchUrls(raw: string): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!seen.has(trimmed)) {
+      seen.add(trimmed);
+      urls.push(trimmed);
+    }
+  }
+  return urls;
+}
+
 /** How many transfers the queue may run at once (1–10). */
 export function getMaxConcurrentDownloads(): number {
   return maxConcurrent;
@@ -369,8 +384,7 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
   if (!guard.run) {
     await switchJobToServer(job);
     emitChange();
-    const downgraded = await db.downloadJobs.get(job.id).catch(() => undefined);
-    if (downgraded) void runProgressiveTransfer(downgraded);
+    void pumpQueue();
     return;
   }
 
@@ -879,4 +893,85 @@ export async function deleteDownloadFileAndRecord(jobId: string, deleteFileBytes
   }
   await db.downloadJobs.delete(jobId);
   emitChange();
+}
+
+export async function pauseAllDownloads(): Promise<number> {
+  const all = await db.downloadJobs.toArray();
+  const now = Date.now();
+  let count = 0;
+  for (const job of all) {
+    if (
+      job.status === 'downloading' ||
+      job.status === 'merging' ||
+      job.status === 'queued' ||
+      job.status === 'inspecting'
+    ) {
+      const controller = activeControllers.get(job.id);
+      await db.downloadJobs.update(job.id, { status: 'paused', updatedAt: now });
+      controller?.abort();
+      count += 1;
+    }
+  }
+  emitChange();
+  return count;
+}
+
+export async function resumeAllDownloads(): Promise<number> {
+  const all = await db.downloadJobs.toArray();
+  const now = Date.now();
+  let count = 0;
+  for (const job of all) {
+    if (job.status === 'paused') {
+      await db.downloadJobs.update(job.id, {
+        status: 'queued',
+        lastErrorCode: undefined,
+        lastErrorMessage: undefined,
+        updatedAt: now,
+      });
+      count += 1;
+    }
+  }
+  emitChange();
+  if (count > 0) {
+    void pumpQueue();
+  }
+  return count;
+}
+
+export async function retryFailedDownloads(): Promise<number> {
+  const all = await db.downloadJobs.toArray();
+  const now = Date.now();
+  let count = 0;
+  for (const job of all) {
+    if (job.status === 'failed' || job.status === 'canceled') {
+      await db.downloadJobs.update(job.id, {
+        status: 'queued',
+        lastErrorCode: undefined,
+        lastErrorMessage: undefined,
+        updatedAt: now,
+      });
+      count += 1;
+    }
+  }
+  emitChange();
+  if (count > 0) {
+    void pumpQueue();
+  }
+  return count;
+}
+
+export async function clearFailedOrCanceledDownloads(): Promise<number> {
+  const all = await db.downloadJobs.toArray();
+  let count = 0;
+  for (const job of all) {
+    if (job.status === 'failed' || job.status === 'canceled') {
+      const controller = activeControllers.get(job.id);
+      if (controller) controller.abort();
+      await removeOpfsTempJobDir(job.id).catch(() => undefined);
+      await db.downloadJobs.delete(job.id);
+      count += 1;
+    }
+  }
+  emitChange();
+  return count;
 }

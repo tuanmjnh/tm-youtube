@@ -1,0 +1,131 @@
+name: Build Android Companion APK
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+    inputs:
+      web_app_origin:
+        description: 'HTTPS Web App Origin (e.g. https://tm-youtube.vercel.app)'
+        required: false
+        default: ''
+      allowed_origins_csv:
+        description: 'Comma-separated allowed HTTPS origins (optional)'
+        required: false
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Lint, Test & Build APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Resolve Web App Origin configuration
+        id: origin
+        shell: bash
+        run: |
+          ORIGIN="${{ github.event.inputs.web_app_origin }}"
+          if [ -z "$ORIGIN" ]; then
+            ORIGIN="${{ vars.TM_YOUTUBE_ORIGIN }}"
+          fi
+          if [ -z "$ORIGIN" ]; then
+            ORIGIN="https://tm-youtube.vercel.app"
+          fi
+          ALLOWED="${{ github.event.inputs.allowed_origins_csv }}"
+          if [ -z "$ALLOWED" ]; then
+            ALLOWED="${{ vars.TM_YOUTUBE_ALLOWED_ORIGINS }}"
+          fi
+          if [ -z "$ALLOWED" ]; then
+            ALLOWED="$ORIGIN"
+          fi
+          echo "origin=$ORIGIN" >> "$GITHUB_OUTPUT"
+          echo "allowed=$ALLOWED" >> "$GITHUB_OUTPUT"
+
+      - name: Run Kotlin unit tests & Android lint
+        run: |
+          gradle --no-daemon \
+            "-PTM_YOUTUBE_ORIGIN=${{ steps.origin.outputs.origin }}" \
+            "-PTM_YOUTUBE_ALLOWED_ORIGINS=${{ steps.origin.outputs.allowed }}" \
+            testDebugUnitTest lintDebug
+
+      - name: Assemble Debug APK
+        run: |
+          gradle --no-daemon \
+            "-PTM_YOUTUBE_ORIGIN=${{ steps.origin.outputs.origin }}" \
+            "-PTM_YOUTUBE_ALLOWED_ORIGINS=${{ steps.origin.outputs.allowed }}" \
+            assembleDebug
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tm-youtube-companion-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Decode Release Keystore (when secrets are configured)
+        id: signing
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          KEYSTORE_FILE="${{ runner.temp }}/release-keystore.jks"
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$KEYSTORE_FILE"
+          echo "keystore_path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Build Signed Release AAB & APK (when secrets are configured)
+        if: ${{ steps.signing.outputs.keystore_path != '' }}
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon \
+            "-PTM_YOUTUBE_ORIGIN=${{ steps.origin.outputs.origin }}" \
+            "-PTM_YOUTUBE_ALLOWED_ORIGINS=${{ steps.origin.outputs.allowed }}" \
+            bundleRelease assembleRelease
+
+      - name: Upload Signed Release AAB & APK
+        if: ${{ steps.signing.outputs.keystore_path != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tm-youtube-companion-release
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Cleanup Release Keystore
+        if: ${{ always() && steps.signing.outputs.keystore_path != '' }}
+        shell: bash
+        run: rm -f "${{ steps.signing.outputs.keystore_path }}"

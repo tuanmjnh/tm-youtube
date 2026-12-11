@@ -26,13 +26,13 @@ export function SettingsSlideover() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent side={isMobile ? 'bottom' : 'right'}>
-        <DialogHeader>
+      <DialogContent side={isMobile ? 'bottom' : 'right'} className="p-0 md:p-0">
+        <DialogHeader className="border-b border-border px-4 pt-2 pb-3 pr-12 sm:px-5 md:pt-5">
           <DialogTitle>{t.settings.quickSettingsTitle}</DialogTitle>
           <DialogDescription>{t.settings.quickSettingsDesc}</DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 flex-1 min-h-0 overflow-y-auto pr-1 pb-2 space-y-5">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-5 md:pb-5 space-y-5">
           <AppearanceControls compact />
 
           <div className="space-y-2 border-t border-border pt-3">

@@ -16,3 +16,12 @@ storage/uploads/
 public/vendor/
 # TypeScript incremental build cache
 *.tsbuildinfo
+# Android companion local build artifacts and signing keys
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.jks
+*.keystore
+

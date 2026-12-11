@@ -7,12 +7,16 @@ import {
   ExternalLink,
   Film,
   HardDriveDownload,
+  Headphones,
   Info,
+  Minus,
   MoreHorizontal,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -49,12 +53,13 @@ import { IconButton } from '@/components/shared/icon-button';
 import { JobStatusBadge, StatusBadge } from '@/components/shared/status-badge';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatDuration, formatRelativeDate, formatSpeed } from '@/lib/formatters';
-import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
+import { db, type DownloadJobRecord, type TrackRecord } from '@/storage/db/mediaDb';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
 import { pickBestFormat, type BatchDownloadMode } from '@/modules/downloader/formatSelection';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import {
   cancelDownload,
+  clearFailedOrCanceledDownloads,
   createDownloadJob,
   deleteDownloadFileAndRecord,
   ensureAudioTrack,
@@ -63,8 +68,12 @@ import {
   getDownloadJobCapabilities,
   getMaxConcurrentDownloads,
   isAudioDownload,
+  parseBatchUrls,
+  pauseAllDownloads,
   pauseDownload,
+  resumeAllDownloads,
   retryDownload,
+  retryFailedDownloads,
   setMaxConcurrentDownloads,
   setWakeLockPreference,
   shouldCreateAudioTrack,
@@ -75,11 +84,34 @@ import { useT } from '@/stores/preferences-store';
 import { useUiStore } from '@/stores/ui-store';
 
 type BatchItemStatus = 'pending' | 'inspecting' | 'queued' | 'error';
+type QueueFilter = 'all' | 'active' | 'queued' | 'completed' | 'failed';
 
 interface BatchItem {
   url: string;
   status: BatchItemStatus;
   message?: string;
+}
+
+function clampConcurrency(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(10, Math.max(1, Math.floor(value)));
+}
+
+function buildAudioTrackFromVideoJob(job: DownloadJobRecord): TrackRecord {
+  return {
+    id: `trk_vid_audio_${job.id}`,
+    title: job.sourceTitle || job.outputName,
+    artist: job.creator || 'Local Video',
+    artworkUrl: job.thumbnailUrl,
+    durationSeconds: job.durationSeconds,
+    mimeType: (job.outputMimeType || 'audio/mp4').replace(/^video\//, 'audio/'),
+    sourceType: 'opfs-file',
+    sourceProviderId: job.providerId,
+    opfsKey: job.opfsKey,
+    fileSizeBytes: job.bytesDownloaded,
+    rights: 'user-owned',
+    createdAt: job.createdAt,
+  };
 }
 
 function DownloadsPageInner() {
@@ -89,24 +121,30 @@ function DownloadsPageInner() {
   const openVideoModal = useUiStore((s) => s.openVideoModal);
   const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
 
-  const [urlInput, setUrlInput] = React.useState(searchParams.get('url') ?? '');
+  const paramUrl = searchParams.get('url') ?? '';
+  const [prevParamUrl, setPrevParamUrl] = React.useState(paramUrl);
+  const [urlInput, setUrlInput] = React.useState(paramUrl);
+  if (paramUrl !== prevParamUrl) {
+    setPrevParamUrl(paramUrl);
+    if (paramUrl) {
+      setUrlInput((prev) => prev || paramUrl);
+    }
+  }
+
+  const concurrency = React.useSyncExternalStore(
+    subscribeTransferUpdates,
+    getMaxConcurrentDownloads,
+    () => 3
+  );
+
   const [mode, setMode] = React.useState<BatchDownloadMode>('video');
-  const [concurrency, setConcurrency] = React.useState(3);
   const [busy, setBusy] = React.useState(false);
   const [batch, setBatch] = React.useState<BatchItem[]>([]);
   const [jobs, setJobs] = React.useState<DownloadJobRecord[]>([]);
+  const [queueFilter, setQueueFilter] = React.useState<QueueFilter>('all');
   const [detailJob, setDetailJob] = React.useState<DownloadJobRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<DownloadJobRecord | null>(null);
   const [wakeLockEnabled, setWakeLockEnabled] = React.useState(false);
-
-  React.useEffect(() => {
-    setConcurrency(getMaxConcurrentDownloads());
-  }, []);
-
-  React.useEffect(() => {
-    const paramUrl = searchParams.get('url');
-    if (paramUrl) setUrlInput((prev) => prev || paramUrl);
-  }, [searchParams]);
 
   const loadJobs = React.useCallback(async () => {
     const list = await db.downloadJobs.orderBy('createdAt').reverse().toArray();
@@ -132,15 +170,14 @@ function DownloadsPageInner() {
     };
   }, [loadJobs]);
 
+  const parsedUrls = React.useMemo(() => parseBatchUrls(urlInput), [urlInput]);
+
+  const handleConcurrencyChange = (next: number) => {
+    setMaxConcurrentDownloads(clampConcurrency(next));
+  };
+
   const handleQueueAll = async () => {
-    const urls = Array.from(
-      new Set(
-        urlInput
-          .split(/\r?\n/)
-          .map((line) => line.trim())
-          .filter(Boolean)
-      )
-    );
+    const urls = parseBatchUrls(urlInput);
     if (urls.length === 0) {
       toast.error(t.downloads.batchEmpty);
       return;
@@ -223,10 +260,51 @@ function DownloadsPageInner() {
     });
   };
 
-  const activeCount = jobs.filter((j) => j.status === 'downloading' || j.status === 'merging').length;
-  const queuedCount = jobs.filter((j) => j.status === 'queued' || j.status === 'paused').length;
+  const handlePlayVideoAsAudio = (job: DownloadJobRecord) => {
+    const audioTrack = buildAudioTrackFromVideoJob(job);
+    void playerCoordinator.selectTrack(audioTrack, [audioTrack], {
+      autoplay: true,
+      origin: 'user-action',
+    });
+    setFullPlayerOpen(true);
+  };
+
+  const activeCount = jobs.filter(
+    (j) => j.status === 'downloading' || j.status === 'merging' || j.status === 'inspecting'
+  ).length;
+  const queuedOnlyCount = jobs.filter((j) => j.status === 'queued').length;
+  const pausedCount = jobs.filter((j) => j.status === 'paused').length;
+  const queuedPausedCount = queuedOnlyCount + pausedCount;
   const completedCount = jobs.filter((j) => j.status === 'completed').length;
+  const failedOrCanceledCount = jobs.filter(
+    (j) => j.status === 'failed' || j.status === 'canceled'
+  ).length;
   const attentionCount = jobs.filter((j) => j.status === 'failed').length;
+
+  const filteredJobs = React.useMemo(() => {
+    switch (queueFilter) {
+      case 'active':
+        return jobs.filter(
+          (j) => j.status === 'downloading' || j.status === 'merging' || j.status === 'inspecting'
+        );
+      case 'queued':
+        return jobs.filter((j) => j.status === 'queued' || j.status === 'paused');
+      case 'completed':
+        return jobs.filter((j) => j.status === 'completed');
+      case 'failed':
+        return jobs.filter((j) => j.status === 'failed' || j.status === 'canceled');
+      default:
+        return jobs;
+    }
+  }, [jobs, queueFilter]);
+
+  const filterTabs: { id: QueueFilter; label: string; count: number }[] = [
+    { id: 'all', label: t.downloads.filterAll, count: jobs.length },
+    { id: 'active', label: t.downloads.filterActive, count: activeCount },
+    { id: 'queued', label: t.downloads.filterQueued, count: queuedPausedCount },
+    { id: 'completed', label: t.downloads.filterCompleted, count: completedCount },
+    { id: 'failed', label: t.downloads.filterFailed, count: failedOrCanceledCount },
+  ];
 
   return (
     <div className="space-y-4">
@@ -262,7 +340,7 @@ function DownloadsPageInner() {
         </div>
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
           <p className="text-[11px] text-muted-foreground">{t.downloads.queuedPaused}</p>
-          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{queuedCount}</p>
+          <p className="mt-0.5 font-mono text-lg font-semibold tabular-nums">{queuedPausedCount}</p>
         </div>
         <div className="rounded-[10px] border border-border bg-card px-3 py-2.5">
           <p className="text-[11px] text-muted-foreground">{t.downloads.storedInApp}</p>
@@ -274,11 +352,32 @@ function DownloadsPageInner() {
         </div>
       </div>
 
-      {/* Multi-URL Queue Form */}
+      {/* Multi-URL Batch Queue Form */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle>{t.downloads.inspectTitle}</CardTitle>
-          <CardDescription>{t.downloads.inspectDesc}</CardDescription>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <CardTitle>{t.downloads.inspectTitle}</CardTitle>
+              <CardDescription>{t.downloads.inspectDesc}</CardDescription>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+              <span className="font-mono tabular-nums">
+                {parsedUrls.length} {t.downloads.detectedLinks}
+              </span>
+              {urlInput.trim().length > 0 && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => setUrlInput('')}
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.downloads.clearInput}</span>
+                </Button>
+              )}
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
           <form
@@ -294,11 +393,11 @@ function DownloadsPageInner() {
               placeholder={t.downloads.urlPlaceholder}
               aria-label={t.downloads.inspectTitle}
               rows={4}
-              className="flex w-full resize-y rounded-[6px] border border-input bg-card px-2.5 py-2 text-[13px] text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full resize-y rounded-[6px] border border-input bg-card px-2.5 py-2 font-mono text-[12px] sm:text-[13px] text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             />
 
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-wrap items-end gap-4">
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium text-muted-foreground">
                     {t.downloads.batchModeLabel}
@@ -323,29 +422,58 @@ function DownloadsPageInner() {
                   </div>
                 </div>
 
-                <label className="space-y-1">
-                  <span className="block text-[11px] font-medium text-muted-foreground">
-                    {t.downloads.concurrencyLabel}
-                  </span>
-                  <select
-                    value={concurrency}
-                    onChange={(e) => {
-                      const next = Number(e.target.value);
-                      setConcurrency(next);
-                      setMaxConcurrentDownloads(next);
-                    }}
-                    className="h-8 rounded-[6px] border border-input bg-card px-2 text-[13px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                <div className="space-y-1">
+                  <label
+                    htmlFor="parallel-concurrency-input"
+                    className="block text-[11px] font-medium text-muted-foreground"
                   >
-                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    {t.downloads.concurrencyLabel}
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="outline"
+                      disabled={concurrency <= 1}
+                      aria-label="Decrease parallel downloads"
+                      onClick={() => handleConcurrencyChange(concurrency - 1)}
+                    >
+                      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                    <input
+                      id="parallel-concurrency-input"
+                      type="number"
+                      min={1}
+                      max={10}
+                      step={1}
+                      inputMode="numeric"
+                      value={concurrency}
+                      onChange={(e) => {
+                        const raw = Number(e.target.value);
+                        if (Number.isFinite(raw) && e.target.value !== '') {
+                          handleConcurrencyChange(raw);
+                        }
+                      }}
+                      className="h-8 w-14 rounded-[6px] border border-input bg-card px-2 text-center font-mono text-[13px] font-medium tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="outline"
+                      disabled={concurrency >= 10}
+                      aria-label="Increase parallel downloads"
+                      onClick={() => handleConcurrencyChange(concurrency + 1)}
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                    <span className="ml-1 text-[11px] text-muted-foreground hidden sm:inline">
+                      {t.downloads.concurrencyHint}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" disabled={busy || parsedUrls.length === 0}>
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{busy ? t.downloads.queueingBtn : t.downloads.queueAllBtn}</span>
               </Button>
@@ -377,14 +505,86 @@ function DownloadsPageInner() {
         </CardContent>
       </Card>
 
-      {/* Download Queue */}
+      {/* Download Queue & Batch Management */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle>{t.downloads.queueTitle} ({jobs.length})</CardTitle>
-          <CardDescription>{t.downloads.queueDesc}</CardDescription>
+        <CardHeader className="pb-3 space-y-3">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <CardTitle>{t.downloads.queueTitle} ({jobs.length})</CardTitle>
+                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                  {t.downloads.activeSlots}: {activeCount}/{concurrency}
+                </span>
+              </div>
+              <CardDescription>{t.downloads.queueDesc}</CardDescription>
+            </div>
+
+            {jobs.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={activeCount + queuedOnlyCount === 0}
+                  onClick={() => void pauseAllDownloads()}
+                >
+                  <Pause className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.downloads.pauseAll}</span>
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={pausedCount === 0}
+                  onClick={() => void resumeAllDownloads()}
+                >
+                  <Play className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.downloads.resumeAll}</span>
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={failedOrCanceledCount === 0}
+                  onClick={() => void retryFailedDownloads()}
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.downloads.retryFailed}</span>
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={failedOrCanceledCount === 0}
+                  onClick={() => void clearFailedOrCanceledDownloads()}
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.downloads.clearFinished}</span>
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {jobs.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 rounded-[8px] border border-border bg-muted/40 p-1 w-fit max-w-full">
+              {filterTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setQueueFilter(tab.id)}
+                  className={`rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    queueFilter === tab.id
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="ml-1 font-mono text-[11px] tabular-nums opacity-75">
+                    ({tab.count})
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </CardHeader>
         <CardContent>
-          {jobs.length === 0 ? (
+          {filteredJobs.length === 0 ? (
             <EmptyState
               icon={HardDriveDownload}
               title={t.downloads.emptyTitle}
@@ -392,7 +592,7 @@ function DownloadsPageInner() {
             />
           ) : (
             <div className="divide-y divide-border">
-              {jobs.map((job) => {
+              {filteredJobs.map((job) => {
                 const caps = getDownloadJobCapabilities(job);
                 const metrics = getActiveMetrics(job.id);
                 const pct =
@@ -401,6 +601,12 @@ function DownloadsPageInner() {
                     : job.totalBytes
                       ? Math.round((job.bytesDownloaded / job.totalBytes) * 100)
                       : undefined;
+                const isVideoFile =
+                  job.status === 'completed' &&
+                  Boolean(job.opfsKey) &&
+                  !isAudioDownload(job) &&
+                  (Boolean(job.outputMimeType?.startsWith('video/')) ||
+                    /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(job.outputName));
 
                 return (
                   <div key={job.id} className="py-3 space-y-2">
@@ -447,11 +653,8 @@ function DownloadsPageInner() {
                             onClick={() => void retryDownload(job.id)}
                           />
                         )}
-                        {job.status === 'completed' &&
-                          job.opfsKey &&
-                          !isAudioDownload(job) &&
-                          (job.outputMimeType?.startsWith('video/') ||
-                            /\.(mp4|webm|mov|m4v|mkv|ts)$/i.test(job.outputName)) && (
+                        {isVideoFile && job.opfsKey && (
+                          <>
                             <Button
                               size="xs"
                               variant="outline"
@@ -461,20 +664,32 @@ function DownloadsPageInner() {
                                   opfsKey: job.opfsKey,
                                   isHls: false,
                                   mimeType: job.outputMimeType,
+                                  trackId: `trk_vid_audio_${job.id}`,
+                                  artist: job.creator,
+                                  durationSeconds: job.durationSeconds,
                                 })
                               }
                             >
                               <Film className="h-3 w-3" aria-hidden="true" />
                               <span>{t.video.playVideo}</span>
                             </Button>
-                          )}
+                            <IconButton
+                              icon={Headphones}
+                              label={t.youtube.listenAudioOnly}
+                              tooltip={t.youtube.listenAudioOnly}
+                              size="icon-sm"
+                              variant="outline"
+                              onClick={() => handlePlayVideoAsAudio(job)}
+                            />
+                          </>
+                        )}
                         {job.status === 'completed' && job.opfsKey && shouldCreateAudioTrack(job) && (
                           <Button
                             size="xs"
                             variant="outline"
                             onClick={() => handlePlayAudio(job)}
                           >
-                            <Play className="h-3 w-3" aria-hidden="true" />
+                            <Headphones className="h-3 w-3" aria-hidden="true" />
                             <span>{t.music.play}</span>
                           </Button>
                         )}

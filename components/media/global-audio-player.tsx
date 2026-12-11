@@ -3,7 +3,10 @@
 import * as React from 'react';
 import {
   ChevronDown,
+  Film,
   ListMusic,
+  Maximize2,
+  Minimize2,
   Moon,
   Pause,
   Play,
@@ -32,10 +35,87 @@ import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
 import { useUiStore } from '@/stores/ui-store';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
+
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|mkv|ts)$/i;
+
+const MINI_BAR_HEIGHTS = [10, 16, 12, 18];
+const STAGE_BAR_CONFIG = [
+  { height: 28, delay: 0 },
+  { height: 48, delay: 110 },
+  { height: 68, delay: 220 },
+  { height: 40, delay: 75 },
+  { height: 84, delay: 310 },
+  { height: 56, delay: 165 },
+  { height: 92, delay: 40 },
+  { height: 64, delay: 255 },
+  { height: 44, delay: 140 },
+  { height: 76, delay: 290 },
+  { height: 52, delay: 90 },
+  { height: 34, delay: 200 },
+];
+
+function MiniAudioEqualizer({ active }: { active: boolean }) {
+  return (
+    <div
+      className="flex h-8 w-8 shrink-0 items-end justify-center gap-0.5 rounded-[6px] border border-border/70 bg-primary/10 px-1.5 py-1.5"
+      aria-hidden="true"
+    >
+      {MINI_BAR_HEIGHTS.map((h, idx) => (
+        <span
+          key={idx}
+          className={cn('w-0.5 rounded-full bg-primary', active && 'animate-eq-wave')}
+          style={{
+            height: active ? `${h}px` : `${Math.round(h * 0.45)}px`,
+            animationDelay: `${idx * 140}ms`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AudioVisualizerStage({
+  active,
+  expanded,
+  label,
+}: {
+  active: boolean;
+  expanded: boolean;
+  label: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'relative flex items-center justify-center rounded-[16px] border border-border/70 bg-gradient-to-br from-primary/20 via-primary/8 to-card shadow-inner',
+        expanded ? 'h-56 w-full max-w-md sm:h-64' : 'h-40 w-44 sm:h-48 sm:w-56'
+      )}
+      role="img"
+      aria-label={label}
+    >
+      <div className={cn('flex items-end gap-1.5', expanded ? 'h-28 gap-2' : 'h-20')}>
+        {STAGE_BAR_CONFIG.map((bar, idx) => (
+          <span
+            key={idx}
+            className={cn(
+              'rounded-full bg-primary/85 transition-opacity',
+              expanded ? 'w-2.5' : 'w-1.5 sm:w-2',
+              active ? 'animate-eq-wave opacity-100' : 'opacity-45'
+            )}
+            style={{
+              height: active ? `${bar.height}%` : `${Math.max(22, Math.round(bar.height * 0.32))}%`,
+              animationDelay: `${bar.delay}ms`,
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
- * Capability-driven Unified Player Dock covering Audio tracks, Official YouTube IFrame embeds,
- * and Local/HLS Videos with a single full-width interactive seekbar.
+ * Capability-driven Unified Player Dock covering Audio tracks (animated spectrum UI, no cover image),
+ * Official YouTube IFrame embeds, and Local/HLS Videos with a single interactive seekbar.
  */
 export function GlobalAudioPlayer() {
   const isMobile = useIsMobile();
@@ -57,6 +137,21 @@ export function GlobalAudioPlayer() {
   const tracksById = usePlayerStore((s) => s.tracksById);
   const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
 
+  const fullPlayerOpen = useUiStore((s) => s.fullPlayerOpen);
+  const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
+  const queueSheetOpen = useUiStore((s) => s.queueSheetOpen);
+  const setQueueSheetOpen = useUiStore((s) => s.setQueueSheetOpen);
+  const openVideoModal = useUiStore((s) => s.openVideoModal);
+
+  const [isAudioFullscreen, setIsAudioFullscreen] = React.useState(false);
+  const [prevFullPlayerOpen, setPrevFullPlayerOpen] = React.useState(fullPlayerOpen);
+  if (fullPlayerOpen !== prevFullPlayerOpen) {
+    setPrevFullPlayerOpen(fullPlayerOpen);
+    if (!fullPlayerOpen) {
+      setIsAudioFullscreen(false);
+    }
+  }
+
   // One-time-per-device hint; browsers with blocked storage simply skip it.
   React.useEffect(() => {
     if (!isMobile || currentSource?.kind !== 'audio') return;
@@ -69,11 +164,6 @@ export function GlobalAudioPlayer() {
       // Ignore unavailable storage.
     }
   }, [isMobile, status, currentSource, t]);
-
-  const fullPlayerOpen = useUiStore((s) => s.fullPlayerOpen);
-  const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
-  const queueSheetOpen = useUiStore((s) => s.queueSheetOpen);
-  const setQueueSheetOpen = useUiStore((s) => s.setQueueSheetOpen);
 
   if (!currentSource) return null;
 
@@ -101,18 +191,10 @@ export function GlobalAudioPlayer() {
   const artworkSrc =
     currentSource.kind === 'youtube-embed'
       ? currentSource.thumbnailUrl
-      : currentSource.kind === 'audio'
-        ? (activeAudioTrack?.artworkUrl ?? currentSource.track.artworkUrl)
-        : undefined;
+      : undefined;
 
   const artworkKind =
-    currentSource.kind === 'youtube-embed'
-      ? 'youtube'
-      : currentSource.kind === 'video'
-        ? 'video'
-        : activeAudioTrack?.sourceType === 'podcast'
-          ? 'podcast'
-          : 'audio';
+    currentSource.kind === 'youtube-embed' ? 'youtube' : 'video';
 
   const effectiveDuration =
     durationSeconds > 0
@@ -123,6 +205,26 @@ export function GlobalAudioPlayer() {
 
   const isPlaying = status === 'playing' || status === 'buffering' || status === 'loading';
   const RepeatIcon = repeat === 'one' ? Repeat1 : Repeat;
+
+  const canSwitchAudioToVideo = Boolean(
+    activeAudioTrack?.opfsKey && VIDEO_EXT_RE.test(activeAudioTrack.opfsKey)
+  );
+
+  const handleSwitchToVideoModal = () => {
+    if (!activeAudioTrack?.opfsKey) return;
+    setIsAudioFullscreen(false);
+    openVideoModal({
+      title: activeAudioTrack.title,
+      opfsKey: activeAudioTrack.opfsKey,
+      isHls: false,
+      mimeType: activeAudioTrack.mimeType?.startsWith('audio/')
+        ? activeAudioTrack.mimeType.replace(/^audio\//, 'video/')
+        : activeAudioTrack.mimeType,
+      trackId: activeAudioTrack.id,
+      artist: activeAudioTrack.artist,
+      durationSeconds: activeAudioTrack.durationSeconds,
+    });
+  };
 
   return (
     <>
@@ -144,19 +246,14 @@ export function GlobalAudioPlayer() {
           )}
 
           <div className="flex items-center justify-between gap-2 sm:gap-3">
-            {/* Left: Artwork + Title/Subtitle */}
+            {/* Left: Visualizer (for audio) or Artwork (for video/YouTube) + Title/Subtitle */}
             {isAudio ? (
               <button
                 type="button"
                 onClick={() => setFullPlayerOpen(true)}
                 className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5 text-left rounded-[6px] p-0.5 hover:bg-accent/50 transition-colors cursor-pointer md:max-w-sm lg:max-w-md"
               >
-                <Artwork
-                  src={artworkSrc}
-                  alt={displayTitle}
-                  kind={artworkKind}
-                  size="xs"
-                />
+                <MiniAudioEqualizer active={isPlaying} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs sm:text-[13px] font-medium text-foreground">
                     {displayTitle}
@@ -248,7 +345,7 @@ export function GlobalAudioPlayer() {
             </div>
 
             {/* Right: Volume + Queue / Dismiss */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {(capabilities.volume || capabilities.mute) && (
                 <div className="hidden md:flex items-center gap-1.5 w-28 shrink-0">
                   {capabilities.mute && (
@@ -270,6 +367,19 @@ export function GlobalAudioPlayer() {
                     />
                   )}
                 </div>
+              )}
+
+              {isAudio && (
+                <IconButton
+                  icon={Maximize2}
+                  label={t.player.fullscreen}
+                  tooltip={t.player.fullscreen}
+                  size="icon-sm"
+                  onClick={() => {
+                    setIsAudioFullscreen(true);
+                    setFullPlayerOpen(true);
+                  }}
+                />
               )}
 
               {capabilities.queue ? (
@@ -294,52 +404,88 @@ export function GlobalAudioPlayer() {
         </div>
       </div>
 
-      {/* Full-Screen / Mobile Now Playing Modal (Audio only) */}
+      {/* Shared Audio Modal Player (Animated Visualizer Only, Fullscreen-capable) */}
       {isAudio && activeAudioTrack && (
         <Dialog open={fullPlayerOpen} onOpenChange={setFullPlayerOpen}>
-          <DialogContent side={isMobile ? 'bottom' : 'center'} className="md:max-w-md">
-            <DialogHeader>
-              <div className="flex items-center justify-between">
+          <DialogContent
+            side={isMobile && !isAudioFullscreen ? 'bottom' : 'center'}
+            showClose={false}
+            onEscapeKeyDown={(e) => {
+              if (isAudioFullscreen) {
+                e.preventDefault();
+                setIsAudioFullscreen(false);
+              }
+            }}
+            className={cn(
+              isAudioFullscreen
+                ? 'left-0 top-0 translate-x-0 translate-y-0 w-screen h-[100dvh] max-w-none max-h-[100dvh] rounded-none border-0 p-4 sm:p-8'
+                : 'md:max-w-md'
+            )}
+          >
+            <DialogHeader className="pr-0">
+              <div className="flex items-center justify-between gap-2">
                 <DialogTitle className="text-sm font-medium text-muted-foreground">
                   {t.player.nowPlaying}
                 </DialogTitle>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => setFullPlayerOpen(false)}
-                >
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t.player.minimize}
-                </Button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {canSwitchAudioToVideo && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={handleSwitchToVideoModal}
+                    >
+                      <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t.player.switchToVideo}</span>
+                    </Button>
+                  )}
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setIsAudioFullscreen((v) => !v)}
+                    aria-label={isAudioFullscreen ? t.player.exitFullscreen : t.player.fullscreen}
+                  >
+                    {isAudioFullscreen ? (
+                      <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {isAudioFullscreen ? t.player.exitFullscreen : t.player.fullscreen}
+                    </span>
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setFullPlayerOpen(false)}
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.player.minimize}</span>
+                  </Button>
+                </div>
               </div>
               <DialogDescription className="sr-only">
-                Full playback controls for {activeAudioTrack.title}
+                {t.player.musicVisualizer}: {activeAudioTrack.title}
               </DialogDescription>
             </DialogHeader>
 
-            <div className="mt-3 flex-1 min-h-0 overflow-y-auto pr-1">
+            <div
+              className={cn(
+                'mt-3 flex-1 min-h-0 overflow-y-auto pr-1 flex flex-col',
+                isAudioFullscreen ? 'mx-auto w-full max-w-2xl justify-center' : ''
+              )}
+            >
               <div className="flex flex-col items-center text-center">
-                {/* Audio has no video frame; the animated bars show playback state instead. */}
-                <div
-                  className="flex h-40 w-40 items-center justify-center rounded-[14px] bg-gradient-to-br from-primary/25 via-primary/10 to-transparent shadow-md sm:h-52 sm:w-52"
-                  role="img"
-                  aria-label={activeAudioTrack.title}
+                <AudioVisualizerStage
+                  active={isPlaying}
+                  expanded={isAudioFullscreen}
+                  label={`${t.player.musicVisualizer}: ${activeAudioTrack.title}`}
+                />
+                <h2
+                  className={cn(
+                    'mt-4 max-w-full truncate font-semibold text-foreground',
+                    isAudioFullscreen ? 'text-xl sm:text-2xl' : 'text-base'
+                  )}
                 >
-                  <div className="flex h-16 items-end gap-1.5 sm:h-20">
-                    {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-                      <span
-                        key={i}
-                        className={`w-2 rounded-full bg-primary/80 ${isPlaying ? 'animate-bounce' : ''}`}
-                        style={{
-                          height: isPlaying ? `${28 + (i % 4) * 12}px` : `${12 + (i % 3) * 6}px`,
-                          animationDelay: `${i * 90}ms`,
-                          animationDuration: '900ms',
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <h2 className="mt-4 max-w-full truncate text-base font-semibold text-foreground">
                   {activeAudioTrack.title}
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">
@@ -453,7 +599,7 @@ export function GlobalAudioPlayer() {
         </Dialog>
       )}
 
-      {/* Queue Sheet / Bottom Drawer (Audio only) */}
+      {/* Queue Sheet / Bottom Drawer (Audio only — animation bars, no cover artwork) */}
       {isAudio && (
         <Dialog open={queueSheetOpen} onOpenChange={setQueueSheetOpen}>
           <DialogContent side={isMobile ? 'bottom' : 'right'}>
@@ -496,7 +642,7 @@ export function GlobalAudioPlayer() {
                       onClick={() => void playerCoordinator.selectTrack(track)}
                       className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
                     >
-                      <Artwork src={track.artworkUrl} alt={track.title} size="xs" />
+                      <MiniAudioEqualizer active={isCurrent && isPlaying} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[13px] font-medium text-foreground">
                           {track.title}

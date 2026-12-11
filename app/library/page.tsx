@@ -274,6 +274,9 @@ export default function LibraryPage() {
                                   opfsKey: matchingVideoJob.opfsKey,
                                   isHls: false,
                                   mimeType: matchingVideoJob.outputMimeType,
+                                  trackId: track.id,
+                                  artist: track.artist || matchingVideoJob.creator,
+                                  durationSeconds: track.durationSeconds ?? matchingVideoJob.durationSeconds,
                                 })
                               }
                             >
@@ -351,6 +354,9 @@ export default function LibraryPage() {
                                     opfsKey: file.opfsKey,
                                     isHls: false,
                                     mimeType: file.outputMimeType,
+                                    trackId: `trk_vid_audio_${file.id}`,
+                                    artist: file.creator,
+                                    durationSeconds: file.durationSeconds,
                                   })
                                 }
                               >

@@ -6,15 +6,19 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { Film, Headphones, Loader2, Play, RotateCcw, X, Youtube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
+import { androidNativeBridge } from '@/modules/platform/androidNativeBridge';
+import type { NativePlaybackStateSnapshot } from '@/modules/platform/platformTypes';
 import { createDirectAudioAdapter } from '@/modules/player/adapters/directAudioAdapter';
 import { createHtmlVideoAdapter } from '@/modules/player/adapters/htmlVideoAdapter';
 import { createYouTubeIframeAdapter } from '@/modules/player/adapters/youtubeIframeAdapter';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
+import { capabilityFor } from '@/modules/player/domain/playbackSource';
 import { triggerYouTubeListen } from '@/modules/youtube/utils/selectYouTubeVideo';
 import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
-import type { TrackRecord } from '@/storage/db/mediaDb';
+import { db, type TrackRecord } from '@/storage/db/mediaDb';
 import { usePlayerStore } from '@/stores/player-store';
 import { useT } from '@/stores/preferences-store';
+import { registerVideoModalStopper } from '@/stores/ui-store';
 
 let registered = false;
 
@@ -24,6 +28,57 @@ function registerFactoriesOnce() {
   playerCoordinator.registerAdapterFactory('audio', createDirectAudioAdapter);
   playerCoordinator.registerAdapterFactory('video', createHtmlVideoAdapter);
   playerCoordinator.registerAdapterFactory('youtube-embed', createYouTubeIframeAdapter);
+}
+
+async function applyNativePlaybackSnapshot(snap: NativePlaybackStateSnapshot): Promise<void> {
+  const state = usePlayerStore.getState();
+  if (state.sourceKind && state.sourceKind !== 'audio') {
+    return;
+  }
+
+  let resolvedTrack =
+    snap.activeItemId
+      ? state.tracksById[snap.activeItemId] ?? (await db.tracks.get(snap.activeItemId).catch(() => undefined))
+      : undefined;
+
+  if (!resolvedTrack && snap.activeItemId) {
+    resolvedTrack = {
+      id: snap.activeItemId,
+      title: snap.activeTitle || 'Audio Stream',
+      artist: snap.activeArtist,
+      artworkUrl: snap.activeArtworkUrl,
+      sourceType: 'direct-audio',
+      sourceProviderId: 'direct-http',
+      rights: 'publisher-provided',
+      durationSeconds: snap.durationSeconds || undefined,
+      createdAt: Date.now(),
+    };
+  }
+
+  const nextSource =
+    resolvedTrack && snap.status !== 'idle'
+      ? ({
+          kind: 'audio',
+          id: resolvedTrack.id,
+          track: resolvedTrack,
+          resumePosition: true,
+        } as const)
+      : state.currentSource;
+
+  usePlayerStore.getState().patchState({
+    ...(resolvedTrack ? { currentTrack: resolvedTrack } : {}),
+    ...(nextSource ? { currentSource: nextSource } : {}),
+    ...(snap.status !== 'idle'
+      ? { sourceKind: 'audio', capabilities: capabilityFor('audio') }
+      : {}),
+    status: snap.status,
+    positionSeconds: snap.positionSeconds,
+    durationSeconds: snap.durationSeconds,
+    volume: snap.volume,
+    muted: snap.muted,
+    ...(snap.queueIds.length > 0 ? { queueIds: snap.queueIds, queueIndex: snap.queueIndex } : {}),
+    lastError: snap.errorMessage ?? null,
+  });
 }
 
 function PlayerHostHeader() {
@@ -185,16 +240,53 @@ export function PlayerHost() {
   const lastError = usePlayerStore((s) => s.lastError);
 
   React.useEffect(() => {
+    let active = true;
     registerFactoriesOnce();
     playerCoordinator.setHostElement(hostRef.current);
+    registerVideoModalStopper(() => playerCoordinator.stopPlayback());
     audioPlaybackService.setRestoreHandler((track) => {
       void playerCoordinator.selectSource(
         { kind: 'audio', id: track.id, track, resumePosition: true },
         { origin: 'restore', autoplay: false, resumePosition: true }
       );
     });
+    audioPlaybackService.setTrackSwitchHandler((track) => {
+      void playerCoordinator.selectTrack(track, undefined, {
+        autoplay: true,
+        origin: 'user-action',
+      });
+    });
+    audioPlaybackService.setSeekHandler((seconds) => {
+      playerCoordinator.seek(seconds);
+    });
+
+    const unsubNativePlayback = androidNativeBridge.subscribeEvent<NativePlaybackStateSnapshot>(
+      'NATIVE_PLAYBACK_STATE',
+      (snap) => {
+        if (active) {
+          void applyNativePlaybackSnapshot(snap);
+        }
+      }
+    );
+
+    void androidNativeBridge
+      .initialize()
+      .then(async (caps) => {
+        if (!active || caps.platform !== 'android-native' || !caps.nativePlayback) return;
+        const snap = await androidNativeBridge.getNativePlaybackState().catch(() => null);
+        if (active && snap && snap.activeItemId && snap.status !== 'idle') {
+          await applyNativePlaybackSnapshot(snap);
+        }
+      })
+      .catch(() => undefined);
+
     return () => {
+      active = false;
+      unsubNativePlayback();
+      registerVideoModalStopper(null);
       audioPlaybackService.setRestoreHandler(null);
+      audioPlaybackService.setTrackSwitchHandler(null);
+      audioPlaybackService.setSeekHandler(null);
       playerCoordinator.setHostElement(null);
     };
   }, []);

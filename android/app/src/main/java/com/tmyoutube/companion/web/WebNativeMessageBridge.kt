@@ -1,0 +1,295 @@
+package com.tmyoutube.companion.web
+
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebView
+import androidx.fragment.app.FragmentActivity
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.tmyoutube.companion.BuildConfig
+import com.tmyoutube.companion.playback.MediaItemMapper
+import com.tmyoutube.companion.playback.PlaybackController
+import com.tmyoutube.companion.playback.ValidatedPlayableItem
+import com.tmyoutube.companion.security.LocalCookieVault
+import com.tmyoutube.companion.security.VaultStatusSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+class WebNativeMessageBridge(
+    private val originPolicy: OriginPolicy,
+    private val playbackController: PlaybackController,
+    private val localCookieVault: LocalCookieVault,
+    private val activityProvider: () -> FragmentActivity?,
+    private val onRequestSafImport: (providerScope: List<String>, onResult: (Result<VaultStatusSnapshot>) -> Unit) -> Unit,
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var activeReplyProxy: JavaScriptReplyProxy? = null
+
+    fun attachTo(webView: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            return
+        }
+        WebViewCompat.addWebMessageListener(
+            webView,
+            WebMessageProtocol.JS_OBJECT_NAME,
+            originPolicy.allowedOrigins,
+        ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
+            handleIncomingWebMessage(message, sourceOrigin, isMainFrame, replyProxy)
+        }
+    }
+
+    private fun handleIncomingWebMessage(
+        message: WebMessageCompat,
+        sourceOrigin: Uri,
+        isMainFrame: Boolean,
+        replyProxy: JavaScriptReplyProxy,
+    ) {
+        val originStr = sourceOrigin.toString()
+        if (!isMainFrame || !originPolicy.isTrustedOrigin(originStr)) {
+            return
+        }
+        activeReplyProxy = replyProxy
+
+        val rawData = message.data ?: return
+        val parsed = WebMessageProtocol.parseRequest(rawData).getOrElse { err ->
+            val fallbackId = runCatching { JSONObject(rawData).optString("requestId", "") }.getOrDefault("")
+            if (fallbackId.isNotEmpty()) {
+                postReply(
+                    replyProxy,
+                    WebMessageProtocol.buildErrorResponse(
+                        fallbackId,
+                        WebMessageProtocol.ErrorCode.INVALID_PAYLOAD,
+                        err.message ?: "Invalid request envelope",
+                    )
+                )
+            }
+            return
+        }
+
+        scope.launch {
+            routeRequest(parsed, replyProxy)
+        }
+    }
+
+    private suspend fun routeRequest(
+        request: WebMessageProtocol.IncomingRequest,
+        replyProxy: JavaScriptReplyProxy,
+    ) {
+        val payload = request.payload
+        try {
+            when (request.type) {
+                "GET_PLATFORM_CAPABILITIES" -> {
+                    val caps = JSONObject()
+                        .put("platform", "android-native")
+                        .put("nativePlayback", true)
+                        .put("nativeCredentialVault", true)
+                        .put("mediaSession", true)
+                        .put("backgroundAudio", true)
+                        .put("protocolVersion", WebMessageProtocol.PROTOCOL_VERSION)
+                        .put("appVersion", BuildConfig.VERSION_NAME)
+                        .put("packageName", BuildConfig.APPLICATION_ID)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, caps))
+                }
+
+                "PLAY_AUTHORIZED_MEDIA" -> {
+                    val rawItem = payload.optJSONObject("item")
+                        ?: throw IllegalArgumentException("INVALID_PAYLOAD: Missing item.")
+                    val validated = MediaItemMapper.validateJsonItem(rawItem).getOrThrow()
+                    val startAt = payload.optDouble("startAtSeconds", 0.0)
+                    val generation = payload.optLong("generation", 1L)
+                    val snap = playbackController.playItem(validated, startAt, generation)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "SET_NATIVE_QUEUE" -> {
+                    val itemsArray = payload.optJSONArray("items") ?: JSONArray()
+                    val validatedList = mutableListOf<ValidatedPlayableItem>()
+                    for (i in 0 until itemsArray.length()) {
+                        val obj = itemsArray.optJSONObject(i) ?: continue
+                        MediaItemMapper.validateJsonItem(obj).getOrNull()?.let { validatedList.add(it) }
+                    }
+                    val startIndex = payload.optInt("startIndex", 0)
+                    val generation = payload.optLong("generation", 1L)
+                    val snap = playbackController.setQueue(validatedList, startIndex, generation)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "PAUSE_NATIVE_PLAYBACK" -> {
+                    val generation = payload.optLong("generation", 0L)
+                    val snap = playbackController.pause(generation)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "RESUME_NATIVE_PLAYBACK" -> {
+                    val generation = payload.optLong("generation", 0L)
+                    val snap = playbackController.resume(generation)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "STOP_NATIVE_PLAYBACK" -> {
+                    val generation = payload.optLong("generation", 0L)
+                    val snap = playbackController.stop(generation)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "SEEK_NATIVE_PLAYBACK" -> {
+                    val seconds = payload.optDouble("seconds", 0.0)
+                    val generation = payload.optLong("generation", 0L)
+                    val snap = playbackController.seekTo(seconds, generation)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "SET_NATIVE_VOLUME" -> {
+                    val volume = payload.optDouble("volume", 0.9).toFloat()
+                    val muted = payload.optBoolean("muted", false)
+                    val snap = playbackController.setVolume(volume, muted)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "GET_NATIVE_PLAYBACK_STATE" -> {
+                    playbackController.ensureConnected()
+                    val snap = playbackController.currentSnapshotJson()
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "GET_LOCAL_CREDENTIAL_STATUS" -> {
+                    val status = localCookieVault.initialize()
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, status.toJson()))
+                }
+
+                "IMPORT_LOCAL_CREDENTIAL" -> {
+                    val scopeArr = payload.optJSONArray("providerScope")
+                    val scopes = buildList {
+                        if (scopeArr != null) {
+                            for (i in 0 until scopeArr.length()) {
+                                scopeArr.optString(i, "").trim().takeIf { it.isNotEmpty() }?.let(::add)
+                            }
+                        }
+                    }.ifEmpty { listOf("youtube.com") }
+
+                    onRequestSafImport(scopes) { result ->
+                        result.fold(
+                            onSuccess = { snap ->
+                                postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap.toJson()))
+                            },
+                            onFailure = { err ->
+                                postReply(
+                                    replyProxy,
+                                    WebMessageProtocol.buildErrorResponse(
+                                        request.requestId,
+                                        WebMessageProtocol.ErrorCode.INVALID_PAYLOAD,
+                                        err.message ?: "Credential import canceled or failed.",
+                                    )
+                                )
+                            }
+                        )
+                    }
+                }
+
+                "UNLOCK_LOCAL_CREDENTIAL" -> {
+                    val result = localCookieVault.unlock(activityProvider())
+                    result.fold(
+                        onSuccess = { snap ->
+                            postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap.toJson()))
+                        },
+                        onFailure = { err ->
+                            val code = if (err is SecurityException) {
+                                WebMessageProtocol.ErrorCode.PERMISSION_DENIED
+                            } else {
+                                WebMessageProtocol.ErrorCode.NOT_READY
+                            }
+                            postReply(
+                                replyProxy,
+                                WebMessageProtocol.buildErrorResponse(
+                                    request.requestId,
+                                    code,
+                                    err.message ?: "Unable to unlock local credential vault.",
+                                )
+                            )
+                        }
+                    )
+                }
+
+                "LOCK_LOCAL_CREDENTIAL" -> {
+                    val snap = localCookieVault.lock()
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap.toJson()))
+                }
+
+                "SET_LOCAL_CREDENTIAL_OPTIONS" -> {
+                    val remember = if (payload.has("rememberOnDevice")) payload.optBoolean("rememberOnDevice") else null
+                    val biometric = if (payload.has("biometricEnabled")) payload.optBoolean("biometricEnabled") else null
+                    val snap = localCookieVault.setOptions(remember, biometric)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap.toJson()))
+                }
+
+                "DELETE_LOCAL_CREDENTIAL" -> {
+                    val snap = localCookieVault.deleteVault()
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap.toJson()))
+                }
+
+                else -> {
+                    postReply(
+                        replyProxy,
+                        WebMessageProtocol.buildErrorResponse(
+                            request.requestId,
+                            WebMessageProtocol.ErrorCode.UNSUPPORTED,
+                            "Unsupported request type: ${request.type}",
+                        )
+                    )
+                }
+            }
+        } catch (err: SecurityException) {
+            postReply(
+                replyProxy,
+                WebMessageProtocol.buildErrorResponse(
+                    request.requestId,
+                    WebMessageProtocol.ErrorCode.PERMISSION_DENIED,
+                    err.message ?: "Permission denied.",
+                )
+            )
+        } catch (err: Exception) {
+            postReply(
+                replyProxy,
+                WebMessageProtocol.buildErrorResponse(
+                    request.requestId,
+                    WebMessageProtocol.ErrorCode.INVALID_PAYLOAD,
+                    err.message ?: "Invalid native bridge request.",
+                )
+            )
+        }
+    }
+
+    fun emitPlaybackState(snapshot: JSONObject) {
+        val proxy = activeReplyProxy ?: return
+        postReply(proxy, WebMessageProtocol.buildEventEnvelope("NATIVE_PLAYBACK_STATE", snapshot))
+    }
+
+    fun emitVaultStatus(snapshot: VaultStatusSnapshot) {
+        val proxy = activeReplyProxy ?: return
+        postReply(proxy, WebMessageProtocol.buildEventEnvelope("NATIVE_VAULT_STATUS_CHANGED", snapshot.toJson()))
+    }
+
+    private fun postReply(proxy: JavaScriptReplyProxy, serializedJson: String) {
+        mainHandler.post {
+            runCatching {
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                    proxy.postMessage(serializedJson)
+                }
+            }
+        }
+    }
+
+    fun release() {
+        activeReplyProxy = null
+        scope.cancel()
+    }
+}

@@ -1,0 +1,4 @@
+-keepattributes SourceFile,LineNumberTable
+-keep class com.tmyoutube.companion.web.** { *; }
+-keep class com.tmyoutube.companion.playback.** { *; }
+-keep class com.tmyoutube.companion.security.** { *; }

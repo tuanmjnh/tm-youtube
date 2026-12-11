@@ -29,6 +29,8 @@ class AudioPlaybackService {
   private sourceLoadToken = 0;
   private localFilesCache = new Map<string, File>();
   private restoreHandler: ((track: TrackRecord) => void) | null = null;
+  private trackSwitchHandler: ((track: TrackRecord) => void) | null = null;
+  private seekHandler: ((seconds: number) => void) | null = null;
   private pendingRestoreTrack: TrackRecord | null = null;
 
   setRestoreHandler(handler: ((track: TrackRecord) => void) | null): void {
@@ -43,6 +45,14 @@ class AudioPlaybackService {
       this.pendingRestoreTrack = null;
       handler(track);
     }
+  }
+
+  setTrackSwitchHandler(handler: ((track: TrackRecord) => void) | null): void {
+    this.trackSwitchHandler = handler;
+  }
+
+  setSeekHandler(handler: ((seconds: number) => void) | null): void {
+    this.seekHandler = handler;
   }
 
   registerLocalFile(trackId: string, file: File): void {
@@ -664,6 +674,12 @@ class AudioPlaybackService {
     const track = state.tracksById[nextId] ?? (await db.tracks.get(nextId));
     if (!track) return;
 
+    if (this.trackSwitchHandler) {
+      usePlayerStore.getState().patchState({ queueIndex: nextIndex });
+      this.trackSwitchHandler(track);
+      return;
+    }
+
     usePlayerStore.getState().patchState({
       currentTrack: track,
       currentSource:
@@ -678,8 +694,16 @@ class AudioPlaybackService {
 
   async previousTrack(): Promise<void> {
     const state = usePlayerStore.getState();
-    if (this.audio && this.audio.currentTime > 3) {
-      this.seek(0);
+    const activePosition =
+      this.audio && !this.audio.paused && this.audio.src
+        ? this.audio.currentTime
+        : state.positionSeconds;
+    if (activePosition > 3) {
+      if (this.seekHandler) {
+        this.seekHandler(0);
+      } else {
+        this.seek(0);
+      }
       return;
     }
     if (state.queueIds.length === 0) return;
@@ -692,6 +716,12 @@ class AudioPlaybackService {
     const prevId = state.queueIds[prevIndex];
     const track = state.tracksById[prevId] ?? (await db.tracks.get(prevId));
     if (!track) return;
+
+    if (this.trackSwitchHandler) {
+      usePlayerStore.getState().patchState({ queueIndex: prevIndex });
+      this.trackSwitchHandler(track);
+      return;
+    }
 
     usePlayerStore.getState().patchState({
       currentTrack: track,

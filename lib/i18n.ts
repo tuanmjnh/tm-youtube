@@ -341,6 +341,19 @@ export interface TranslationDictionary {
     batchModeVideo: string;
     batchModeAudio: string;
     concurrencyLabel: string;
+    concurrencyHint: string;
+    detectedLinks: string;
+    clearInput: string;
+    activeSlots: string;
+    pauseAll: string;
+    resumeAll: string;
+    retryFailed: string;
+    clearFinished: string;
+    filterAll: string;
+    filterActive: string;
+    filterQueued: string;
+    filterCompleted: string;
+    filterFailed: string;
     queueAllBtn: string;
     queueingBtn: string;
     batchEmpty: string;
@@ -369,6 +382,10 @@ export interface TranslationDictionary {
   player: {
     nowPlaying: string;
     minimize: string;
+    fullscreen: string;
+    exitFullscreen: string;
+    switchToVideo: string;
+    musicVisualizer: string;
     sleepTimer: string;
     sleepTimerActive: string;
     queue: string;
@@ -388,6 +405,9 @@ export interface TranslationDictionary {
     playerTitle: string;
     playVideo: string;
     isolatedNotice: string;
+    fullscreen: string;
+    exitFullscreen: string;
+    listenAudioMode: string;
     qualityAuto: string;
     decodingSmooth: string;
     decodingSupported: string;
@@ -526,6 +546,32 @@ export interface TranslationDictionary {
     opfsFilesTitle: string;
     opfsFilesDesc: string;
     noFiles: string;
+  };
+  nativeCompanion: {
+    title: string;
+    desc: string;
+    badgeNative: string;
+    badgeWeb: string;
+    media3Label: string;
+    media3Active: string;
+    media3WebFallback: string;
+    opfsNote: string;
+    vaultTitle: string;
+    vaultStatusNotConfigured: string;
+    vaultStatusLocked: string;
+    vaultStatusReady: string;
+    vaultStatusNeedsReimport: string;
+    rememberLabel: string;
+    biometricLabel: string;
+    rowsLabel: string;
+    domainsLabel: string;
+    importBtn: string;
+    replaceBtn: string;
+    unlockBtn: string;
+    lockBtn: string;
+    deleteBtn: string;
+    webOnlyHint: string;
+    privacyNote: string;
   };
 }
 
@@ -873,7 +919,20 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       batchModeLabel: "Format for all links",
       batchModeVideo: "Video best",
       batchModeAudio: "Audio best",
-      concurrencyLabel: "Parallel downloads",
+      concurrencyLabel: "Parallel downloads (1–10)",
+      concurrencyHint: "Simultaneous files",
+      detectedLinks: "unique links",
+      clearInput: "Clear links",
+      activeSlots: "Active slots",
+      pauseAll: "Pause all",
+      resumeAll: "Resume all",
+      retryFailed: "Retry failed",
+      clearFinished: "Clear failed/canceled",
+      filterAll: "All",
+      filterActive: "Active",
+      filterQueued: "Queued",
+      filterCompleted: "Completed",
+      filterFailed: "Failed",
       queueAllBtn: "Inspect & queue all",
       queueingBtn: "Inspecting & queueing...",
       batchEmpty: "Add at least one URL.",
@@ -883,7 +942,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Files stored in OPFS remain private to the app until you choose Save to device.",
       emptyTitle: "No download tasks yet",
       emptyDesc:
-        "Paste a permitted media URL above to inspect formats and stream directly into OPFS.",
+        "Paste one or more permitted media URLs above (one per line) to inspect formats and stream directly into OPFS.",
       saveToDevice: "Save to device",
       savedToDevice: "Saved to device",
       jobDetails: "Job details",
@@ -906,6 +965,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     player: {
       nowPlaying: "Now Playing",
       minimize: "Minimize",
+      fullscreen: "Fullscreen",
+      exitFullscreen: "Exit fullscreen",
+      switchToVideo: "Video mode",
+      musicVisualizer: "Audio visualizer",
       sleepTimer: "Sleep timer",
       sleepTimerActive: "Sleep timer active",
       queue: "Queue",
@@ -922,10 +985,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       localVideo: "Local Video",
     },
     video: {
-      playerTitle: "Standalone Video Player",
+      playerTitle: "Media Modal Player",
       playVideo: "Play Video",
       isolatedNotice:
         "App-owned local OPFS & non-DRM HLS playback (strictly separate from YouTube).",
+      fullscreen: "Fullscreen",
+      exitFullscreen: "Exit fullscreen",
+      listenAudioMode: "Audio mode",
       qualityAuto: "Auto",
       decodingSmooth: "Hardware / Smooth decode",
       decodingSupported: "Supported codec",
@@ -1079,6 +1145,35 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       opfsFilesTitle: "OPFS Files",
       opfsFilesDesc: "Private files managed by the origin file system.",
       noFiles: "No OPFS files currently stored.",
+    },
+    nativeCompanion: {
+      title: "Android Native Companion & Media3",
+      desc: "Detects the signed Android APK shell to offload permitted HTTP/HLS audio to AndroidX Media3 background playback and manage the AndroidKeyStore credential vault.",
+      badgeNative: "Android APK Companion",
+      badgeWeb: "PWA / Browser Mode",
+      media3Label: "Background Audio Engine",
+      media3Active: "AndroidX Media3 Foreground Service active",
+      media3WebFallback: "Standard Web Audio engine",
+      opfsNote:
+        "Permitted HTTPS/HLS streams route through Media3; local OPFS files stay on the Web Audio layer, and YouTube Watch stays in the official IFrame player.",
+      vaultTitle: "Native AndroidKeyStore Credential Vault",
+      vaultStatusNotConfigured: "Not configured",
+      vaultStatusLocked: "Encrypted & locked",
+      vaultStatusReady: "Unlocked in memory",
+      vaultStatusNeedsReimport: "Re-import required",
+      rememberLabel: "Remember encrypted on device",
+      biometricLabel: "Unlock with Fingerprint / Screen Lock",
+      rowsLabel: "Imported rows",
+      domainsLabel: "Matched domains",
+      importBtn: "Import cookies.txt (Android SAF)",
+      replaceBtn: "Replace cookies.txt",
+      unlockBtn: "Unlock Vault",
+      lockBtn: "Lock Vault",
+      deleteBtn: "Delete Native Vault",
+      webOnlyHint:
+        "Native Media3 background controls and AndroidKeyStore hardware encryption activate automatically when running inside the TM-Youtube Android Companion APK.",
+      privacyNote:
+        "AES-256-GCM keys reside in AndroidKeyStore and ciphertext is excluded from cloud backups. Raw cookie strings never enter Web storage or logs.",
     },
   },
   vi: {
@@ -1425,7 +1520,20 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       batchModeLabel: "Định dạng cho tất cả link",
       batchModeVideo: "Video tốt nhất",
       batchModeAudio: "Âm thanh tốt nhất",
-      concurrencyLabel: "Tải song song",
+      concurrencyLabel: "Tải song song (1–10)",
+      concurrencyHint: "File cùng lúc",
+      detectedLinks: "link hợp lệ",
+      clearInput: "Xóa ô nhập",
+      activeSlots: "Luồng đang chạy",
+      pauseAll: "Tạm dừng tất cả",
+      resumeAll: "Tiếp tục tất cả",
+      retryFailed: "Thử lại mục lỗi",
+      clearFinished: "Dọn mục lỗi / hủy",
+      filterAll: "Tất cả",
+      filterActive: "Đang tải",
+      filterQueued: "Chờ / Tạm dừng",
+      filterCompleted: "Hoàn tất",
+      filterFailed: "Lỗi / Hủy",
       queueAllBtn: "Kiểm tra & xếp hàng",
       queueingBtn: "Đang kiểm tra & xếp hàng...",
       batchEmpty: "Hãy nhập ít nhất một URL.",
@@ -1435,7 +1543,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "File trong OPFS nằm riêng trong ứng dụng cho đến khi bạn chọn Lưu về máy.",
       emptyTitle: "Chưa có tác vụ tải xuống nào",
       emptyDesc:
-        "Dán URL media hợp lệ ở trên để kiểm tra định dạng và tải trực tiếp vào OPFS.",
+        "Dán một hoặc nhiều URL media hợp lệ ở trên (mỗi link một dòng) để kiểm tra và tải trực tiếp vào OPFS.",
       saveToDevice: "Lưu về máy",
       savedToDevice: "Đã lưu về máy",
       jobDetails: "Chi tiết tác vụ",
@@ -1458,6 +1566,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
     player: {
       nowPlaying: "Đang phát",
       minimize: "Thu nhỏ",
+      fullscreen: "Toàn màn hình",
+      exitFullscreen: "Thoát toàn màn hình",
+      switchToVideo: "Chế độ Video",
+      musicVisualizer: "Sóng âm nhạc",
       sleepTimer: "Hẹn giờ tắt",
       sleepTimerActive: "Đang hẹn giờ tắt",
       queue: "Hàng đợi",
@@ -1474,10 +1586,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       localVideo: "Video cục bộ",
     },
     video: {
-      playerTitle: "Trình phát Video độc lập",
+      playerTitle: "Trình phát Media dùng chung",
       playVideo: "Phát Video",
       isolatedNotice:
         "Phát video OPFS cục bộ & HLS không DRM (tách biệt hoàn toàn khỏi YouTube).",
+      fullscreen: "Toàn màn hình",
+      exitFullscreen: "Thoát toàn màn hình",
+      listenAudioMode: "Nghe dạng nhạc",
       qualityAuto: "Tự động",
       decodingSmooth: "Giải mã mượt",
       decodingSupported: "Codec được hỗ trợ",
@@ -1633,6 +1748,35 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       opfsFilesDesc:
         "Các file riêng tư nằm trong hệ thống tệp gốc của ứng dụng.",
       noFiles: "Hiện chưa có file nào trong OPFS.",
+    },
+    nativeCompanion: {
+      title: "Ứng dụng Android Companion & Media3",
+      desc: "Nhận diện vỏ APK Android để chạy âm thanh HTTP/HLS hợp lệ qua AndroidX Media3 nền và quản lý kho thông tin đăng nhập mã hóa bằng AndroidKeyStore.",
+      badgeNative: "APK Android Companion",
+      badgeWeb: "Chế độ Web / PWA",
+      media3Label: "Bộ phát âm thanh nền",
+      media3Active: "AndroidX Media3 Foreground Service đang bật",
+      media3WebFallback: "Trình phát Web Audio tiêu chuẩn",
+      opfsNote:
+        "Luồng HTTPS/HLS được cấp phép sẽ chạy qua Media3; file OPFS cục bộ giữ nguyên phát trên Web và YouTube Watch luôn dùng IFrame chính thức.",
+      vaultTitle: "Kho Credential mã hóa AndroidKeyStore",
+      vaultStatusNotConfigured: "Chưa thiết lập",
+      vaultStatusLocked: "Đã mã hóa & khóa",
+      vaultStatusReady: "Đã mở khóa trong RAM",
+      vaultStatusNeedsReimport: "Cần nhập lại tệp",
+      rememberLabel: "Lưu bản mã hóa trên thiết bị",
+      biometricLabel: "Mở khóa bằng Vân tay / Khóa màn hình",
+      rowsLabel: "Dòng cookie hợp lệ",
+      domainsLabel: "Miền phù hợp",
+      importBtn: "Nhập cookies.txt (Android SAF)",
+      replaceBtn: "Thay tệp cookies.txt",
+      unlockBtn: "Mở khóa Kho",
+      lockBtn: "Khóa Kho",
+      deleteBtn: "Xóa Kho Native",
+      webOnlyHint:
+        "Điều khiển nền Media3 và mã hóa phần cứng AndroidKeyStore tự động kích hoạt khi mở trang này bên trong ứng dụng TM-Youtube Android Companion APK.",
+      privacyNote:
+        "Khóa AES-256-GCM nằm trong AndroidKeyStore và bản mã bị loại khỏi sao lưu đám mây. Chuỗi cookie thô không bao giờ đi vào bộ nhớ Web hay log.",
     },
   },
 };

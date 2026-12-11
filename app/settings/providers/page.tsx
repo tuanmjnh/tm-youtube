@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { CookieVaultCard } from '@/components/shared/cookie-vault-card';
+import { NativeCompanionCard } from '@/components/settings/native-companion-card';
 import { WasmRuntimeCard } from '@/components/shared/wasm-runtime-card';
 import {
   getClientEngineStatus,
@@ -159,7 +160,14 @@ export default function ProvidersSettingsPage() {
         </div>
       </div>
 
-      <CookieVaultCard />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
+        <div className="xl:col-span-7">
+          <CookieVaultCard />
+        </div>
+        <div className="xl:col-span-5">
+          <NativeCompanionCard />
+        </div>
+      </div>
 
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

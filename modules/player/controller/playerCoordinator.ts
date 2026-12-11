@@ -6,6 +6,7 @@ import {
 } from '@/modules/player/domain/playbackSource';
 import type { TrackRecord } from '@/storage/db/mediaDb';
 import { usePlayerStore, type PlayerStoreState } from '@/stores/player-store';
+import { useUiStore } from '@/stores/ui-store';
 
 type StoreReader = { getState: () => PlayerStoreState };
 
@@ -148,6 +149,9 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
     },
 
     async selectSource(source, options) {
+      if (store === usePlayerStore && useUiStore.getState().videoModalTarget) {
+        useUiStore.getState().closeVideoModal();
+      }
       const sameActive =
         active && active.source.kind === source.kind && active.source.id === source.id;
       if (sameActive && !options?.force) {
@@ -298,6 +302,9 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
     },
 
     async play() {
+      if (store === usePlayerStore && useUiStore.getState().videoModalTarget) {
+        useUiStore.getState().closeVideoModal();
+      }
       if (!active) {
         const track = store.getState().currentTrack;
         if (track) {

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AppearanceControls } from '@/components/shared/appearance-controls';
 import { GoogleAccountCard } from '@/components/settings/google-account-card';
+import { NativeCompanionCard } from '@/components/settings/native-companion-card';
 import { PWAInstallButton, usePWAInstall } from '@/components/shared/pwa-controls';
 import {
   getBackgroundAudioCapabilities,
@@ -129,6 +130,8 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <NativeCompanionCard />
     </div>
   );
 }

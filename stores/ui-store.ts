@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import type { StandaloneVideoTarget } from '@/modules/video/components/standalone-video-modal';
 
+let onOpenVideoModalStopPlayback: (() => void) | null = null;
+
+export function registerVideoModalStopper(stopper: (() => void) | null): void {
+  onOpenVideoModalStopPlayback = stopper;
+}
+
 interface UiStoreState {
   commandOpen: boolean;
   fullPlayerOpen: boolean;
@@ -33,6 +39,13 @@ export const useUiStore = create<UiStoreState>((set) => ({
   setSettingsSlideoverOpen: (open) => set({ settingsSlideoverOpen: open }),
   setAccountModalOpen: (open) => set({ accountModalOpen: open }),
   setCompactMode: (compact) => set({ compactMode: compact }),
-  openVideoModal: (target) => set({ videoModalTarget: target }),
+  openVideoModal: (target) => {
+    onOpenVideoModalStopPlayback?.();
+    set({
+      videoModalTarget: target,
+      fullPlayerOpen: false,
+      queueSheetOpen: false,
+    });
+  },
   closeVideoModal: () => set({ videoModalTarget: null }),
 }));
