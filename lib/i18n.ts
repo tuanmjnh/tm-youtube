@@ -708,7 +708,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       newDownload: "New Download",
       launcherTitle: "Open Video, Stream, or Media URL",
       launcherDesc:
-        "YouTube links route automatically to the official player. Direct MP3/MP4, RSS feeds, and non-DRM HLS URLs open in Downloads.",
+        "YouTube links open in the official player; paste one into Downloads to save the audio or video. Direct MP3/MP4, RSS feeds, and non-DRM HLS URLs open in Downloads.",
       launcherPlaceholder: "Search YouTube or paste a URL (https://...)",
       openAction: "Open",
       quickJump: "Quick jump:",
@@ -859,7 +859,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       needsAttention: "Needs attention",
       inspectTitle: "Inspect Permitted Media URL",
       inspectDesc:
-        "CORS-enabled direct files (MP3/MP4/WebM), Podcast RSS feeds, and public non-DRM HLS playlists. YouTube links open in the official player instead.",
+        "YouTube links, CORS-enabled direct files (MP3/MP4/WebM), Podcast RSS feeds, and public non-DRM HLS playlists. YouTube extraction needs a browser with JSPI or a Node 25+ server, and may ask for the Cookie Vault on flagged networks.",
       urlPlaceholder: "https://example.com/episode.mp3 or a direct .m3u8 / .xml URL",
       inspectBtn: "Inspect URL",
       inspectingBtn: "Inspecting...",
@@ -1254,7 +1254,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       newDownload: "Tải mới",
       launcherTitle: "Mở Video, Luồng phát hoặc URL Media",
       launcherDesc:
-        "Link YouTube tự động mở trong trình phát chính thức. File MP3/MP4, RSS Podcast và HLS không DRM mở trong mục Tải xuống.",
+        "Link YouTube mở trong trình phát chính thức; dán link vào mục Tải xuống để lưu âm thanh hoặc video. File MP3/MP4, RSS Podcast và HLS không DRM mở trong mục Tải xuống.",
       launcherPlaceholder: "Tìm kiếm YouTube hoặc dán URL (https://...)",
       openAction: "Mở",
       quickJump: "Truy cập nhanh:",
@@ -1404,7 +1404,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       needsAttention: "Cần kiểm tra",
       inspectTitle: "Kiểm tra URL Media hợp lệ",
       inspectDesc:
-        "Hỗ trợ file trực tiếp có CORS (MP3/MP4/WebM), RSS Podcast và luồng HLS công khai không DRM. Link YouTube sẽ mở trong trình phát chính thức.",
+        "Link YouTube, file trực tiếp có CORS (MP3/MP4/WebM), RSS Podcast và luồng HLS công khai không DRM. Trích xuất YouTube cần trình duyệt có JSPI hoặc server Node 25+, và có thể cần Kho cookie khi mạng bị đánh dấu.",
       urlPlaceholder: "https://example.com/episode.mp3 hoặc URL .m3u8 / .xml trực tiếp",
       inspectBtn: "Kiểm tra URL",
       inspectingBtn: "Đang kiểm tra...",

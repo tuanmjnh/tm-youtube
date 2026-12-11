@@ -12,7 +12,6 @@ import {
   removeOpfsTempJobDir,
 } from '@/storage/opfs/opfsStorage';
 import { evaluateSourcePolicy } from '../policies/policyRegistry';
-import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { resolveHlsSegments } from '../providers/hlsProvider';
 import {
   detectRuntimeCapabilities,
@@ -435,19 +434,6 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
 }
 
 async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: string[]): Promise<void> {
-  // Legacy jobs queued before the policy gate must not resume through the extractor.
-  if (isYouTubeUrl(job.sourceUrl)) {
-    await db.downloadJobs.update(job.id, {
-      status: 'failed',
-      lastErrorCode: 'YOUTUBE_OFFICIAL_PLAYER_ONLY',
-      lastErrorMessage:
-        'YouTube content is only available through the official YouTube player. Extraction and download are not supported.',
-      updatedAt: Date.now(),
-    });
-    emitChange();
-    return;
-  }
-
   if (job.providerId === 'yt-dlp' && job.engine === 'client') {
     return runClientYtDlpTransfer(job);
   }
@@ -713,11 +699,11 @@ async function putAudioTrack(job: DownloadJobRecord, opfsKey: string, fileSizeBy
   });
 }
 
-/** YouTube audio never becomes a Music track, even for jobs queued before the policy gate. */
+/** Audio downloads become Music tracks; video downloads stay files only. */
 export function shouldCreateAudioTrack(
   job: Pick<DownloadJobRecord, 'audioOnly' | 'outputMimeType' | 'outputName' | 'sourceUrl'>
 ): boolean {
-  return isAudioDownload(job) && !isYouTubeUrl(job.sourceUrl);
+  return isAudioDownload(job);
 }
 
 /** Audio jobs saved before the track fix have no library track; make one on demand. */

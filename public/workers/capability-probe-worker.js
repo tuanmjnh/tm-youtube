@@ -1,20 +1,3 @@
-const YOUTUBE_HOSTS = [
-  'youtube.com',
-  'youtu.be',
-  'youtube-nocookie.com',
-];
-
-function isYouTubeHost(urlString) {
-  try {
-    const host = new URL(urlString).hostname.toLowerCase();
-    return YOUTUBE_HOSTS.some(
-      (yt) => host === yt || host.endsWith('.' + yt)
-    );
-  } catch {
-    return false;
-  }
-}
-
 self.addEventListener('message', (event) => {
   const { requestId, action, payload } = event.data || {};
   if (!requestId) return;
@@ -54,16 +37,6 @@ self.addEventListener('message', (event) => {
 
   if (action === 'inspect-url') {
     const rawUrl = payload && typeof payload.url === 'string' ? payload.url : '';
-    if (isYouTubeHost(rawUrl)) {
-      self.postMessage({
-        requestId,
-        ok: false,
-        error:
-          'YOUTUBE_OFFICIAL_PLAYER_ONLY: Worker refused YouTube URL extraction.',
-      });
-      return;
-    }
-
     self.postMessage({
       requestId,
       ok: true,

@@ -10,20 +10,19 @@ import { getDownloadJobCapabilities, shouldCreateAudioTrack } from '@/modules/do
 import type { DownloadJobRecord } from '@/storage/db/mediaDb';
 
 describe('Downloader Policy Registry & Provider Isolation', () => {
-  it('blocks the whole YouTube host family from generic download jobs', () => {
+  it('allows the whole YouTube host family through the policy gate', () => {
     for (const url of [
       'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       'https://youtu.be/aqz-KE-bpKQ',
       'https://m.youtube.com/watch?v=aqz-KE-bpKQ',
       'https://music.youtube.com/watch?v=aqz-KE-bpKQ',
       'https://gaming.youtube.com/watch?v=aqz-KE-bpKQ',
-      // Root-zone trailing dot must not slip past the host match.
       'https://www.youtube.com./watch?v=aqz-KE-bpKQ',
     ]) {
       const res = evaluateSourcePolicy(url);
-      expect(res.allowed, url).toBe(false);
-      expect(res.status, url).toBe('blocked');
-      expect(res.code, url).toBe('YOUTUBE_OFFICIAL_PLAYER_ONLY');
+      expect(res.allowed, url).toBe(true);
+      expect(res.status, url).toBe('allowed');
+      expect(res.code, url).toBe('ALLOWED');
     }
   });
 
@@ -59,7 +58,7 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
     expect(evaluateSourcePolicy('javascript:alert(1)').code).toBe('INVALID_URL');
   });
 
-  it('keeps YouTube audio out of the Music library even for pre-existing jobs', () => {
+  it('adds downloaded YouTube audio to the Music library', () => {
     expect(
       shouldCreateAudioTrack({
         audioOnly: true,
@@ -67,7 +66,7 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
         outputName: 'song.webm',
         sourceUrl: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       })
-    ).toBe(false);
+    ).toBe(true);
     expect(
       shouldCreateAudioTrack({
         audioOnly: true,
@@ -86,7 +85,7 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
           'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
         )}`,
       })
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('blocks encrypted HLS manifests while allowing METHOD=NONE or unencrypted VOD', () => {
@@ -102,17 +101,10 @@ describe('Downloader Policy Registry & Provider Isolation', () => {
     expect(checkHlsManifestEncryption('#EXTM3U\n#EXTINF:6,\nseg0.ts')).toBe(false);
   });
 
-  it('stops YouTube at the policy gate before any provider is dispatched', async () => {
-    const controller = new AbortController();
-    const descriptor = await inspectMediaSource(
-      'https://youtu.be/aqz-KE-bpKQ',
-      controller.signal,
-      async () => true
-    );
-    expect(descriptor.formats).toHaveLength(0);
-    expect(descriptor.providerId).toBe('policy-gate');
-    expect(descriptor.policy.code).toBe('YOUTUBE_OFFICIAL_PLAYER_ONLY');
-    expect(descriptor.capabilities.canDownload).toBe(false);
+  it('routes YouTube URLs to the yt-dlp extractor instead of blocking them', () => {
+    const policy = evaluateSourcePolicy('https://youtu.be/aqz-KE-bpKQ');
+    expect(policy.allowed).toBe(true);
+    expect(new YtDlpProvider().match(new URL('https://youtu.be/aqz-KE-bpKQ'))).toBe(true);
   });
 
   it('keeps non-YouTube page URLs with the yt-dlp extractor and respects disabled provider flags', async () => {

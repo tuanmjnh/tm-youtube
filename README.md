@@ -58,7 +58,7 @@ Copy `.env.example` to `.env.local` and configure optional variables:
 - **Watch** opens `/youtube/watch/[videoId]` in the official IFrame player.
 - **Listen** uses `@project516/yt-dlp-wasm` in the browser to resolve an audio-only stream URL, then hands that source to the unified player. Progressive audio streams directly; HLS audio uses the dedicated HLS audio adapter. It does not save the media bytes to OPFS or create a download job. Needs JSPI (Chrome 137+, Firefox 153+, Safari 27+); the ~43 MB engine downloads on first use.
 - `/music` and `/music/podcasts` were removed; the Library (`/library`) holds audio, playlists and history. See `docs/decisions/003-youtube-client-side-listening.md`.
-- `/downloads` accepts 1000+ other sites: yt-dlp runs in the tab (Pyodide + ffmpeg.wasm in a Worker, needs JSPI) and writes straight into OPFS. The server routes `/api/downloader/{inspect,fetch}` are the fallback for browsers without JSPI; the in-tab engine reaches the network through `/api/ytdlp-proxy` (same-origin, SSRF-guarded) or a Cloudflare Worker you host. YouTube links stay out of this queue.
+- `/downloads` accepts 1000+ sites, including YouTube: yt-dlp runs in the tab (Pyodide + ffmpeg.wasm in a Worker, needs JSPI) and writes straight into OPFS. The server routes `/api/downloader/{inspect,fetch}` are the fallback for browsers without JSPI; the in-tab engine reaches the network through `/api/ytdlp-proxy` (same-origin, SSRF-guarded) or a Cloudflare Worker you host. YouTube downloads from a flagged proxy IP can still hit the bot check — import your own cookies in Settings → Providers to use your session in the in-tab engine.
 
 ## Downloader setup
 
