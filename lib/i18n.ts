@@ -446,6 +446,66 @@ export interface TranslationDictionary {
     offlineScopeNote: string;
     lastPreparedLabel: string;
   };
+  cookieVault: {
+    title: string;
+    desc: string;
+    statusNotConfigured: string;
+    statusSessionOnly: string;
+    statusSavedLocked: string;
+    statusSavedUnlocked: string;
+    statusNeedsAttention: string;
+    modeLabel: string;
+    modeSession: string;
+    modeDevice: string;
+    rowsLabel: string;
+    domainsLabel: string;
+    updatedLabel: string;
+    never: string;
+    engineLabel: string;
+    lastResultLabel: string;
+    lastResultSuccess: string;
+    lastResultAuth: string;
+    lastResultBot: string;
+    lastResultNetwork: string;
+    lastResultUnsupported: string;
+    lastResultUnknown: string;
+    proxyLabel: string;
+    proxyHost: string;
+    proxyTrustNotice: string;
+    persistenceLabel: string;
+    persistenceHint: string;
+    storageUnavailableNote: string;
+    importBtn: string;
+    replaceBtn: string;
+    unlockBtn: string;
+    lockBtn: string;
+    clearSessionBtn: string;
+    deleteBtn: string;
+    privacyNote: string;
+    consentTitle: string;
+    consentDesc: string;
+    consentConfirm: string;
+    cancelAction: string;
+    deleteConfirmTitle: string;
+    deleteConfirmDesc: string;
+    deleteConfirmAction: string;
+    importOk: string;
+    importSessionOk: string;
+    importDegraded: string;
+    unlockOk: string;
+    deleteOk: string;
+    errorInvalid: string;
+    errorNoDomains: string;
+    errorLocked: string;
+    errorDecrypt: string;
+    errorStorage: string;
+    errorQuota: string;
+    errorAuthRequired: string;
+    errorBotChallenge: string;
+    errorProxy: string;
+    errorUnsupported: string;
+    errorGeneric: string;
+  };
   storagePage: {
     estimatedTitle: string;
     estimatedDesc: string;
@@ -923,6 +983,74 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Preparing caches the JS/WASM runtime locally for faster startup and offline worker initialization. Downloading new online videos still requires network access.",
       lastPreparedLabel: "Last verified",
     },
+    cookieVault: {
+      title: "YouTube Authentication (Local Cookie Vault)",
+      desc: "Import a Netscape cookies.txt exported from a browser where you are signed in to YouTube. Cookies are filtered to YouTube/Google domains, encrypted with a device key, and used only by the in-browser extractor.",
+      statusNotConfigured: "Not configured",
+      statusSessionOnly: "Session only",
+      statusSavedLocked: "Saved & locked",
+      statusSavedUnlocked: "Saved & unlocked",
+      statusNeedsAttention: "Needs attention",
+      modeLabel: "Persistence",
+      modeSession: "This session only",
+      modeDevice: "Encrypted on this device",
+      rowsLabel: "Accepted cookie rows",
+      domainsLabel: "Eligible domains",
+      updatedLabel: "Last import",
+      never: "Never",
+      engineLabel: "Extractor engine",
+      lastResultLabel: "Last extractor result",
+      lastResultSuccess: "Success",
+      lastResultAuth: "Sign-in required",
+      lastResultBot: "Bot challenge",
+      lastResultNetwork: "Network / proxy error",
+      lastResultUnsupported: "Unsupported browser",
+      lastResultUnknown: "Not run yet",
+      proxyLabel: "Network trust boundary",
+      proxyHost: "Proxy host",
+      proxyTrustNotice:
+        "The in-browser extractor sends requests through this same-origin proxy, so cookies leave this device on the way to YouTube. The proxy operator can see the session. Only import cookies on a device and network you trust.",
+      persistenceLabel: "Save encrypted on this device",
+      persistenceHint:
+        "Off by default: cookies live in memory and disappear when this tab closes. Turning this on stores only AES-GCM ciphertext in IndexedDB, but you will still need to unlock it after a reload.",
+      storageUnavailableNote:
+        "This browser cannot store an encrypted vault here, so imports stay in memory for this session only.",
+      importBtn: "Import cookies.txt",
+      replaceBtn: "Replace cookies",
+      unlockBtn: "Unlock",
+      lockBtn: "Lock",
+      clearSessionBtn: "Clear session cookies",
+      deleteBtn: "Delete saved vault",
+      privacyNote:
+        "The vault is separate from your Google sign-in: signing out of Google does not delete it, and the vault never uses OAuth tokens. Delete removes the encrypted record and closes the in-memory engine. Support bundles and diagnostics never include cookie data.",
+      consentTitle: "Save encrypted cookies on this device?",
+      consentDesc:
+        "Only the filtered YouTube/Google cookies are encrypted with a non-extractable AES-GCM key stored in this browser. Anyone with access to this browser profile, device malware, or a successful XSS on this origin could still use the session. You can delete it at any time.",
+      consentConfirm: "Encrypt & save",
+      cancelAction: "Cancel",
+      deleteConfirmTitle: "Delete the saved cookie vault?",
+      deleteConfirmDesc:
+        "This removes the encrypted record and the device key, and closes the in-memory extractor. Downloads, playlists, listening history, and Google account data are not affected.",
+      deleteConfirmAction: "Delete vault",
+      importOk: "Cookies validated and encrypted on this device",
+      importSessionOk: "Cookies validated for this session only",
+      importDegraded:
+        "This browser could not persist the encryption key, so the cookies were kept in memory for this session only",
+      unlockOk: "Cookie vault unlocked",
+      deleteOk: "Cookie vault deleted",
+      errorInvalid: "That file is not a valid Netscape cookies.txt export.",
+      errorNoDomains: "No YouTube or Google cookies were found in that file.",
+      errorLocked: "The saved vault is locked. Unlock it before extracting.",
+      errorDecrypt: "The saved vault could not be decrypted. Import the cookies again.",
+      errorStorage: "The saved encryption key is unavailable. Import the cookies again.",
+      errorQuota: "The browser is out of storage quota, so the encrypted vault was not saved.",
+      errorAuthRequired: "YouTube asked for a sign-in. The cookies may be missing, expired, or invalid.",
+      errorBotChallenge:
+        "YouTube returned a bot challenge. This can happen even with valid cookies when the network or proxy IP is flagged.",
+      errorProxy: "The extraction proxy is unreachable or untrusted.",
+      errorUnsupported: "This browser cannot run the in-browser extractor.",
+      errorGeneric: "The cookie vault operation failed.",
+    },
     storagePage: {
       estimatedTitle: "Estimated Browser Storage",
       estimatedDesc:
@@ -1399,6 +1527,75 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       offlineScopeNote:
         "Chuẩn bị trước giúp khởi tạo worker JS/WASM nhanh và chạy được khi mất mạng. Tải video mới từ Internet vẫn cần kết nối mạng.",
       lastPreparedLabel: "Xác minh lần cuối",
+    },
+    cookieVault: {
+      title: "Xác thực YouTube (Kho cookie cục bộ)",
+      desc: "Nhập tệp cookies.txt (Netscape) xuất từ trình duyệt đang đăng nhập YouTube. Cookie được lọc theo miền YouTube/Google, mã hóa bằng khóa thiết bị và chỉ dùng cho bộ trích xuất chạy trong trình duyệt.",
+      statusNotConfigured: "Chưa cấu hình",
+      statusSessionOnly: "Chỉ phiên hiện tại",
+      statusSavedLocked: "Đã lưu & đang khóa",
+      statusSavedUnlocked: "Đã lưu & đã mở khóa",
+      statusNeedsAttention: "Cần xử lý",
+      modeLabel: "Cách lưu",
+      modeSession: "Chỉ phiên này",
+      modeDevice: "Mã hóa trên thiết bị này",
+      rowsLabel: "Số dòng cookie hợp lệ",
+      domainsLabel: "Số miền phù hợp",
+      updatedLabel: "Lần nhập gần nhất",
+      never: "Chưa có",
+      engineLabel: "Bộ trích xuất",
+      lastResultLabel: "Kết quả trích xuất gần nhất",
+      lastResultSuccess: "Thành công",
+      lastResultAuth: "Cần đăng nhập",
+      lastResultBot: "Bị chặn bot",
+      lastResultNetwork: "Lỗi mạng / proxy",
+      lastResultUnsupported: "Trình duyệt không hỗ trợ",
+      lastResultUnknown: "Chưa chạy",
+      proxyLabel: "Ranh giới tin cậy mạng",
+      proxyHost: "Máy chủ proxy",
+      proxyTrustNotice:
+        "Bộ trích xuất trong trình duyệt gửi yêu cầu qua proxy cùng origin này, nên cookie sẽ rời khỏi thiết bị trên đường tới YouTube. Người vận hành proxy có thể thấy phiên đăng nhập. Chỉ nhập cookie trên thiết bị và mạng mà bạn tin cậy.",
+      persistenceLabel: "Lưu mã hóa trên thiết bị này",
+      persistenceHint:
+        "Mặc định tắt: cookie chỉ nằm trong bộ nhớ và mất khi đóng tab. Bật lên thì chỉ bản mã AES-GCM được lưu trong IndexedDB, nhưng sau khi tải lại bạn vẫn phải mở khóa.",
+      storageUnavailableNote:
+        "Trình duyệt này không thể lưu kho mã hóa, nên cookie chỉ tồn tại trong phiên hiện tại.",
+      importBtn: "Nhập cookies.txt",
+      replaceBtn: "Thay cookie",
+      unlockBtn: "Mở khóa",
+      lockBtn: "Khóa",
+      clearSessionBtn: "Xóa cookie phiên",
+      deleteBtn: "Xóa kho đã lưu",
+      privacyNote:
+        "Kho cookie tách biệt với đăng nhập Google: đăng xuất Google không xóa kho, và kho không dùng token OAuth. Xóa kho sẽ gỡ bản ghi mã hóa và đóng bộ trích xuất trong bộ nhớ. Gói hỗ trợ và chẩn đoán không bao giờ chứa dữ liệu cookie.",
+      consentTitle: "Lưu cookie đã mã hóa trên thiết bị này?",
+      consentDesc:
+        "Chỉ các cookie YouTube/Google đã lọc được mã hóa bằng khóa AES-GCM không thể trích xuất, lưu trong trình duyệt này. Ai truy cập được profile trình duyệt, mã độc trên thiết bị, hoặc XSS thành công trên origin này vẫn có thể dùng phiên đăng nhập. Bạn có thể xóa bất cứ lúc nào.",
+      consentConfirm: "Mã hóa & lưu",
+      cancelAction: "Hủy",
+      deleteConfirmTitle: "Xóa kho cookie đã lưu?",
+      deleteConfirmDesc:
+        "Thao tác này gỡ bản ghi mã hóa và khóa thiết bị, đồng thời đóng bộ trích xuất trong bộ nhớ. Tệp tải xuống, playlist, lịch sử nghe và dữ liệu tài khoản Google không bị ảnh hưởng.",
+      deleteConfirmAction: "Xóa kho",
+      importOk: "Cookie đã được kiểm tra và mã hóa trên thiết bị",
+      importSessionOk: "Cookie đã được kiểm tra cho phiên hiện tại",
+      importDegraded:
+        "Trình duyệt không lưu được khóa mã hóa, nên cookie chỉ được giữ trong bộ nhớ của phiên này",
+      unlockOk: "Đã mở khóa kho cookie",
+      deleteOk: "Đã xóa kho cookie",
+      errorInvalid: "Tệp này không phải cookies.txt (Netscape) hợp lệ.",
+      errorNoDomains: "Không tìm thấy cookie YouTube hoặc Google nào trong tệp.",
+      errorLocked: "Kho đã lưu đang khóa. Hãy mở khóa trước khi trích xuất.",
+      errorDecrypt: "Không giải mã được kho đã lưu. Hãy nhập lại cookie.",
+      errorStorage: "Không tìm thấy khóa mã hóa đã lưu. Hãy nhập lại cookie.",
+      errorQuota: "Trình duyệt hết hạn mức lưu trữ nên kho mã hóa chưa được lưu.",
+      errorAuthRequired:
+        "YouTube yêu cầu đăng nhập. Cookie có thể bị thiếu, hết hạn hoặc không hợp lệ.",
+      errorBotChallenge:
+        "YouTube trả về thử thách bot. Điều này có thể xảy ra ngay cả khi cookie hợp lệ nếu IP mạng hoặc proxy bị đánh dấu.",
+      errorProxy: "Proxy trích xuất không truy cập được hoặc không đáng tin cậy.",
+      errorUnsupported: "Trình duyệt này không chạy được bộ trích xuất trong trình duyệt.",
+      errorGeneric: "Thao tác với kho cookie thất bại.",
     },
     storagePage: {
       estimatedTitle: "Ước tính dung lượng trình duyệt",

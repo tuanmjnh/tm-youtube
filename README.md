@@ -70,6 +70,8 @@ YouTube may challenge extraction requests from cloud/datacenter proxy IPs with "
 
 TM-Youtube deliberately does **not** distribute a shared Google session cookie jar to browsers. Do not add `YOUTUBE_COOKIES`, `YOUTUBE_COOKIES_B64`, a cookie-export endpoint, or automated session-renewal jobs. A CORS proxy access key compiled into `NEXT_PUBLIC_*` is visible to visitors and is not a secret; enforce access control at the proxy itself. When YouTube challenges a request, show the official-player fallback instead of attempting to bypass the challenge.
 
+To use your own signed-in session, **Settings → Providers → YouTube Authentication** accepts a Netscape `cookies.txt` you export yourself. The file is validated and filtered to YouTube/Google domains locally, kept in memory for the session by default, and only optionally saved on this device as AES-GCM ciphertext plus a non-extractable browser key. The decrypted jar is passed to the in-tab `yt-dlp-wasm` engine and is never sent to this server, logged, or included in diagnostics. Those cookies still travel through the same-origin CORS proxy to YouTube, so the proxy operator can see the session; it is opt-in per user, not a shared jar, and it does not guarantee a fix when YouTube flags the proxy IP.
+
 ## Deployment & CI/CD
 
 Pre-configured deployment files:

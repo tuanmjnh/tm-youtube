@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { StatusBadge } from '@/components/shared/status-badge';
+import { CookieVaultCard } from '@/components/shared/cookie-vault-card';
 import { WasmRuntimeCard } from '@/components/shared/wasm-runtime-card';
 import {
   getClientEngineStatus,
@@ -157,6 +158,8 @@ export default function ProvidersSettingsPage() {
           <WasmRuntimeCard />
         </div>
       </div>
+
+      <CookieVaultCard />
 
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
