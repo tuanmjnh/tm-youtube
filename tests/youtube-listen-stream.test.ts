@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let coordinatorGeneration = 0;
-const selectTrackSpy = vi.fn(async () => {
+const selectTrackSpy = vi.fn(async (_track: { id: string }, _queue: unknown[], _options: unknown) => {
   coordinatorGeneration += 1;
 });
 const stopPlaybackSpy = vi.fn(() => {
