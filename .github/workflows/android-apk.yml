@@ -86,7 +86,7 @@ jobs:
         with:
           name: tm-youtube-android-web-bundle-report
           path: .build/android-static-size-report.txt
-          if-no-files-found: warning
+          if-no-files-found: warn
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
