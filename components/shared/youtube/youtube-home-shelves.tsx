@@ -5,6 +5,7 @@ import { useQueries } from '@tanstack/react-query';
 import { History, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { YouTubeVideoRow } from '@/components/shared/youtube/youtube-video-row';
+import { fetchYouTubeVideo } from '@/modules/platform/api/youtubeApiClient';
 import type { YouTubeVideoItem, YouTubeVideoResponse } from '@/modules/youtube/domain/types';
 import {
   clearYouTubeWatchHistory,
@@ -80,11 +81,8 @@ export function ContinueWatchingShelf() {
   const results = useQueries({
     queries: videoIds.map((videoId) => ({
       queryKey: ['youtube-video', videoId],
-      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<YouTubeVideoResponse> => {
-        const res = await fetch(`/api/youtube/video/${encodeURIComponent(videoId)}`, { signal });
-        if (!res.ok) throw new Error('Failed to load video metadata');
-        return res.json();
-      },
+      queryFn: async ({ signal }: { signal: AbortSignal }): Promise<YouTubeVideoResponse> =>
+        fetchYouTubeVideo(videoId, { signal }),
       staleTime: 10 * 60_000,
       retry: 0,
     })),

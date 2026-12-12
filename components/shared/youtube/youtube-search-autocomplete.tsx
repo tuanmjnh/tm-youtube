@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { fetchYouTubeSuggest } from '@/modules/platform/api/youtubeApiClient';
 import type { YouTubeSuggestResponse, YouTubeVideoItem } from '@/modules/youtube/domain/types';
 import { isYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import {
@@ -70,14 +71,7 @@ export function YouTubeSearchAutocomplete({
 
   const { data, isFetching } = useQuery<YouTubeSuggestResponse>({
     queryKey: ['youtube-suggest', debounced, regionCode],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(
-        `/api/youtube/suggest?q=${encodeURIComponent(debounced)}&regionCode=${encodeURIComponent(regionCode)}`,
-        { signal }
-      );
-      if (!res.ok) throw new Error('Failed to load suggestions');
-      return res.json();
-    },
+    queryFn: async ({ signal }) => fetchYouTubeSuggest({ q: debounced, regionCode }, { signal }),
     enabled:
       open &&
       debounced.length >= 2 &&

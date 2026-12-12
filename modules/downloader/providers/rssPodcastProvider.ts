@@ -1,4 +1,5 @@
 import { sanitizeFilename } from '@/lib/formatters';
+import { resolveApiUrl } from '@/modules/platform/api/apiClient';
 import type {
   MediaFormatDescriptor,
   MediaSourceDescriptor,
@@ -39,35 +40,50 @@ export class RssPodcastProvider implements SourceProvider {
     };
   }
 
+  private unavailable(input: URL, reason: string): MediaSourceDescriptor {
+    return {
+      id: `rss_${Date.now()}`,
+      providerId: this.id,
+      canonicalUrl: input.toString(),
+      title: input.hostname,
+      mediaType: 'audio',
+      transport: 'progressive',
+      formats: [],
+      capabilities: {
+        canPlay: false,
+        canDownload: false,
+        canResume: false,
+        requiresMux: false,
+        requiresProxy: false,
+        requiresHelper: false,
+      },
+      policy: {
+        status: 'restricted',
+        code: 'FORMAT_UNSUPPORTED',
+        reasonMessage: reason,
+      },
+    };
+  }
+
   async inspect(input: URL, signal: AbortSignal): Promise<MediaSourceDescriptor> {
-    const res = await fetch(`/api/feeds/inspect?url=${encodeURIComponent(input.toString())}`, {
+    const endpoint = resolveApiUrl(`/api/feeds/inspect?url=${encodeURIComponent(input.toString())}`);
+    if (!endpoint) {
+      return this.unavailable(
+        input,
+        'RSS feed parsing needs a configured API service, and this build has none. Paste a direct media file URL instead.'
+      );
+    }
+
+    const res = await fetch(endpoint, {
       signal,
     });
 
     if (!res.ok) {
       const payload = await res.json().catch(() => ({}));
-      return {
-        id: `rss_${Date.now()}`,
-        providerId: this.id,
-        canonicalUrl: input.toString(),
-        title: input.hostname,
-        mediaType: 'audio',
-        transport: 'progressive',
-        formats: [],
-        capabilities: {
-          canPlay: false,
-          canDownload: false,
-          canResume: false,
-          requiresMux: false,
-          requiresProxy: false,
-          requiresHelper: false,
-        },
-        policy: {
-          status: 'restricted',
-          code: 'FORMAT_UNSUPPORTED',
-          reasonMessage: payload.error || 'Unable to parse RSS podcast feed from this URL.',
-        },
-      };
+      return this.unavailable(
+        input,
+        payload.error || 'Unable to parse RSS podcast feed from this URL.'
+      );
     }
 
     const data = (await res.json()) as {

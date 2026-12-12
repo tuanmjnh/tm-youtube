@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, HardDrive, ShieldCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, HardDrive, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -21,6 +21,15 @@ import { Progress } from '@/components/ui/progress';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { formatBytes, formatRelativeDate } from '@/lib/formatters';
 import { db } from '@/storage/db/mediaDb';
+import {
+  BackupError,
+  backupFileName,
+  createBackup,
+  parseBackup,
+  restoreBackup,
+  serializeBackup,
+} from '@/modules/backup/backupArchive';
+import { mediaDbBackupStore } from '@/modules/backup/mediaDbBackupStore';
 import { clearYouTubeSearchHistory } from '@/modules/youtube/services/youtubeLibraryService';
 import {
   clearAllOpfsMedia,
@@ -35,6 +44,8 @@ import { useT } from '@/stores/preferences-store';
 export default function StorageSettingsPage() {
   const { t } = useT();
   const [summary, setSummary] = React.useState<StorageSummary | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const importInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const refresh = React.useCallback(async () => {
     const s = await getStorageSummary();
@@ -52,6 +63,41 @@ export default function StorageSettingsPage() {
       active = false;
     };
   }, []);
+
+  const handleExport = async () => {
+    setBusy(true);
+    try {
+      const { archive } = await createBackup(mediaDbBackupStore);
+      const blob = new Blob([serializeBackup(archive)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = backupFileName();
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(t.storagePage.backupExportDone);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleImport = async (file: File) => {
+    setBusy(true);
+    try {
+      const parsed = parseBackup(await file.text());
+      const report = await restoreBackup(parsed.archive, mediaDbBackupStore);
+      toast.success(t.storagePage.backupImportDone.replace('{count}', String(report.written)));
+      await refresh();
+    } catch (error) {
+      const detail = error instanceof BackupError ? error.code : 'IMPORT_FAILED';
+      toast.error(`${t.storagePage.backupImportFailed} (${detail})`);
+    } finally {
+      setBusy(false);
+      if (importInputRef.current) importInputRef.current.value = '';
+    }
+  };
 
   const usedPct =
     summary && summary.quotaBytes > 0
@@ -226,6 +272,38 @@ export default function StorageSettingsPage() {
                 ))}
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-12">
+          <CardHeader>
+            <CardTitle>{t.storagePage.backupTitle}</CardTitle>
+            <CardDescription>{t.storagePage.backupDesc}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleExport()}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.storagePage.exportBackup}</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => importInputRef.current?.click()}
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.storagePage.importBackup}</span>
+            </Button>
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void handleImport(file);
+              }}
+            />
           </CardContent>
         </Card>
       </div>

@@ -15,6 +15,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   rmSync,
   statSync,
@@ -24,6 +25,8 @@ import {
 import path from 'node:path';
 
 const repoRoot = process.cwd();
+/** Non-secret API origin baked into the bundle. Empty means "unconfigured". */
+const apiBaseUrl = (process.env.TM_API_BASE_URL ?? '').trim();
 const stagingRoot = path.join(repoRoot, '.build', 'android-static');
 const assetsRoot = path.join(repoRoot, 'android', 'app', 'src', 'main', 'assets', 'www');
 const copyToAndroid = !process.argv.includes('--no-copy');
@@ -114,6 +117,8 @@ function buildStaticBundle() {
         NEXT_TELEMETRY_DISABLED: '1',
         // Static export has no server, so build-time public config must already be set.
         TM_ANDROID_STATIC_BUILD: '1',
+        // Non-secret API origin for the bundled shell. Read by the API runtime config.
+        ...(apiBaseUrl ? { NEXT_PUBLIC_TM_API_BASE_URL: apiBaseUrl } : {}),
       },
     });
   } catch {
@@ -144,6 +149,7 @@ function publish(out) {
     nextVersion: readNextVersion(),
     assetCount: countFiles(assetsRoot),
     assetBytes: sizeOf(assetsRoot),
+    apiBaseUrl: apiBaseUrl || null,
   };
   writeFileSync(path.join(assetsRoot, 'build-info.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -158,13 +164,9 @@ function publish(out) {
 
 function readNextVersion() {
   try {
-    const pkg = JSON.parse(
-      execFileSync(process.execPath, ['-p', 'require("./package.json").dependencies.next'], {
-        cwd: repoRoot,
-        encoding: 'utf8',
-      })
-    );
-    return String(pkg);
+    const raw = readFileSync(path.join(repoRoot, 'package.json'), 'utf8');
+    const pkg = JSON.parse(raw);
+    return String(pkg.dependencies?.next ?? pkg.devDependencies?.next ?? '') || null;
   } catch {
     return null;
   }

@@ -21,6 +21,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/shared/empty-state';
 import { YouTubeNoticeBadges } from '@/components/shared/youtube/youtube-notice-badges';
 import { YouTubeVideoRow } from '@/components/shared/youtube/youtube-video-row';
+import {
+  fetchYouTubeSearch,
+  fetchYouTubeVideo,
+  isYouTubeLiveApiAvailable,
+} from '@/modules/platform/api/youtubeApiClient';
 import type {
   YouTubeSearchResponse,
   YouTubeVideoResponse,
@@ -32,6 +37,7 @@ import {
   toggleYouTubeBookmark,
 } from '@/modules/youtube/services/youtubeLibraryService';
 import {
+  YOUTUBE_REGION_BY_LOCALE,
   formatUploadDate,
   formatViewCount,
   videoDurationLabel,
@@ -70,11 +76,7 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
 
   const { data: videoData } = useQuery<YouTubeVideoResponse>({
     queryKey: ['youtube-video', videoId],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(`/api/youtube/video/${encodeURIComponent(videoId)}`, { signal });
-      if (!res.ok) throw new Error('Failed to load video metadata');
-      return res.json();
-    },
+    queryFn: async ({ signal }) => fetchYouTubeVideo(videoId, { signal }),
     staleTime: 10 * 60_000,
     retry: 0,
   });
@@ -84,13 +86,12 @@ export function YouTubeTheater({ videoId }: { videoId: string }) {
 
   const { data: relatedData } = useQuery<YouTubeSearchResponse>({
     queryKey: ['youtube-related', videoId, channelTitle],
-    queryFn: async ({ signal }) => {
-      const q = encodeURIComponent(channelTitle ?? videoId);
-      const res = await fetch(`/api/youtube/search?q=${q}&maxResults=10`, { signal });
-      if (!res.ok) throw new Error('Failed to load related videos');
-      return res.json();
-    },
-    enabled: Boolean(channelTitle),
+    queryFn: async ({ signal }) =>
+      fetchYouTubeSearch(
+        { q: channelTitle ?? videoId, regionCode: YOUTUBE_REGION_BY_LOCALE[locale], maxResults: 10 },
+        { signal }
+      ),
+    enabled: Boolean(channelTitle) && isYouTubeLiveApiAvailable(),
     staleTime: 10 * 60_000,
     retry: 0,
   });

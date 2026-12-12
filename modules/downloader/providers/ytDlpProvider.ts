@@ -1,3 +1,4 @@
+import { resolveApiUrl } from '@/modules/platform/api/apiClient';
 import type { MediaSourceDescriptor, ProviderCapabilities, SourceProvider } from '../domain/types';
 
 /**
@@ -45,7 +46,15 @@ export class YtDlpProvider implements SourceProvider {
 }
 
 async function inspectOnServer(input: URL, signal: AbortSignal): Promise<MediaSourceDescriptor> {
-  const res = await fetch('/api/downloader/inspect', {
+  const endpoint = resolveApiUrl('/api/downloader/inspect');
+  if (!endpoint) {
+    return unavailableSource(
+      input,
+      'Extraction needs a configured API service, and this build has none. Use a direct media file URL instead.'
+    );
+  }
+
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ url: input.toString() }),
@@ -57,32 +66,38 @@ async function inspectOnServer(input: URL, signal: AbortSignal): Promise<MediaSo
     | null;
 
   if (!res.ok || !payload || payload.error) {
-    return {
-      id: `src_${Date.now()}`,
-      providerId: 'yt-dlp',
-      engine: 'server',
-      canonicalUrl: input.toString(),
-      title: 'Unsupported Source',
-      mediaType: 'unknown',
-      transport: 'unknown',
-      formats: [],
-      capabilities: {
-        canPlay: false,
-        canDownload: false,
-        canResume: false,
-        requiresMux: false,
-        requiresProxy: false,
-        requiresHelper: true,
-      },
-      policy: {
-        status: 'restricted',
-        code: 'EXTRACTOR_UNAVAILABLE',
-        reasonMessage:
-          payload?.error ??
-          'The extractor could not read this URL. Paste a direct media file URL instead.',
-      },
-    };
+    return unavailableSource(
+      input,
+      payload?.error ??
+        'The extractor could not read this URL. Paste a direct media file URL instead.'
+    );
   }
 
   return payload;
+}
+
+function unavailableSource(input: URL, reason: string): MediaSourceDescriptor {
+  return {
+    id: `src_${Date.now()}`,
+    providerId: 'yt-dlp',
+    engine: 'server',
+    canonicalUrl: input.toString(),
+    title: 'Unsupported Source',
+    mediaType: 'unknown',
+    transport: 'unknown',
+    formats: [],
+    capabilities: {
+      canPlay: false,
+      canDownload: false,
+      canResume: false,
+      requiresMux: false,
+      requiresProxy: false,
+      requiresHelper: true,
+    },
+    policy: {
+      status: 'restricted',
+      code: 'EXTRACTOR_UNAVAILABLE',
+      reasonMessage: reason,
+    },
+  };
 }

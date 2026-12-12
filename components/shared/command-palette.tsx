@@ -17,6 +17,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Artwork } from '@/components/shared/artwork';
 import type { YouTubeSuggestResponse } from '@/modules/youtube/domain/types';
+import { fetchYouTubeSuggest } from '@/modules/platform/api/youtubeApiClient';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import { youtubeWatchHref } from '@/modules/youtube/utils/youtubeFormat';
 import { triggerYouTubeVideoSelection } from '@/modules/youtube/utils/selectYouTubeVideo';
@@ -44,16 +45,11 @@ export function CommandPalette() {
   // The header search must find videos, not just app routes.
   const { data: videoData, isFetching } = useQuery<YouTubeSuggestResponse>({
     queryKey: ['youtube-suggest-palette', trimmed],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(
-        `/api/youtube/suggest?q=${encodeURIComponent(trimmed)}&regionCode=${encodeURIComponent(
-          locale === 'vi' ? 'VN' : 'US'
-        )}`,
+    queryFn: async ({ signal }) =>
+      fetchYouTubeSuggest(
+        { q: trimmed, regionCode: locale === 'vi' ? 'VN' : 'US' },
         { signal }
-      );
-      if (!res.ok) throw new Error('Failed to load YouTube suggestions');
-      return res.json();
-    },
+      ),
     enabled: open && trimmed.length >= 2 && !isDirectVideo,
     staleTime: 5 * 60_000,
     retry: 0,

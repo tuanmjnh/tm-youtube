@@ -11,6 +11,12 @@ import { YouTubeNoticeBadges } from '@/components/shared/youtube/youtube-notice-
 import { YouTubeResultsSkeleton } from '@/components/shared/youtube/youtube-results-skeleton';
 import { YouTubeSearchAutocomplete } from '@/components/shared/youtube/youtube-search-autocomplete';
 import { YouTubeVideoCard } from '@/components/shared/youtube/youtube-video-card';
+import {
+  fetchYouTubeCategories,
+  fetchYouTubeHomeFeed,
+  fetchYouTubeSearch,
+  isYouTubeLiveApiAvailable,
+} from '@/modules/platform/api/youtubeApiClient';
 import { parseYouTubeUrl } from '@/modules/youtube/policies/youtubePolicyGuard';
 import type {
   YouTubeCategoriesResponse,
@@ -42,11 +48,7 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
 
   const { data: categories } = useQuery<YouTubeCategoriesResponse>({
     queryKey: ['youtube-categories', regionCode],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(`/api/youtube/categories?regionCode=${regionCode}`, { signal });
-      if (!res.ok) throw new Error('Failed to load YouTube categories');
-      return res.json();
-    },
+    queryFn: async ({ signal }) => fetchYouTubeCategories({ regionCode }, { signal }),
     staleTime: 60 * 60_000,
     retry: 0,
   });
@@ -57,14 +59,15 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
       queryKey: ['youtube-feed', isSearch ? activeQuery : 'home', categoryId, regionCode],
       initialPageParam: undefined as string | undefined,
       queryFn: async ({ pageParam, signal }) => {
-        const params = new URLSearchParams({ regionCode, maxResults: String(PAGE_SIZE) });
-        if (categoryId) params.set('videoCategoryId', categoryId);
-        if (typeof pageParam === 'string') params.set('pageToken', pageParam);
-        const endpoint = isSearch ? '/api/youtube/search' : '/api/youtube/home';
-        if (isSearch) params.set('q', activeQuery);
-        const res = await fetch(`${endpoint}?${params.toString()}`, { signal });
-        if (!res.ok) throw new Error('Failed to load YouTube results');
-        return res.json();
+        const params = {
+          regionCode,
+          maxResults: PAGE_SIZE,
+          videoCategoryId: categoryId ?? undefined,
+          pageToken: typeof pageParam === 'string' ? pageParam : undefined,
+        };
+        return isSearch
+          ? fetchYouTubeSearch({ ...params, q: activeQuery }, { signal })
+          : fetchYouTubeHomeFeed(params, { signal });
       },
       getNextPageParam: (lastPage) => lastPage.nextPageToken,
     });
@@ -114,11 +117,14 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
     router.replace(`${pathname}?q=${encodeURIComponent(trimmed)}`);
   };
 
-  const noticeText = firstPage?.notice
-    ? firstPage.errorCode === 'YOUTUBE_API_KEY_MISSING'
-      ? t.youtube.noticeApiKeyMissing
-      : t.youtube.noticeCuratedFallback
-    : undefined;
+  const liveApiAvailable = isYouTubeLiveApiAvailable();
+  const noticeText = !liveApiAvailable
+    ? t.youtube.noticeApiUnconfigured
+    : firstPage?.notice
+      ? firstPage.errorCode === 'YOUTUBE_API_KEY_MISSING'
+        ? t.youtube.noticeApiKeyMissing
+        : t.youtube.noticeCuratedFallback
+      : undefined;
 
   return (
     <div className="space-y-4">

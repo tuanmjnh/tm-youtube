@@ -91,13 +91,11 @@ class LocalCookieVault(
     suspend fun initialize(): VaultStatusSnapshot {
         val meta = withContext(Dispatchers.IO) { metadataStore.read() }
         val fileExists = withContext(Dispatchers.IO) { vaultFile.exists() }
-        val reconciled = when {
-            !meta.configured -> meta
-            meta.rememberOnDevice && !fileExists -> meta.copy(needsReimport = true)
-            // A session-only import cannot survive a lock or a process restart.
-            !meta.rememberOnDevice && unlockedBytes == null -> meta.copy(needsReimport = true)
-            else -> meta
-        }
+        val reconciled = VaultLifecyclePolicy.reconcile(
+            meta = meta,
+            vaultFileExists = fileExists,
+            hasUnlockedBytes = unlockedBytes != null,
+        )
         if (reconciled != meta) {
             withContext(Dispatchers.IO) { metadataStore.save(reconciled) }
         }
@@ -306,11 +304,7 @@ class LocalCookieVault(
         zeroizeInMemory()
         val meta = withContext(Dispatchers.IO) { metadataStore.read() }
         // A session-only jar cannot be recovered after a lock.
-        val next = if (meta.configured && !meta.rememberOnDevice) {
-            meta.copy(needsReimport = true)
-        } else {
-            meta
-        }
+        val next = VaultLifecyclePolicy.afterLock(meta)
         if (next != meta) {
             withContext(Dispatchers.IO) { metadataStore.save(next) }
         }
@@ -354,12 +348,13 @@ class LocalCookieVault(
         autoLockJob = null
         zeroizeInMemory()
         encryptedWithAuthBoundKey = false
-        withContext(Dispatchers.IO) {
+        val cleared = withContext(Dispatchers.IO) {
             if (vaultFile.exists()) vaultFile.delete()
             crypto.deleteKeys()
-            metadataStore.clearKeepingPreferences()
+            val deleted = VaultLifecyclePolicy.afterDelete(metadataStore.read())
+            metadataStore.save(deleted)
+            deleted
         }
-        val cleared = withContext(Dispatchers.IO) { metadataStore.read() }
         bumpRevision()
         return publish(cleared)
     }
@@ -370,15 +365,14 @@ class LocalCookieVault(
      */
     suspend fun releaseForEngine(): Result<String> {
         val meta = withContext(Dispatchers.IO) { metadataStore.read() }
-        if (!meta.configured) {
-            return Result.failure(IllegalStateException("NOT_CONFIGURED"))
+        when (VaultLifecyclePolicy.releaseDecision(meta, unlockedBytes != null)) {
+            VaultReleaseDecision.NotConfigured -> return Result.failure(IllegalStateException("NOT_CONFIGURED"))
+            VaultReleaseDecision.NeedsReimport -> return Result.failure(IllegalStateException("NEEDS_REIMPORT"))
+            VaultReleaseDecision.Locked -> return Result.failure(IllegalStateException("CREDENTIAL_LOCKED"))
+            VaultReleaseDecision.Ready -> Unit
         }
         val bytes = unlockedBytes
-            ?: return Result.failure(
-                IllegalStateException(
-                    if (meta.needsReimport) "NEEDS_REIMPORT" else "CREDENTIAL_LOCKED"
-                )
-            )
+            ?: return Result.failure(IllegalStateException("CREDENTIAL_LOCKED"))
         val jar = String(bytes, StandardCharsets.UTF_8)
         if (jar.length > MAX_RELEASED_JAR_CHARS) {
             // Never truncate a jar and report success.
@@ -486,12 +480,7 @@ class LocalCookieVault(
 
     private fun buildStatusSnapshot(meta: VaultMetadata): VaultStatusSnapshot {
         val isUnlocked = unlockedBytes != null
-        val validationStatus = when {
-            !meta.configured -> "not-configured"
-            meta.needsReimport -> "needs-reimport"
-            isUnlocked -> "ready"
-            else -> "locked"
-        }
+        val validationStatus = VaultLifecyclePolicy.status(meta, isUnlocked)
         return VaultStatusSnapshot(
             configured = meta.configured,
             locked = !isUnlocked,
@@ -516,7 +505,7 @@ class LocalCookieVault(
 
     companion object {
         private const val VAULT_FILE_NAME = "tm_credential_vault.bin"
-        private const val AUTO_LOCK_IDLE_MS = 15 * 60 * 1000L
+        private const val AUTO_LOCK_IDLE_MS = VaultLifecyclePolicy.AUTO_LOCK_IDLE_MS
         /** Leaves room for the JSON envelope inside the 4 MiB inbound bridge limit. */
         private const val MAX_RELEASED_JAR_CHARS = 4 * 1024 * 1024 - 64 * 1024
     }

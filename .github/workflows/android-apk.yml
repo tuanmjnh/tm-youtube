@@ -79,6 +79,10 @@ jobs:
 
       - name: Build bundled web frontend
         working-directory: .
+        # Optional non-secret API origin for YouTube metadata. Empty means the
+        # bundle reports "unconfigured" and shows curated/empty data.
+        env:
+          TM_API_BASE_URL: ${{ vars.TM_API_BASE_URL }}
         run: pnpm build:android:web
 
       - name: Upload bundle size report

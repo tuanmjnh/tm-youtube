@@ -293,6 +293,7 @@ export interface TranslationDictionary {
     unavailableTitle: string;
     unavailableDesc: string;
     noticeApiKeyMissing: string;
+    noticeApiUnconfigured: string;
     noticeCuratedFallback: string;
     noticeVideoUnavailable: string;
     madeForKidsNotice: string;
@@ -550,6 +551,13 @@ export interface TranslationDictionary {
     opfsFilesTitle: string;
     opfsFilesDesc: string;
     noFiles: string;
+    backupTitle: string;
+    backupDesc: string;
+    exportBackup: string;
+    importBackup: string;
+    backupExportDone: string;
+    backupImportDone: string;
+    backupImportFailed: string;
   };
   nativeCompanion: {
     title: string;
@@ -868,6 +876,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "This video may be private, removed, or not embeddable. Try another video.",
       noticeApiKeyMissing:
         "Live YouTube search is not configured on this server. Showing a fixed set of official YouTube videos; paste any YouTube link or video ID to open it in the official player.",
+      noticeApiUnconfigured:
+        "This app build has no YouTube metadata service configured. Search and home lists stay empty; paste any YouTube link or video ID to open it in the official player.",
       noticeCuratedFallback:
         "YouTube Data API is unavailable right now. Showing a fixed set of official YouTube videos; paste any YouTube link or video ID to open it in the official player.",
       noticeVideoUnavailable:
@@ -1155,6 +1165,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       opfsFilesTitle: "OPFS Files",
       opfsFilesDesc: "Private files managed by the origin file system.",
       noFiles: "No OPFS files currently stored.",
+      backupTitle: "Local Backup",
+      backupDesc:
+        "Export your library, playlists, history, bookmarks and settings as one JSON file. Media files and credentials are not included. Use it to move data between the web app and the Android APK, because each origin keeps its own storage.",
+      exportBackup: "Export Backup",
+      importBackup: "Import Backup",
+      backupExportDone: "Backup file saved",
+      backupImportDone: "Import finished: {count} row(s) written",
+      backupImportFailed: "This file could not be imported",
     },
     nativeCompanion: {
       title: "Android Native Companion & Media3",
@@ -1476,6 +1494,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Video có thể ở chế độ riêng tư, đã bị xóa hoặc không cho phép nhúng. Hãy thử video khác.",
       noticeApiKeyMissing:
         "Tìm kiếm YouTube trực tuyến chưa được cấu hình trên máy chủ này. Đang hiển thị một số video YouTube chính thức cố định; bạn vẫn có thể dán link hoặc ID video YouTube để mở bằng trình phát chính thức.",
+      noticeApiUnconfigured:
+        "Bản ứng dụng này chưa cấu hình dịch vụ dữ liệu YouTube. Danh sách tìm kiếm và trang chủ sẽ trống; bạn vẫn có thể dán link hoặc ID video YouTube để mở bằng trình phát chính thức.",
       noticeCuratedFallback:
         "YouTube Data API hiện không khả dụng. Đang hiển thị một số video YouTube chính thức cố định; bạn vẫn có thể dán link hoặc ID video YouTube để mở bằng trình phát chính thức.",
       noticeVideoUnavailable:
@@ -1765,6 +1785,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       opfsFilesDesc:
         "Các file riêng tư nằm trong hệ thống tệp gốc của ứng dụng.",
       noFiles: "Hiện chưa có file nào trong OPFS.",
+      backupTitle: "Sao lưu cục bộ",
+      backupDesc:
+        "Xuất thư viện, playlist, lịch sử, bookmark và cài đặt thành một tệp JSON. Tệp này không chứa file media và thông tin đăng nhập. Dùng nó để chuyển dữ liệu giữa bản web và bản APK Android, vì mỗi nguồn gốc lưu trữ riêng.",
+      exportBackup: "Xuất bản sao lưu",
+      importBackup: "Nhập bản sao lưu",
+      backupExportDone: "Đã lưu tệp sao lưu",
+      backupImportDone: "Đã nhập xong: ghi {count} dòng",
+      backupImportFailed: "Không nhập được tệp này",
     },
     nativeCompanion: {
       title: "Ứng dụng Android Companion & Media3",

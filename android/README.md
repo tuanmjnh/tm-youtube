@@ -6,6 +6,7 @@ Bundled Android app. The TM-Youtube frontend is built as a static export, packag
 - **Package ID**: `com.tmyoutube.companion` (`minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`)
 - **Web mode**: `TM_ANDROID_WEB_MODE` in `gradle.properties`. `bundled` (default) loads the frontend from APK assets and trusts only `https://appassets.androidplatform.net`. `remote` is for debug builds and loads `TM_YOUTUBE_ORIGIN` over HTTPS.
 - **Bundled frontend**: `pnpm build:android:web` writes `android/app/src/main/assets/www` (git-ignored). Gradle fails with a clear message when that bundle is missing.
+- **Online YouTube metadata (optional)**: the bundled shell has no Next.js server, so `/api/*` does not exist there. Set the non-secret `TM_API_BASE_URL` (for example `https://api.example.com`) when you run `pnpm build:android:web`; the bundle then sends YouTube/feed requests to that HTTPS origin. Leave it empty and those screens show curated or empty data with a notice. Never put a credential in it.
 - **Single-Player Invariant**: Web bridge (`AndroidNativeBridgeClient` / `WebNativeMessageBridge`) pauses the Web `HTMLAudioElement` before routing authorized HTTPS/HLS audio to `Media3` (`PlaybackService`), and pauses `Media3` whenever switching to OPFS local audio or visual video/YouTube players.
 - **OPFS & YouTube Scope**:
   - `podcast`, `licensed-stream`, and `publisher-provided` HTTPS/HLS audio tracks route through AndroidX Media3 for lock-screen, Bluetooth, and background audio playback.
@@ -130,8 +131,10 @@ Build release AAB for Google Play Console Internal Testing (requires local relea
 - [ ] **Phone Call / Audio Focus**: Simulate incoming call or another media app -> playback pauses/ducks properly without overlapping audio.
 - [ ] **Single-Player Handoff**: While Media3 audio plays, start an OPFS local track or YouTube video -> Media3 pauses immediately with no double playback.
 - [ ] **WebView Reload Sync**: Reload or rotate screen while Media3 is playing -> Web player dock reflects current track, position, and play/pause state without restarting from 0s.
+- [ ] **Notification Controls**: While a podcast/HLS stream plays, the notification and lock screen show only Previous, Play/Pause and Next; shuffle/repeat changes in the Web player appear in the native session and back.
 - [ ] **Notification Denial**: Deny `POST_NOTIFICATIONS` on Android 13+ -> app stays functional and Media3 playback never crashes.
 - [ ] **AndroidKeyStore Vault**: Import Netscape `cookies.txt` via SAF picker, test Lock -> Biometric/Screen Lock Unlock -> Rotate -> Process Restart -> Delete Vault; verify `adb backup` / Data Extraction excludes vault ciphertext.
+- [ ] **Vault Lifecycle**: After a lock, delete or 15 minutes of idle, the next extraction answers `COOKIE_VAULT_LOCKED` or `NEEDS_REIMPORT` and never opens a biometric prompt; the WebView storage and logcat show no cookie text.
 
 ## Google Play Release Checklist
 - Targets Android 16 (`targetSdk = 36`) with `FOREGROUND_SERVICE_MEDIA_PLAYBACK` declared only for active user-initiated `MediaSessionService` playback.
