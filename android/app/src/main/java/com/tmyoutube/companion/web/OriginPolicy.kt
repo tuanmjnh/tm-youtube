@@ -10,23 +10,37 @@ enum class NavigationDecision {
     BLOCK,
 }
 
+/**
+ * Trust rules for the WebView and the native bridge.
+ *
+ * In bundled mode the only trusted origin is the WebViewAssetLoader origin, so a
+ * release build can never hand the native bridge to a remote site. Remote mode is
+ * for debug builds only and trusts the explicitly configured HTTPS origins.
+ */
 class OriginPolicy(
     primaryOriginRaw: String = BuildConfig.WEB_APP_ORIGIN,
     allowedOriginsCsv: String = BuildConfig.ALLOWED_ORIGINS_CSV,
+    bundledLocal: Boolean = false,
 ) {
+    val isBundledLocal: Boolean = bundledLocal
     val primaryOrigin: String
     val allowedOrigins: Set<String>
 
     init {
-        val normalizedPrimary = normalizeHttpsOrigin(primaryOriginRaw)
-            ?: throw IllegalArgumentException("WEB_APP_ORIGIN must be an explicit HTTPS origin.")
-        val parsedSet = allowedOriginsCsv
-            .split(',')
-            .mapNotNull { normalizeHttpsOrigin(it) }
-            .toMutableSet()
-        parsedSet.add(normalizedPrimary)
-        primaryOrigin = normalizedPrimary
-        allowedOrigins = parsedSet.toSet()
+        if (bundledLocal) {
+            primaryOrigin = LOCAL_ASSET_ORIGIN
+            allowedOrigins = setOf(LOCAL_ASSET_ORIGIN)
+        } else {
+            val normalizedPrimary = normalizeHttpsOrigin(primaryOriginRaw)
+                ?: throw IllegalArgumentException("WEB_APP_ORIGIN must be an explicit HTTPS origin.")
+            val parsedSet = allowedOriginsCsv
+                .split(',')
+                .mapNotNull { normalizeHttpsOrigin(it) }
+                .toMutableSet()
+            parsedSet.add(normalizedPrimary)
+            primaryOrigin = normalizedPrimary
+            allowedOrigins = parsedSet.toSet()
+        }
     }
 
     fun isTrustedOrigin(rawOriginOrUrl: String?): Boolean {
@@ -58,6 +72,9 @@ class OriginPolicy(
     }
 
     companion object {
+        /** Reserved AndroidX WebViewAssetLoader origin. */
+        const val LOCAL_ASSET_ORIGIN = "https://appassets.androidplatform.net"
+
         fun normalizeHttpsOrigin(rawUrl: String?): String? {
             if (rawUrl.isNullOrBlank()) return null
             val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null

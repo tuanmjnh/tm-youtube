@@ -4,4 +4,5 @@
     <string name="retry_action">Thử lại</string>
     <string name="offline_title">Không thể tải ứng dụng web</string>
     <string name="offline_subtitle">Kiểm tra kết nối mạng hoặc thử tải lại trang TM Youtube.</string>
+    <string name="bundled_load_failed">Không mở được trang trong APK. Cài lại bản APK mới.</string>
 </resources>

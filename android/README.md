@@ -1,10 +1,11 @@
 # TM Youtube Android Native Companion (`com.tmyoutube.companion`)
 
-Native Android companion app wrapping the live HTTPS TM-Youtube web workspace (`WebView` + `WebMessageCompat`), offloading authorized remote HTTPS/HLS audio to **AndroidX Media3** background playback, and protecting user-imported local cookie jars with **AndroidKeyStore AES-256-GCM** and optional biometric/device unlock.
+Bundled Android app. The TM-Youtube frontend is built as a static export, packaged in the APK and served from `https://appassets.androidplatform.net` through AndroidX `WebViewAssetLoader`, so the app shell and local screens start without the web server. Authorized remote HTTPS/HLS audio goes to **AndroidX Media3** background playback, and user-imported cookie jars are protected by **AndroidKeyStore AES-256-GCM** with optional biometric/device unlock.
 
 ## Architecture & Strict Boundaries
 - **Package ID**: `com.tmyoutube.companion` (`minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`)
-- **Trusted Web Origin**: Configured via `TM_YOUTUBE_ORIGIN` / `TM_YOUTUBE_ALLOWED_ORIGINS` in `gradle.properties` (defaults to `https://tm-youtube.vercel.app`) and baked into `BuildConfig`.
+- **Web mode**: `TM_ANDROID_WEB_MODE` in `gradle.properties`. `bundled` (default) loads the frontend from APK assets and trusts only `https://appassets.androidplatform.net`. `remote` is for debug builds and loads `TM_YOUTUBE_ORIGIN` over HTTPS.
+- **Bundled frontend**: `pnpm build:android:web` writes `android/app/src/main/assets/www` (git-ignored). Gradle fails with a clear message when that bundle is missing.
 - **Single-Player Invariant**: Web bridge (`AndroidNativeBridgeClient` / `WebNativeMessageBridge`) pauses the Web `HTMLAudioElement` before routing authorized HTTPS/HLS audio to `Media3` (`PlaybackService`), and pauses `Media3` whenever switching to OPFS local audio or visual video/YouTube players.
 - **OPFS & YouTube Scope**:
   - `podcast`, `licensed-stream`, and `publisher-provided` HTTPS/HLS audio tracks route through AndroidX Media3 for lock-screen, Bluetooth, and background audio playback.
@@ -91,10 +92,25 @@ The repository commits the complete Gradle Wrapper (Gradle 8.11.1, SHA-256 pinne
 
 In Git Bash on Windows, make sure the wrapper keeps its executable bit (`git ls-files -s android/gradlew` must show `100755`). If it shows `100644`, the script fails with `Permission denied` (exit code 126). Fix it with `git update-index --chmod=+x android/gradlew`.
 
+Build the frontend bundle first, then the APK. One command does both:
+
+```bash
+pnpm build:android:apk
+```
+
+Or run the two steps yourself:
+
+```bash
+pnpm build:android:web      # static export -> android/app/src/main/assets/www
+cd android
+./gradlew lintDebug testDebugUnitTest assembleDebug
+```
+
+Debug builds that must talk to the live site instead of the bundle:
+
 ```bash
 cd android
-# Override trusted production/preview HTTPS origin if needed:
-./gradlew -PTM_YOUTUBE_ORIGIN="https://your-app.vercel.app" lintDebug testDebugUnitTest assembleDebug
+./gradlew -PTM_ANDROID_WEB_MODE=remote -PTM_YOUTUBE_ORIGIN="https://your-app.vercel.app" assembleDebug
 ```
 
 Install debug APK on a physical USB/Wi-Fi ADB device:

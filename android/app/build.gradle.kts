@@ -20,6 +20,16 @@ val configuredAllowedOrigins = (project.findProperty("TM_YOUTUBE_ALLOWED_ORIGINS
     ?.takeIf { it.isNotBlank() }
     ?: configuredWebOrigin
 
+// Bundled is the release default: the app shell ships in the APK. "remote" stays for
+// debug builds that must talk to a live HTTPS origin.
+val bundledWebMode = (project.findProperty("TM_ANDROID_WEB_MODE") as? String)
+    ?.trim()
+    ?.lowercase()
+    ?.let { it != "remote" }
+    ?: true
+
+val bundledWebAssets = layout.projectDirectory.dir("src/main/assets/www")
+
 android {
     namespace = "com.tmyoutube.companion"
     compileSdk = 36
@@ -35,6 +45,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "WEB_APP_ORIGIN", escapeForBuildConfig(configuredWebOrigin))
         buildConfigField("String", "ALLOWED_ORIGINS_CSV", escapeForBuildConfig(configuredAllowedOrigins))
+        buildConfigField("boolean", "BUNDLED_WEB_MODE", bundledWebMode.toString())
     }
 
     signingConfigs {
@@ -88,6 +99,20 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+// Fail with an actionable message instead of packaging an empty shell.
+if (bundledWebMode) {
+    tasks.matching { it.name == "preBuild" }.configureEach {
+        doFirst {
+            val index = bundledWebAssets.file("index.html").asFile
+            if (!index.isFile) {
+                throw GradleException(
+                    "Bundled frontend missing at ${index.path}. Run `pnpm build:android:web` (or `npm run build:android:web`) before the Gradle build."
+                )
+            }
         }
     }
 }

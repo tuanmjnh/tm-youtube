@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { getPlatformInfo } from '@/lib/platform';
+import { androidNativeBridge } from '@/modules/platform/androidNativeBridge';
 import { useT } from '@/stores/preferences-store';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -211,6 +212,9 @@ export function ServiceWorkerRegistrar() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+
+    // The APK owns a versioned asset bundle; a service worker cache would shadow it.
+    if (androidNativeBridge.hasNativeBridgeTransport()) return;
 
     // sw.js serves /_next/static/* cache-first, but dev chunk URLs are not content-hashed,
     // so a stale cache pins old JS and breaks hydration. Unregister it in dev instead.

@@ -52,6 +52,7 @@ import com.tmyoutube.companion.playback.PlaybackController
 import com.tmyoutube.companion.security.LocalCookieVault
 import com.tmyoutube.companion.security.VaultStatusSnapshot
 import com.tmyoutube.companion.settings.CompanionSettingsContent
+import com.tmyoutube.companion.web.BundledWebAssets
 import com.tmyoutube.companion.web.OriginPolicy
 import com.tmyoutube.companion.web.TmYoutubeWebViewClient
 import com.tmyoutube.companion.web.TmYoutubeWebViewFactory
@@ -65,6 +66,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var localCookieVault: LocalCookieVault
     private lateinit var messageBridge: WebNativeMessageBridge
     private var retainedWebView: WebView? = null
+    private var appAssetLoader: androidx.webkit.WebViewAssetLoader? = null
 
     private var connectionError by mutableStateOf<String?>(null)
     private var settingsSheetOpen by mutableStateOf(false)
@@ -103,7 +105,12 @@ class MainActivity : FragmentActivity() {
 
         requestNotificationPermissionIfNeeded()
 
-        originPolicy = OriginPolicy()
+        originPolicy = OriginPolicy(bundledLocal = BuildConfig.BUNDLED_WEB_MODE)
+        val assetLoader = if (originPolicy.isBundledLocal) {
+            BundledWebAssets.createAssetLoader(this)
+        } else {
+            null
+        }
 
         var bridgeRef: WebNativeMessageBridge? = null
         playbackController = PlaybackController(this) { snap ->
@@ -134,13 +141,21 @@ class MainActivity : FragmentActivity() {
             originPolicy = originPolicy,
             onExternalUrl = { url -> TmYoutubeWebViewFactory.openExternalInCustomTabs(this, url) },
             onConnectionStateChanged = { isError, message ->
-                connectionError = if (isError) message ?: getString(R.string.offline_subtitle) else null
+                connectionError = if (isError) {
+                    message ?: getString(
+                        if (originPolicy.isBundledLocal) R.string.bundled_load_failed else R.string.offline_subtitle
+                    )
+                } else {
+                    null
+                }
             },
             onRendererGone = {
                 recreateWebView()
             },
+            assetLoader = assetLoader,
         )
 
+        appAssetLoader = assetLoader
         retainedWebView = createAttachedWebView(webViewClient)
 
         onBackPressedDispatcher.addCallback(
@@ -301,9 +316,16 @@ class MainActivity : FragmentActivity() {
             originPolicy = originPolicy,
             onExternalUrl = { url -> TmYoutubeWebViewFactory.openExternalInCustomTabs(this, url) },
             onConnectionStateChanged = { isError, message ->
-                connectionError = if (isError) message ?: getString(R.string.offline_subtitle) else null
+                connectionError = if (isError) {
+                    message ?: getString(
+                        if (originPolicy.isBundledLocal) R.string.bundled_load_failed else R.string.offline_subtitle
+                    )
+                } else {
+                    null
+                }
             },
             onRendererGone = { recreateWebView() },
+            assetLoader = appAssetLoader,
         )
         retainedWebView = createAttachedWebView(webViewClient)
     }

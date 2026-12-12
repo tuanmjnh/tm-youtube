@@ -14,6 +14,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "build:android:web": "node scripts/build-android-static.mjs",
+    "build:android:apk": "node scripts/build-android-apk.mjs",
     "sync:ytdlp": "node scripts/sync-ytdlp-vendor.mjs",
     "postinstall": "node scripts/sync-ytdlp-vendor.mjs",
     "clean": "next clean"

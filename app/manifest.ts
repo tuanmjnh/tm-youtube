@@ -1,5 +1,8 @@
 import type { MetadataRoute } from 'next';
 
+// The manifest is constant, so it can also be prerendered by the Android static export.
+export const dynamic = 'force-static';
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',

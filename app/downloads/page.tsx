@@ -55,7 +55,12 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatDuration, formatRelativeDate, formatSpeed } from '@/lib/formatters';
 import { db, type DownloadJobRecord, type TrackRecord } from '@/storage/db/mediaDb';
 import { playerCoordinator } from '@/modules/player/controller/playerCoordinator';
-import { pickBestFormat, type BatchDownloadMode } from '@/modules/downloader/formatSelection';
+import {
+  DOWNLOAD_FORMAT_CHOICES,
+  findFormatChoice,
+  pickFormatForChoice,
+  type DownloadFormatChoice,
+} from '@/modules/downloader/formatSelection';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import {
   cancelDownload,
@@ -137,7 +142,7 @@ function DownloadsPageInner() {
     () => 3
   );
 
-  const [mode, setMode] = React.useState<BatchDownloadMode>('video');
+  const [formatChoice, setFormatChoice] = React.useState<DownloadFormatChoice>('best-video');
   const [busy, setBusy] = React.useState(false);
   const [batch, setBatch] = React.useState<BatchItem[]>([]);
   const [jobs, setJobs] = React.useState<DownloadJobRecord[]>([]);
@@ -204,7 +209,7 @@ function DownloadsPageInner() {
           if (!descriptor.capabilities.canDownload) {
             throw new Error(descriptor.policy.reasonMessage || 'Source does not permit downloading.');
           }
-          const format = pickBestFormat(descriptor.formats, mode);
+          const format = pickFormatForChoice(descriptor.formats, formatChoice);
           if (!format) throw new Error('No downloadable format found.');
           const job = await createDownloadJob(descriptor, format);
           await startDownload(job.id);
@@ -399,27 +404,35 @@ function DownloadsPageInner() {
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
               <div className="flex flex-wrap items-end gap-4">
                 <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-muted-foreground">
+                  <label
+                    htmlFor="download-format-select"
+                    className="block text-[11px] font-medium text-muted-foreground"
+                  >
                     {t.downloads.batchModeLabel}
+                  </label>
+                  <select
+                    id="download-format-select"
+                    value={formatChoice}
+                    onChange={(e) => setFormatChoice(e.target.value as DownloadFormatChoice)}
+                    className="h-8 min-w-[13rem] rounded-[6px] border border-input bg-card px-2 text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {DOWNLOAD_FORMAT_CHOICES.map((choice) => (
+                      <option key={choice.id} value={choice.id}>
+                        {choice.id === 'best-video'
+                          ? t.downloads.batchModeVideo
+                          : choice.id === 'best-audio'
+                            ? t.downloads.batchModeAudio
+                            : choice.mode === 'video'
+                              ? `Video ${choice.height}p`
+                              : `Audio ${Math.round((choice.bitrate ?? 0) / 1000)} kbps`}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-muted-foreground">
+                    {findFormatChoice(formatChoice)?.mode === 'audio'
+                      ? t.downloads.formatAudioHint
+                      : t.downloads.formatVideoHint}
                   </p>
-                  <div className="flex gap-1.5">
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant={mode === 'video' ? 'default' : 'outline'}
-                      onClick={() => setMode('video')}
-                    >
-                      {t.downloads.batchModeVideo}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant={mode === 'audio' ? 'default' : 'outline'}
-                      onClick={() => setMode('audio')}
-                    >
-                      {t.downloads.batchModeAudio}
-                    </Button>
-                  </div>
                 </div>
 
                 <div className="space-y-1">

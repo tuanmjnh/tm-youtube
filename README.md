@@ -37,7 +37,7 @@ pnpm build
 
 ### Android companion APK
 
-Build the native companion app from [`android/`](./android). A Windows machine needs JDK 17 and the Android SDK first; [`android/README.md`](./android/README.md#local-machine-prerequisites-windows) gives the install commands, `local.properties` setup and the exact build command.
+The APK bundles this frontend as a static export and serves it from `https://appassets.androidplatform.net`, so the app shell starts without a web server. Build it with `pnpm build:android:apk` from [`android/`](./android). A Windows machine needs JDK 17 and the Android SDK first; [`android/README.md`](./android/README.md#local-machine-prerequisites-windows) gives the install commands and `local.properties` setup. See [`docs/android-bundled-audit.md`](./docs/android-bundled-audit.md) for what is bundled and which online features still need an adapter.
 
 ## Environment Variables
 

@@ -340,6 +340,8 @@ export interface TranslationDictionary {
     batchModeLabel: string;
     batchModeVideo: string;
     batchModeAudio: string;
+    formatVideoHint: string;
+    formatAudioHint: string;
     concurrencyLabel: string;
     concurrencyHint: string;
     detectedLinks: string;
@@ -922,6 +924,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       batchModeLabel: "Format for all links",
       batchModeVideo: "Video best",
       batchModeAudio: "Audio best",
+      formatVideoHint: "Video + audio, merged into one file.",
+      formatAudioHint: "Audio only file.",
       concurrencyLabel: "Parallel downloads (1–10)",
       concurrencyHint: "Simultaneous files",
       detectedLinks: "unique links",
@@ -1528,6 +1532,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       batchModeLabel: "Định dạng cho tất cả link",
       batchModeVideo: "Video tốt nhất",
       batchModeAudio: "Âm thanh tốt nhất",
+      formatVideoHint: "Video + âm thanh, gộp thành một file.",
+      formatAudioHint: "File chỉ có âm thanh.",
       concurrencyLabel: "Tải song song (1–10)",
       concurrencyHint: "File cùng lúc",
       detectedLinks: "link hợp lệ",

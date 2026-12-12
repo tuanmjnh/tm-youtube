@@ -5,15 +5,33 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 
 class TmYoutubeWebViewClient(
     private val originPolicy: OriginPolicy,
     private val onExternalUrl: (String) -> Unit,
     private val onConnectionStateChanged: (isError: Boolean, errorMessage: String?) -> Unit,
     private val onRendererGone: () -> Unit,
+    // Non-null in bundled mode: every app request is served from APK assets.
+    private val assetLoader: WebViewAssetLoader? = null,
 ) : WebViewClient() {
+
+    override fun shouldInterceptRequest(
+        view: WebView?,
+        request: WebResourceRequest?,
+    ): WebResourceResponse? {
+        val loader = assetLoader ?: return super.shouldInterceptRequest(view, request)
+        val url = request?.url ?: return super.shouldInterceptRequest(view, request)
+        if (!originPolicy.isBundledLocal) return super.shouldInterceptRequest(view, request)
+        if (url.scheme?.lowercase() != "https") return super.shouldInterceptRequest(view, request)
+        if (url.host?.lowercase() != "appassets.androidplatform.net") {
+            return super.shouldInterceptRequest(view, request)
+        }
+        return loader.shouldInterceptRequest(url)
+    }
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val url = request?.url?.toString() ?: return true

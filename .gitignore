@@ -22,6 +22,9 @@ android/build/
 android/app/build/
 android/local.properties
 android/.idea/
+# Generated Android static frontend bundle and staging workspace
+.build/
+android/app/src/main/assets/www/
 *.jks
 *.keystore
 
