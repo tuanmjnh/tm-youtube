@@ -12,6 +12,7 @@ import com.tmyoutube.companion.BuildConfig
 object TmYoutubeWebViewFactory {
 
     @SuppressLint("SetJavaScriptEnabled")
+    @Suppress("DEPRECATION")
     fun create(
         context: Context,
         originPolicy: OriginPolicy,
@@ -26,9 +27,7 @@ object TmYoutubeWebViewFactory {
                 mediaPlaybackRequiresUserGesture = false
                 allowFileAccess = false
                 allowContentAccess = false
-                @Suppress("DEPRECATION")
                 allowFileAccessFromFileURLs = false
-                @Suppress("DEPRECATION")
                 allowUniversalAccessFromFileURLs = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 setSupportMultipleWindows(false)

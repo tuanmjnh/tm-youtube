@@ -114,7 +114,8 @@ class PlaybackController(
         lastErrorMessage = null
 
         val idx = queueItems.indexOfFirst { it.id == item.id }
-        val startMs = (startAtSeconds.coerceAtLeast(0.0) * 1000.0).toLong()
+        val safeStartSec = startAtSeconds.takeIf { it.isFinite() } ?: 0.0
+        val startMs = (safeStartSec.coerceAtLeast(0.0) * 1000.0).toLong()
         if (idx >= 0) {
             mc.seekTo(idx, startMs)
         } else {
@@ -184,7 +185,8 @@ class PlaybackController(
         if (!router.acceptCommand(generation, advancesGeneration = false)) {
             return currentSnapshotJson()
         }
-        val posMs = (seconds.coerceAtLeast(0.0) * 1000.0).toLong()
+        val safeSec = seconds.takeIf { it.isFinite() } ?: 0.0
+        val posMs = (safeSec.coerceAtLeast(0.0) * 1000.0).toLong()
         controller?.seekTo(posMs)
         return currentSnapshotJson().also(onStateChanged)
     }

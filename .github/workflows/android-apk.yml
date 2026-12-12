@@ -93,6 +93,14 @@ jobs:
             "-PTM_YOUTUBE_ALLOWED_ORIGINS=${{ steps.origin.outputs.allowed }}" \
             assembleDebug
 
+      - name: Upload Android Lint & Test Reports on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tm-youtube-android-diagnostics
+          path: android/app/build/reports/
+          if-no-files-found: ignore
+
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -108,7 +116,7 @@ jobs:
         shell: bash
         run: |
           KEYSTORE_FILE="${{ runner.temp }}/release-keystore.jks"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
           echo "keystore_path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
 
       - name: Build Signed Release AAB & APK (when secrets are configured)

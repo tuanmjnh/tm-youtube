@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <exclude domain="file" path="tm_credential_vault.bin" />
-    <exclude domain="file" path="datastore/tm_vault_meta.preferences_pb" />
-    <exclude domain="sharedpref" path="." />
+    <include domain="file" path="." />
+    <exclude domain="file" path="datastore" />
 </full-backup-content>
