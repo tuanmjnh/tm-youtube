@@ -6,7 +6,11 @@ import org.json.JSONObject
 object WebMessageProtocol {
     const val PROTOCOL_VERSION: Int = 1
     const val JS_OBJECT_NAME: String = "tmYoutubeAndroidBridge"
+    /** Web -> native requests stay small; a cookie jar is never sent this way. */
     const val MAX_MESSAGE_CHARS: Int = 256 * 1024
+
+    /** Native -> web messages may carry one released jar, so the cap is larger. */
+    const val MAX_INBOUND_CHARS: Int = 4 * 1024 * 1024
 
     private val REDACTED_KEYS = setOf(
         "cookie",
@@ -33,6 +37,9 @@ object WebMessageProtocol {
         INVALID_ORIGIN,
         INVALID_PAYLOAD,
         PERMISSION_DENIED,
+        NOT_CONFIGURED,
+        CREDENTIAL_LOCKED,
+        NEEDS_REIMPORT,
         TIMEOUT,
     }
 

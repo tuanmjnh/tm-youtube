@@ -22,7 +22,8 @@ export type CookieVaultErrorCode =
   | 'COOKIE_VAULT_LOCKED'
   | 'COOKIE_VAULT_DECRYPT_FAILED'
   | 'COOKIE_VAULT_STORAGE_UNAVAILABLE'
-  | 'COOKIE_VAULT_NOT_CONFIGURED';
+  | 'COOKIE_VAULT_NOT_CONFIGURED'
+  | 'COOKIE_VAULT_NEEDS_REIMPORT';
 
 export class CookieVaultError extends Error {
   readonly code: CookieVaultErrorCode;

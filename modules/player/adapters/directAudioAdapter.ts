@@ -25,9 +25,9 @@ function syncNativeAudioStore(track: TrackRecord, queue?: TrackRecord[], resumeP
 
   if (queue && queue.length > 0) {
     originalQueueIds = queue.map((t) => t.id);
-    queueIds = state.shuffle
-      ? [track.id, ...originalQueueIds.filter((id) => id !== track.id).sort(() => Math.random() - 0.5)]
-      : [...originalQueueIds];
+    // Media3 owns shuffled traversal, so the store keeps timeline order and never
+    // simulates a second shuffle.
+    queueIds = [...originalQueueIds];
     queueIndex = queueIds.indexOf(track.id);
     state.setTracksMap(queue);
   } else if (queueIndex === -1) {
@@ -180,6 +180,34 @@ export function createDirectAudioAdapter(): PlaybackAdapter {
         return;
       }
       audioPlaybackService.setMuted(muted);
+    },
+
+    skipNext() {
+      if (activeBackend === 'android-native') {
+        return ensureNativePort().skipNext().catch(() => undefined);
+      }
+      return audioPlaybackService.nextTrack();
+    },
+
+    skipPrevious() {
+      if (activeBackend === 'android-native') {
+        return ensureNativePort().skipPrevious().catch(() => undefined);
+      }
+      return audioPlaybackService.previousTrack();
+    },
+
+    cycleRepeat() {
+      if (activeBackend === 'android-native') {
+        return ensureNativePort().cycleRepeat().catch(() => undefined);
+      }
+      audioPlaybackService.cycleRepeat();
+    },
+
+    toggleShuffle() {
+      if (activeBackend === 'android-native') {
+        return ensureNativePort().toggleShuffle().catch(() => undefined);
+      }
+      audioPlaybackService.toggleShuffle();
     },
 
     destroy() {

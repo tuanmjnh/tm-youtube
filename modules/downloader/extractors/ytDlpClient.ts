@@ -6,6 +6,14 @@ import {
   type YtDlpInfo,
 } from '../extractors/ytDlpMap';
 import {
+  androidNativeBridge,
+  BridgeProtocolError,
+} from '@/modules/platform/androidNativeBridge';
+import type {
+  NativeCredentialVaultStatus,
+  PlatformCapabilities,
+} from '@/modules/platform/platformTypes';
+import {
   CookieVaultError,
   getCookieJarForEngine,
   getCookieVaultRevision,
@@ -55,6 +63,9 @@ let engineInitState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
 let lastEngineError: string | null = null;
 let initGeneration = 0;
 let vaultBound = false;
+// Native vault revision used to build the current engine handle (null = no native vault).
+let activeCredentialRevision: number | null = null;
+let lastNativeRevision: number | null = null;
 const statusListeners = new Set<(status: ClientEngineStatus) => void>();
 
 export type EngineOptions = Record<string, unknown>;
@@ -176,6 +187,7 @@ export async function resetClientEngine(): Promise<void> {
   const pending = handlePromise;
   activeHandle = null;
   handlePromise = null;
+  activeCredentialRevision = null;
   engineInitState = 'idle';
   lastEngineError = null;
   notifyEngineStatus();
@@ -189,13 +201,86 @@ export async function resetClientEngine(): Promise<void> {
   }
 }
 
-/** Vault mutations (import/lock/unlock/delete) invalidate the cached engine. */
+/**
+ * Vault mutations (import/replace/unlock/lock/auto-lock/delete) invalidate the cached engine.
+ * Inside the APK the native vault is the only credential source, so its revision is watched too.
+ */
 function bindVaultToEngine(): void {
   if (vaultBound) return;
   vaultBound = true;
   subscribeCookieVault(() => {
     void resetClientEngine();
   });
+  androidNativeBridge.subscribeEvent<NativeCredentialVaultStatus>(
+    'NATIVE_VAULT_STATUS_CHANGED',
+    (status) => {
+      const revision = typeof status?.revision === 'number' ? status.revision : null;
+      if (revision === null) return;
+      const previous = lastNativeRevision;
+      lastNativeRevision = revision;
+      // Compare against the revision that built the current engine, then against the
+      // previous event, so the first event after a start is not ignored.
+      const engineRevision = activeCredentialRevision;
+      if (engineRevision !== null) {
+        if (engineRevision !== revision) void resetClientEngine();
+        return;
+      }
+      if (previous !== null && previous !== revision) void resetClientEngine();
+    }
+  );
+}
+
+/** True when the APK reports that the native vault can release credentials. */
+export function isNativeCredentialMode(caps: PlatformCapabilities = androidNativeBridge.getCapabilities()): boolean {
+  return caps.platform === 'android-native' && caps.nativeCredentialUse === 'one-shot-js-memory';
+}
+
+type ResolvedEngineCredentials = { cookies?: string; revision: number };
+
+/** True when the credential source still reports the revision used to start the engine. */
+function credentialsStillCurrent(revision: number): boolean {
+  if (isNativeCredentialMode()) {
+    return lastNativeRevision === null || lastNativeRevision === revision;
+  }
+  return getCookieVaultRevision() === revision;
+}
+
+/**
+ * One credential source per runtime: the native vault inside the APK, the Web vault
+ * in a browser. The released jar stays in this module and the engine options object.
+ */
+async function resolveEngineCookies(): Promise<ResolvedEngineCredentials> {
+  if (!isNativeCredentialMode()) {
+    return { cookies: await getCookieJarForEngine(), revision: getCookieVaultRevision() };
+  }
+  try {
+    const release = await androidNativeBridge.releaseLocalCredentialForEngine();
+    const jar = typeof release?.jar === 'string' ? release.jar : '';
+    const revision = Number(release?.revision);
+    return {
+      cookies: jar.length > 0 ? jar : undefined,
+      revision: Number.isFinite(revision) ? revision : 0,
+    };
+  } catch (err) {
+    const code = err instanceof BridgeProtocolError ? err.code : undefined;
+    // No import yet: extract cookie-less, exactly like the Web path.
+    if (code === 'NOT_CONFIGURED' || code === 'UNSUPPORTED') {
+      return { cookies: undefined, revision: 0 };
+    }
+    if (code === 'CREDENTIAL_LOCKED') {
+      throw new CookieVaultError(
+        'COOKIE_VAULT_LOCKED',
+        'Unlock the native credential vault in Settings before extracting.'
+      );
+    }
+    if (code === 'NEEDS_REIMPORT') {
+      throw new CookieVaultError(
+        'COOKIE_VAULT_NEEDS_REIMPORT',
+        'Import cookies.txt again in Settings before extracting.'
+      );
+    }
+    throw err;
+  }
 }
 
 function proxyUrl(): string {
@@ -230,6 +315,17 @@ function getHandle(): Promise<BrowserYtDlp> {
   }
   bindVaultToEngine();
 
+  // Never reuse a cached engine built with an older native credential revision.
+  if (
+    handlePromise &&
+    isNativeCredentialMode() &&
+    activeCredentialRevision !== null &&
+    lastNativeRevision !== null &&
+    activeCredentialRevision !== lastNativeRevision
+  ) {
+    void resetClientEngine();
+  }
+
   if (!handlePromise) {
     engineInitState = 'loading';
     lastEngineError = null;
@@ -240,21 +336,22 @@ function getHandle(): Promise<BrowserYtDlp> {
       // One retry covers a vault change racing with the ~43 MB engine start.
       for (let attempt = 0; attempt < 2; attempt += 1) {
         const attemptGeneration = initGeneration;
-        const revision = getCookieVaultRevision();
-        const cookies = await getCookieJarForEngine();
-        const instance = await engineFactory(engineOptions(cookies));
+        const resolved = await resolveEngineCookies();
+        const revision = resolved.revision;
+        const instance = await engineFactory(engineOptions(resolved.cookies));
 
         if (attemptGeneration !== initGeneration) {
           await instance.close().catch(() => undefined);
           // A manual reset aborts; a vault mutation resets too, so rebuild with the new jar.
-          if (revision === getCookieVaultRevision()) {
+          if (credentialsStillCurrent(revision)) {
             throw new Error('CLIENT_ENGINE_RESET: The engine was reset while starting.');
           }
           continue;
         }
 
-        if (revision === getCookieVaultRevision()) {
+        if (credentialsStillCurrent(revision)) {
           activeHandle = instance;
+          activeCredentialRevision = revision;
           engineInitState = 'ready';
           lastEngineError = null;
           notifyEngineStatus();

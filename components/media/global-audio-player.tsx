@@ -292,7 +292,7 @@ export function GlobalAudioPlayer() {
                     tooltip={shuffle ? 'Shuffle on' : 'Shuffle off'}
                     size="icon-sm"
                     variant={shuffle ? 'secondary' : 'ghost'}
-                    onClick={() => audioPlaybackService.toggleShuffle()}
+                    onClick={() => playerCoordinator.toggleShuffle()}
                   />
                 </div>
               )}
@@ -303,7 +303,7 @@ export function GlobalAudioPlayer() {
                   label="Previous track"
                   tooltip="Previous"
                   size="icon-sm"
-                  onClick={() => void audioPlaybackService.previousTrack()}
+                  onClick={() => playerCoordinator.skipPrevious()}
                 />
               )}
 
@@ -326,7 +326,7 @@ export function GlobalAudioPlayer() {
                   label="Next track"
                   tooltip="Next"
                   size="icon-sm"
-                  onClick={() => void audioPlaybackService.nextTrack()}
+                  onClick={() => playerCoordinator.skipNext()}
                 />
               )}
 
@@ -338,7 +338,7 @@ export function GlobalAudioPlayer() {
                     tooltip={`Repeat: ${repeat}`}
                     size="icon-sm"
                     variant={repeat !== 'off' ? 'secondary' : 'ghost'}
-                    onClick={() => audioPlaybackService.cycleRepeat()}
+                    onClick={() => playerCoordinator.cycleRepeat()}
                   />
                 </div>
               )}
@@ -508,13 +508,13 @@ export function GlobalAudioPlayer() {
                   icon={Shuffle}
                   label="Toggle shuffle"
                   variant={shuffle ? 'secondary' : 'ghost'}
-                  onClick={() => audioPlaybackService.toggleShuffle()}
+                  onClick={() => playerCoordinator.toggleShuffle()}
                 />
                 <IconButton
                   icon={SkipBack}
                   label="Previous track"
                   variant="outline"
-                  onClick={() => void audioPlaybackService.previousTrack()}
+                  onClick={() => playerCoordinator.skipPrevious()}
                 />
                 <Button
                   size="lg"
@@ -533,13 +533,13 @@ export function GlobalAudioPlayer() {
                   icon={SkipForward}
                   label="Next track"
                   variant="outline"
-                  onClick={() => void audioPlaybackService.nextTrack()}
+                  onClick={() => playerCoordinator.skipNext()}
                 />
                 <IconButton
                   icon={RepeatIcon}
                   label={`Repeat mode: ${repeat}`}
                   variant={repeat !== 'off' ? 'secondary' : 'ghost'}
-                  onClick={() => audioPlaybackService.cycleRepeat()}
+                  onClick={() => playerCoordinator.cycleRepeat()}
                 />
               </div>
 
@@ -605,14 +605,22 @@ export function GlobalAudioPlayer() {
           <DialogContent side={isMobile ? 'bottom' : 'right'}>
             <DialogHeader>
               <DialogTitle>{t.player.playbackQueue}</DialogTitle>
-              <DialogDescription>
-                {queueIds.length} {queueIds.length === 1 ? 'track' : 'tracks'}
+              <DialogDescription className="space-y-1">
+                <span>
+                  {queueIds.length} {queueIds.length === 1 ? 'track' : 'tracks'} in playlist order
+                </span>
+                {shuffle && (
+                  <span className="block text-warning">
+                    Shuffle is on: Next follows the shuffled order, so it may not match the list
+                    below.
+                  </span>
+                )}
               </DialogDescription>
             </DialogHeader>
 
             <div className="mt-3 flex items-center justify-between">
               <span className="text-xs text-muted-foreground">
-                {shuffle ? 'Shuffle' : 'Sequential'} · Repeat: {repeat}
+                {shuffle ? 'Shuffled playback order' : 'Sequential'} · Repeat: {repeat}
               </span>
               {queueIds.length > 1 && (
                 <Button

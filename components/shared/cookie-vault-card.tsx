@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { androidNativeBridge } from '@/modules/platform/androidNativeBridge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { StatusBadge, type StatusTone } from '@/components/shared/status-badge';
@@ -81,6 +82,11 @@ function describeError(err: unknown, t: VaultMessages): string {
 
 export function CookieVaultCard() {
   const { t } = useT();
+  const caps = React.useSyncExternalStore(
+    (cb) => androidNativeBridge.subscribeCapabilities(() => cb()),
+    () => androidNativeBridge.getCapabilities(),
+    () => androidNativeBridge.getCapabilities()
+  );
   const [snapshot, setSnapshot] = React.useState<CookieVaultSnapshot | null>(null);
   const [engineStatus, setEngineStatus] = React.useState<ClientEngineStatus>('idle');
   const [lastOutcome, setLastOutcome] = React.useState<ExtractorOutcome>('unknown');
@@ -190,6 +196,23 @@ export function CookieVaultCard() {
 
   const status = snapshot?.status ?? 'not-configured';
   const isSaved = status === 'saved-locked' || status === 'saved-unlocked';
+
+  // Inside the APK the native Keystore vault is the single credential source, so the
+  // Web vault controls are hidden instead of offering a second vault.
+  if (caps.platform === 'android-native' && caps.nativeCredentialUse === 'one-shot-js-memory') {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FileKey2 className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
+            <span>{t.cookieVault.title}</span>
+            <StatusBadge label={t.cookieVault.apkManagedLabel} tone="info" />
+          </CardTitle>
+          <CardDescription>{t.cookieVault.apkManagedNotice}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
   const isSession = status === 'session-only';
   const canPersist = snapshot?.storageAvailable !== false;
 

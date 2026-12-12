@@ -2,10 +2,18 @@ export const BRIDGE_PROTOCOL_VERSION = 1 as const;
 
 export type RuntimePlatform = 'web' | 'android-native';
 
+/**
+ * How the extractor can get credentials in this runtime.
+ * `one-shot-js-memory` means the native vault can release the jar into extractor memory
+ * on request; it does not mean credentials are loaded right now.
+ */
+export type NativeCredentialUse = 'one-shot-js-memory' | 'none';
+
 export interface PlatformCapabilities {
   platform: RuntimePlatform;
   nativePlayback: boolean;
   nativeCredentialVault: boolean;
+  nativeCredentialUse: NativeCredentialUse;
   mediaSession: boolean;
   backgroundAudio: boolean;
   protocolVersion: number;
@@ -19,6 +27,9 @@ export type BridgeErrorCode =
   | 'INVALID_ORIGIN'
   | 'INVALID_PAYLOAD'
   | 'PERMISSION_DENIED'
+  | 'NOT_CONFIGURED'
+  | 'CREDENTIAL_LOCKED'
+  | 'NEEDS_REIMPORT'
   | 'TIMEOUT';
 
 export type BridgeRequestType =
@@ -30,7 +41,10 @@ export type BridgeRequestType =
   | 'STOP_NATIVE_PLAYBACK'
   | 'SEEK_NATIVE_PLAYBACK'
   | 'SET_NATIVE_VOLUME'
+  | 'SET_NATIVE_PLAYBACK_OPTIONS'
+  | 'SKIP_NATIVE_PLAYBACK'
   | 'GET_NATIVE_PLAYBACK_STATE'
+  | 'RELEASE_LOCAL_CREDENTIAL_FOR_ENGINE'
   | 'IMPORT_LOCAL_CREDENTIAL'
   | 'UNLOCK_LOCAL_CREDENTIAL'
   | 'LOCK_LOCAL_CREDENTIAL'
@@ -87,8 +101,18 @@ export interface NativePlaybackStateSnapshot {
   durationSeconds: number;
   volume: number;
   muted: boolean;
+  repeatMode: NativeRepeatMode;
+  shuffle: boolean;
   errorCode?: string;
   errorMessage?: string;
+}
+
+export type NativeRepeatMode = 'off' | 'one' | 'all';
+
+export interface NativeCredentialRelease {
+  /** Filtered Netscape jar. Lives only in extractor memory; never persisted. */
+  jar: string;
+  revision: number;
 }
 
 export type NativeVaultValidationStatus =
@@ -108,4 +132,8 @@ export interface NativeCredentialVaultStatus {
   lastImportedAt: number | null;
   providerScope: string[];
   validationStatus: NativeVaultValidationStatus;
+  /** Bumped on every import, replace, unlock, lock, auto-lock and delete. */
+  revision: number;
+  /** True when the Keystore key requires authentication for each use. */
+  biometricKeyBound: boolean;
 }

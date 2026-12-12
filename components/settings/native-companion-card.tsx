@@ -74,13 +74,23 @@ export function NativeCompanionCard({ className }: { className?: string }) {
     };
   }, [hasNativeVault]);
 
+  const refreshVaultStatus = async () => {
+    const next = await androidNativeBridge.getLocalCredentialStatus().catch(() => null);
+    if (next) setVault(next);
+  };
+
   const runAction = async (fn: () => Promise<NativeCredentialVaultStatus>) => {
     setBusy(true);
     try {
       const next = await fn();
       setVault(next);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Native companion action failed');
+      // Only codes and fixed copy are shown; a jar is never part of an error.
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes('CREDENTIAL_LOCKED') || message.includes('NEEDS_REIMPORT')) {
+        await refreshVaultStatus();
+      }
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -269,6 +279,10 @@ export function NativeCompanionCard({ className }: { className?: string }) {
             <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary mt-0.5" aria-hidden="true" />
               <span>{t.nativeCompanion.privacyNote}</span>
+            </p>
+
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {t.nativeCompanion.credentialUseNote}
             </p>
           </div>
         ) : (

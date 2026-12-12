@@ -48,15 +48,17 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-36
-            build-tools;36.0.0
+          # The action splits this input on literal spaces, so it must be one line.
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          # The committed wrapper pins the distribution; do not override it here.
+          cache-read-only: false
+
+      - name: Verify Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
 
       - name: Resolve Web App Origin configuration
         id: origin
@@ -81,14 +83,14 @@ jobs:
 
       - name: Run Kotlin unit tests & Android lint
         run: |
-          gradle --no-daemon \
+          ./gradlew --no-daemon \
             "-PTM_YOUTUBE_ORIGIN=${{ steps.origin.outputs.origin }}" \
             "-PTM_YOUTUBE_ALLOWED_ORIGINS=${{ steps.origin.outputs.allowed }}" \
-            testDebugUnitTest lintDebug
+            lintDebug testDebugUnitTest
 
       - name: Assemble Debug APK
         run: |
-          gradle --no-daemon \
+          ./gradlew --no-daemon \
             "-PTM_YOUTUBE_ORIGIN=${{ steps.origin.outputs.origin }}" \
             "-PTM_YOUTUBE_ALLOWED_ORIGINS=${{ steps.origin.outputs.allowed }}" \
             assembleDebug
@@ -127,7 +129,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon \
+          ./gradlew --no-daemon \
             "-PTM_YOUTUBE_ORIGIN=${{ steps.origin.outputs.origin }}" \
             "-PTM_YOUTUBE_ALLOWED_ORIGINS=${{ steps.origin.outputs.allowed }}" \
             bundleRelease assembleRelease

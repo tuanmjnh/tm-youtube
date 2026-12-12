@@ -92,6 +92,8 @@ class WebNativeMessageBridge(
                         .put("platform", "android-native")
                         .put("nativePlayback", true)
                         .put("nativeCredentialVault", true)
+                        // States the mechanism, not that credentials are loaded right now.
+                        .put("nativeCredentialUse", "one-shot-js-memory")
                         .put("mediaSession", true)
                         .put("backgroundAudio", true)
                         .put("protocolVersion", WebMessageProtocol.PROTOCOL_VERSION)
@@ -118,8 +120,26 @@ class WebNativeMessageBridge(
                         MediaItemMapper.validateJsonItem(obj).getOrNull()?.let { validatedList.add(it) }
                     }
                     val startIndex = payload.optInt("startIndex", 0)
+                    val startItemId = payload.optString("startItemId", "").trim().takeIf { it.isNotEmpty() }
+                    if (startItemId != null && validatedList.none { it.id == startItemId }) {
+                        throw SecurityException("PERMISSION_DENIED: The start item failed native validation.")
+                    }
                     val generation = payload.optLong("generation", 1L)
-                    val snap = playbackController.setQueue(validatedList, startIndex, generation)
+                    val snap = playbackController.setQueue(validatedList, startIndex, startItemId, generation)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "SET_NATIVE_PLAYBACK_OPTIONS" -> {
+                    val repeatMode = payload.optString("repeatMode", "").trim().takeIf { it.isNotEmpty() }
+                    val shuffle = if (payload.has("shuffle")) payload.optBoolean("shuffle") else null
+                    val snap = playbackController.setPlaybackOptions(repeatMode, shuffle)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "SKIP_NATIVE_PLAYBACK" -> {
+                    val direction = payload.optString("direction", "").trim()
+                    val generation = payload.optLong("generation", 0L)
+                    val snap = playbackController.skip(direction, generation)
                     postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
                 }
 
@@ -159,6 +179,34 @@ class WebNativeMessageBridge(
                     playbackController.ensureConnected()
                     val snap = playbackController.currentSnapshotJson()
                     postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap))
+                }
+
+                "RELEASE_LOCAL_CREDENTIAL_FOR_ENGINE" -> {
+                    val released = localCookieVault.releaseForEngine()
+                    released.fold(
+                        onSuccess = { jar ->
+                            val payloadOut = JSONObject()
+                                .put("jar", jar)
+                                .put("revision", localCookieVault.status.value.revision)
+                            postReply(
+                                replyProxy,
+                                WebMessageProtocol.buildSuccessResponse(request.requestId, payloadOut)
+                            )
+                        },
+                        onFailure = { err ->
+                            val message = err.message ?: "CREDENTIAL_LOCKED"
+                            val code = when {
+                                message.startsWith("NOT_CONFIGURED") -> WebMessageProtocol.ErrorCode.NOT_CONFIGURED
+                                message.startsWith("NEEDS_REIMPORT") -> WebMessageProtocol.ErrorCode.NEEDS_REIMPORT
+                                message.startsWith("INVALID_PAYLOAD") -> WebMessageProtocol.ErrorCode.INVALID_PAYLOAD
+                                else -> WebMessageProtocol.ErrorCode.CREDENTIAL_LOCKED
+                            }
+                            postReply(
+                                replyProxy,
+                                WebMessageProtocol.buildErrorResponse(request.requestId, code, message)
+                            )
+                        }
+                    )
                 }
 
                 "GET_LOCAL_CREDENTIAL_STATUS" -> {
@@ -202,10 +250,12 @@ class WebNativeMessageBridge(
                             postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap.toJson()))
                         },
                         onFailure = { err ->
-                            val code = if (err is SecurityException) {
-                                WebMessageProtocol.ErrorCode.PERMISSION_DENIED
-                            } else {
-                                WebMessageProtocol.ErrorCode.NOT_READY
+                            val message = err.message ?: ""
+                            val code = when {
+                                message.startsWith("NEEDS_REIMPORT") -> WebMessageProtocol.ErrorCode.NEEDS_REIMPORT
+                                message.startsWith("NOT_CONFIGURED") -> WebMessageProtocol.ErrorCode.NOT_CONFIGURED
+                                err is SecurityException -> WebMessageProtocol.ErrorCode.PERMISSION_DENIED
+                                else -> WebMessageProtocol.ErrorCode.NOT_READY
                             }
                             postReply(
                                 replyProxy,

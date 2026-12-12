@@ -532,6 +532,8 @@ export interface TranslationDictionary {
     errorProxy: string;
     errorUnsupported: string;
     errorGeneric: string;
+    apkManagedLabel: string;
+    apkManagedNotice: string;
   };
   storagePage: {
     estimatedTitle: string;
@@ -572,6 +574,7 @@ export interface TranslationDictionary {
     deleteBtn: string;
     webOnlyHint: string;
     privacyNote: string;
+    credentialUseNote: string;
   };
 }
 
@@ -1130,6 +1133,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorProxy: "The extraction proxy is unreachable or untrusted.",
       errorUnsupported: "This browser cannot run the in-browser extractor.",
       errorGeneric: "The cookie vault operation failed.",
+      apkManagedLabel: "Managed by Android",
+      apkManagedNotice:
+        "Inside the Android app the extractor uses the native AndroidKeyStore vault only. Import, unlock, lock and delete cookies in the Android companion card on this page. The browser vault stays separate and is not read here.",
     },
     storagePage: {
       estimatedTitle: "Estimated Browser Storage",
@@ -1174,6 +1180,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Native Media3 background controls and AndroidKeyStore hardware encryption activate automatically when running inside the TM-Youtube Android Companion APK.",
       privacyNote:
         "AES-256-GCM keys reside in AndroidKeyStore and ciphertext is excluded from cloud backups. Raw cookie strings never enter Web storage or logs.",
+      credentialUseNote:
+        "Extraction uses this vault only. A jar is released to the extractor after you unlock it here, and it is kept in the extractor memory only. JavaScript memory is not isolated hardware, and the proxy operator may see the cookies. Unlock is always your action; extraction never opens a biometric prompt.",
     },
   },
   vi: {
@@ -1732,6 +1740,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       errorProxy: "Proxy trích xuất không truy cập được hoặc không đáng tin cậy.",
       errorUnsupported: "Trình duyệt này không chạy được bộ trích xuất trong trình duyệt.",
       errorGeneric: "Thao tác với kho cookie thất bại.",
+      apkManagedLabel: "Do Android quản lý",
+      apkManagedNotice:
+        "Trong ứng dụng Android, bộ trích xuất chỉ dùng kho AndroidKeyStore gốc. Hãy nhập, mở khóa, khóa và xóa cookie trong thẻ Android Companion trên trang này. Kho của trình duyệt là riêng biệt và không được đọc ở đây.",
     },
     storagePage: {
       estimatedTitle: "Ước tính dung lượng trình duyệt",
@@ -1777,6 +1788,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Điều khiển nền Media3 và mã hóa phần cứng AndroidKeyStore tự động kích hoạt khi mở trang này bên trong ứng dụng TM-Youtube Android Companion APK.",
       privacyNote:
         "Khóa AES-256-GCM nằm trong AndroidKeyStore và bản mã bị loại khỏi sao lưu đám mây. Chuỗi cookie thô không bao giờ đi vào bộ nhớ Web hay log.",
+      credentialUseNote:
+        "Bộ trích xuất chỉ dùng kho này. Sau khi bạn mở khóa tại đây, cookie được chuyển vào bộ nhớ của bộ trích xuất. Bộ nhớ JavaScript không phải vùng phần cứng tách biệt, và người vận hành proxy có thể thấy cookie. Việc mở khóa luôn do bạn thực hiện; trích xuất không tự mở hộp thoại sinh trắc học.",
     },
   },
 };

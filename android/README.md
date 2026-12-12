@@ -20,7 +20,17 @@ This repository includes `.github/workflows/android-apk.yml`, which automaticall
 2. Download the **`tm-youtube-companion-debug-apk`** artifact (`app-debug.apk`) directly from the workflow run summary.
 3. Optional Google Play signed Release AAB/APK: add GitHub Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` to automatically produce **`tm-youtube-companion-release`** (`app-release.aab` + `app-release.apk`).
 
+## One Credential Source per Runtime
+- **Inside the APK** the AndroidKeyStore vault is the only credential source. The Web/PWA cookie vault card is replaced by a notice, and its IndexedDB ciphertext is never read.
+- **In a browser** the Web/PWA vault stays the only source. The two vaults never share data.
+- A jar is released to the WebView extractor only after the user unlocks the vault in Settings (`RELEASE_LOCAL_CREDENTIAL_FOR_ENGINE`). Extraction never opens a biometric prompt.
+- The released jar lives in extractor memory only. It is not written to Web storage, React/Zustand state, URLs, logs or analytics. JavaScript memory is not a hardware-isolated boundary, and a trusted-origin script can read anything released to it.
+- Lock, replace, delete and auto-lock bump the vault revision and close the current WASM engine, so the next extraction cannot use an old credential. A locked vault reports `COOKIE_VAULT_LOCKED` instead of running without cookies.
+- The CORS proxy operator can see the cookies. YouTube bot checks stay outside our control; this design does not bypass them.
+
 ## Build & Verification Commands (Android Studio / Local SDK Machine)
+
+The repository commits the complete Gradle Wrapper (Gradle 8.11.1, SHA-256 pinned). Use `./gradlew`; a separately installed Gradle is not required.
 
 ```bash
 cd android

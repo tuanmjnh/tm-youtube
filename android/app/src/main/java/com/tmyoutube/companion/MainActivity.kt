@@ -90,7 +90,8 @@ class MainActivity : FragmentActivity() {
         }
 
         lifecycleScope.launch {
-            val result = localCookieVault.importFromUri(uri, scope)
+            // The activity lets an authentication-bound key prompt during import.
+            val result = localCookieVault.importFromUri(uri, scope, this@MainActivity)
             callback?.invoke(result)
         }
     }

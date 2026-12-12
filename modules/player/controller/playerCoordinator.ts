@@ -1,3 +1,4 @@
+import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackService';
 import type { AdapterEvent, PlaybackAdapter } from '@/modules/player/domain/playbackAdapter';
 import {
   capabilityFor,
@@ -29,6 +30,11 @@ export interface PlayerCoordinator {
   seek(seconds: number): void;
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
+  /** Queue traversal always goes through the active engine, never the web service directly. */
+  skipNext(): void;
+  skipPrevious(): void;
+  cycleRepeat(): void;
+  toggleShuffle(): void;
   stopPlayback(options?: { clearSession?: boolean }): void;
   togglePlayback(): Promise<void>;
   getActiveAdapter(): PlaybackAdapter | null;
@@ -351,6 +357,38 @@ export function createPlayerCoordinator(store: StoreReader = usePlayerStore): Pl
         active.adapter.setMuted(muted);
       }
       patch({ muted });
+    },
+
+    skipNext() {
+      if (active?.adapter.skipNext) {
+        void active.adapter.skipNext();
+        return;
+      }
+      if (store.getState().sourceKind === 'audio') void audioPlaybackService.nextTrack();
+    },
+
+    skipPrevious() {
+      if (active?.adapter.skipPrevious) {
+        void active.adapter.skipPrevious();
+        return;
+      }
+      if (store.getState().sourceKind === 'audio') void audioPlaybackService.previousTrack();
+    },
+
+    cycleRepeat() {
+      if (active?.adapter.cycleRepeat) {
+        void active.adapter.cycleRepeat();
+        return;
+      }
+      if (store.getState().sourceKind === 'audio') audioPlaybackService.cycleRepeat();
+    },
+
+    toggleShuffle() {
+      if (active?.adapter.toggleShuffle) {
+        void active.adapter.toggleShuffle();
+        return;
+      }
+      if (store.getState().sourceKind === 'audio') audioPlaybackService.toggleShuffle();
     },
 
     stopPlayback(options) {

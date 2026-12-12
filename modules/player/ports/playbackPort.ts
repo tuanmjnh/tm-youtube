@@ -2,6 +2,7 @@ import { audioPlaybackService } from '@/modules/music/playback/audioPlaybackServ
 import { androidNativeBridge } from '@/modules/platform/androidNativeBridge';
 import type {
   NativePlaybackStateSnapshot,
+  NativeRepeatMode,
   PlatformCapabilities,
 } from '@/modules/platform/platformTypes';
 import { canRouteToNativePlayback, type PlayableItem } from '@/modules/player/domain/playableItem';
@@ -17,6 +18,8 @@ export interface PlaybackSnapshot {
   durationSeconds: number;
   volume: number;
   muted: boolean;
+  repeatMode: NativeRepeatMode;
+  shuffle: boolean;
   generation: number;
   lastError: string | null;
 }
@@ -31,6 +34,10 @@ export interface PlaybackPort {
   setQueue(items: PlayableItem[], startIndex: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
   setMuted(muted: boolean): Promise<void>;
+  skipNext(): Promise<void>;
+  skipPrevious(): Promise<void>;
+  cycleRepeat(): Promise<void>;
+  toggleShuffle(): Promise<void>;
   getSnapshot(): Promise<PlaybackSnapshot>;
   subscribe(listener: (snapshot: PlaybackSnapshot) => void): () => void;
 }
@@ -44,9 +51,23 @@ function mapNativeSnapshot(snap: NativePlaybackStateSnapshot): PlaybackSnapshot 
     durationSeconds: snap.durationSeconds,
     volume: snap.volume,
     muted: snap.muted,
+    repeatMode: snap.repeatMode ?? 'off',
+    shuffle: Boolean(snap.shuffle),
     generation: snap.generation,
     lastError: snap.errorMessage ?? null,
   };
+}
+
+const REPEAT_ORDER: NativeRepeatMode[] = ['off', 'all', 'one'];
+
+function nextRepeatMode(current: NativeRepeatMode): NativeRepeatMode {
+  return REPEAT_ORDER[(REPEAT_ORDER.indexOf(current) + 1) % REPEAT_ORDER.length];
+}
+
+/** Saved web preferences are pushed to Media3 before a new native session starts. */
+function savedPlaybackOptions(): { repeatMode: NativeRepeatMode; shuffle: boolean } {
+  const state = usePlayerStore.getState();
+  return { repeatMode: state.repeat, shuffle: state.shuffle };
 }
 
 export function createAndroidNativePlaybackPort(): PlaybackPort {
@@ -64,12 +85,14 @@ export function createAndroidNativePlaybackPort(): PlaybackPort {
       audioPlaybackService.pauseForHandoff?.();
 
       currentGeneration += 1;
+      // Media3 owns traversal: push the saved repeat/shuffle before any prepare().
+      await androidNativeBridge.setNativePlaybackOptions(savedPlaybackOptions()).catch(() => undefined);
       if (queue && queue.length > 0) {
         const startIdx = Math.max(
           0,
           queue.findIndex((q) => q.id === item.id)
         );
-        await androidNativeBridge.setNativeQueue(queue, startIdx, currentGeneration);
+        await androidNativeBridge.setNativeQueue(queue, startIdx, currentGeneration, item.id);
       }
 
       if (options?.autoplay === false) {
@@ -120,6 +143,29 @@ export function createAndroidNativePlaybackPort(): PlaybackPort {
     async setMuted(muted) {
       const snap = await androidNativeBridge.getNativePlaybackState().catch(() => null);
       await androidNativeBridge.setNativeVolume(snap?.volume ?? 0.9, muted);
+    },
+
+    async skipNext() {
+      await androidNativeBridge.skipNativePlayback('next', currentGeneration);
+    },
+
+    async skipPrevious() {
+      await androidNativeBridge.skipNativePlayback('previous', currentGeneration);
+    },
+
+    async cycleRepeat() {
+      const state = usePlayerStore.getState();
+      const repeatMode = nextRepeatMode(state.repeat);
+      usePlayerStore.getState().patchState({ repeat: repeatMode });
+      await androidNativeBridge.setNativePlaybackOptions({ repeatMode });
+    },
+
+    async toggleShuffle() {
+      const state = usePlayerStore.getState();
+      const shuffle = !state.shuffle;
+      usePlayerStore.getState().patchState({ shuffle });
+      // The store keeps timeline order; Media3 decides the shuffled traversal.
+      await androidNativeBridge.setNativePlaybackOptions({ shuffle });
     },
 
     async getSnapshot() {
@@ -194,15 +240,34 @@ export function createWebPlaybackPort(tracksLookup?: (id: string) => TrackRecord
       audioPlaybackService.setMuted(muted);
     },
 
+    async skipNext() {
+      await audioPlaybackService.nextTrack();
+    },
+
+    async skipPrevious() {
+      await audioPlaybackService.previousTrack();
+    },
+
+    async cycleRepeat() {
+      audioPlaybackService.cycleRepeat();
+    },
+
+    async toggleShuffle() {
+      audioPlaybackService.toggleShuffle();
+    },
+
     async getSnapshot() {
+      const state = usePlayerStore.getState();
       return {
         backend: 'web',
         status: audioPlaybackService.getCurrentTrackId() ? 'paused' : 'idle',
         activeItemId: audioPlaybackService.getCurrentTrackId() ?? null,
         positionSeconds: 0,
         durationSeconds: 0,
-        volume: 0.9,
-        muted: false,
+        volume: state.volume,
+        muted: state.muted,
+        repeatMode: state.repeat,
+        shuffle: state.shuffle,
         generation: 0,
         lastError: null,
       };

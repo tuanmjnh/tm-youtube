@@ -7,8 +7,10 @@ import {
   type BridgeResponseEnvelope,
   type NativeBridgeEventEnvelope,
   type NativeBridgeEventType,
+  type NativeCredentialRelease,
   type NativeCredentialVaultStatus,
   type NativePlaybackStateSnapshot,
+  type NativeRepeatMode,
   type PlatformCapabilities,
 } from './platformTypes';
 
@@ -36,12 +38,16 @@ export class BridgeProtocolError extends Error {
 }
 
 const REQUEST_TIMEOUT_MS = 6000;
-const MAX_BRIDGE_MESSAGE_CHARS = 256 * 1024;
+/** Outbound (web -> native) requests stay small: never a cookie jar. */
+export const MAX_BRIDGE_REQUEST_CHARS = 256 * 1024;
+/** Inbound (native -> web) messages may carry one released jar, so the cap is larger. */
+export const MAX_BRIDGE_INBOUND_CHARS = 4 * 1024 * 1024;
 
 const DEFAULT_WEB_CAPABILITIES: PlatformCapabilities = {
   platform: 'web',
   nativePlayback: false,
   nativeCredentialVault: false,
+  nativeCredentialUse: 'none',
   mediaSession: typeof navigator !== 'undefined' && 'mediaSession' in navigator,
   backgroundAudio: false,
   protocolVersion: BRIDGE_PROTOCOL_VERSION,
@@ -155,6 +161,8 @@ class AndroidNativeBridgeClient {
         platform: remote.platform === 'android-native' ? 'android-native' : 'web',
         nativePlayback: Boolean(remote.nativePlayback),
         nativeCredentialVault: Boolean(remote.nativeCredentialVault),
+        nativeCredentialUse:
+          remote.nativeCredentialUse === 'one-shot-js-memory' ? 'one-shot-js-memory' : 'none',
         mediaSession: Boolean(remote.mediaSession),
         backgroundAudio: Boolean(remote.backgroundAudio),
         protocolVersion: Number(remote.protocolVersion) || BRIDGE_PROTOCOL_VERSION,
@@ -182,7 +190,7 @@ class AndroidNativeBridgeClient {
       return;
     }
 
-    if (typeof event.data !== 'string' || event.data.length > MAX_BRIDGE_MESSAGE_CHARS) {
+    if (typeof event.data !== 'string' || event.data.length > MAX_BRIDGE_INBOUND_CHARS) {
       return;
     }
 
@@ -261,7 +269,7 @@ class AndroidNativeBridgeClient {
     };
 
     const serialized = JSON.stringify(envelope);
-    if (serialized.length > MAX_BRIDGE_MESSAGE_CHARS) {
+    if (serialized.length > MAX_BRIDGE_REQUEST_CHARS) {
       throw new BridgeProtocolError('INVALID_PAYLOAD', 'Bridge request exceeds payload limit.');
     }
 
@@ -315,7 +323,8 @@ class AndroidNativeBridgeClient {
   setNativeQueue(
     items: PlayableItem[],
     startIndex: number,
-    generation = 1
+    generation = 1,
+    startItemId?: string
   ): Promise<NativePlaybackStateSnapshot> {
     const authorized = items.filter(
       (item) => item.allowedNativePlayback && item.allowedBackgroundPlayback
@@ -323,6 +332,23 @@ class AndroidNativeBridgeClient {
     return this.request<NativePlaybackStateSnapshot>('SET_NATIVE_QUEUE', {
       items: authorized,
       startIndex,
+      startItemId: startItemId ?? authorized[startIndex]?.id,
+      generation,
+    });
+  }
+
+  setNativePlaybackOptions(
+    options: { repeatMode?: NativeRepeatMode; shuffle?: boolean }
+  ): Promise<NativePlaybackStateSnapshot> {
+    return this.request<NativePlaybackStateSnapshot>('SET_NATIVE_PLAYBACK_OPTIONS', options);
+  }
+
+  skipNativePlayback(
+    direction: 'next' | 'previous',
+    generation = 0
+  ): Promise<NativePlaybackStateSnapshot> {
+    return this.request<NativePlaybackStateSnapshot>('SKIP_NATIVE_PLAYBACK', {
+      direction,
       generation,
     });
   }
@@ -352,6 +378,14 @@ class AndroidNativeBridgeClient {
 
   getNativePlaybackState(): Promise<NativePlaybackStateSnapshot> {
     return this.request<NativePlaybackStateSnapshot>('GET_NATIVE_PLAYBACK_STATE', {});
+  }
+
+  /**
+   * Releases the unlocked native jar into extractor memory only.
+   * Never unlocks the vault and never prompts the user.
+   */
+  releaseLocalCredentialForEngine(): Promise<NativeCredentialRelease> {
+    return this.request<NativeCredentialRelease>('RELEASE_LOCAL_CREDENTIAL_FOR_ENGINE', {});
   }
 
   getLocalCredentialStatus(): Promise<NativeCredentialVaultStatus> {

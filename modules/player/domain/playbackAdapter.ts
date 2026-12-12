@@ -33,5 +33,10 @@ export interface PlaybackAdapter {
   seek?(seconds: number): void;
   setVolume?(volume: number): void;
   setMuted?(muted: boolean): void;
+  /** Queue traversal of the active engine. Native playback owns shuffle/repeat. */
+  skipNext?(): void | Promise<void>;
+  skipPrevious?(): void | Promise<void>;
+  cycleRepeat?(): void | Promise<void>;
+  toggleShuffle?(): void | Promise<void>;
   destroy(): void;
 }

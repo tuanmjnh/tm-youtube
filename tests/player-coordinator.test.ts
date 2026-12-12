@@ -320,4 +320,39 @@ describe('player coordinator', () => {
 
     expect(log).toEqual(['video:attach', 'video:play']);
   });
+
+  it('routes skip, repeat and shuffle through the active adapter', async () => {
+    const c = createPlayerCoordinator(freshStore());
+    c.setHostElement({} as HTMLElement);
+    c.registerAdapterFactory('audio', () => ({
+      ...fakeAdapter('audio', log),
+      skipNext: () => {
+        log.push('audio:next');
+      },
+      skipPrevious: () => {
+        log.push('audio:previous');
+      },
+      cycleRepeat: () => {
+        log.push('audio:repeat');
+      },
+      toggleShuffle: () => {
+        log.push('audio:shuffle');
+      },
+    }));
+
+    await c.selectSource({ kind: 'audio', id: 'a1', track: {} as never });
+    c.skipNext();
+    c.skipPrevious();
+    c.cycleRepeat();
+    c.toggleShuffle();
+
+    expect(log).toEqual([
+      'audio:attach',
+      'audio:play',
+      'audio:next',
+      'audio:previous',
+      'audio:repeat',
+      'audio:shuffle',
+    ]);
+  });
 });

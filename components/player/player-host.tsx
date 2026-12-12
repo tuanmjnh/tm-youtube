@@ -76,7 +76,17 @@ async function applyNativePlaybackSnapshot(snap: NativePlaybackStateSnapshot): P
     durationSeconds: snap.durationSeconds,
     volume: snap.volume,
     muted: snap.muted,
-    ...(snap.queueIds.length > 0 ? { queueIds: snap.queueIds, queueIndex: snap.queueIndex } : {}),
+    ...(snap.queueIds.length > 0
+      ? {
+          queueIds: snap.queueIds,
+          originalQueueIds: snap.queueIds,
+          queueIndex: snap.queueIndex,
+        }
+      : {}),
+    // Media3 is authoritative for repeat/shuffle while native playback is active.
+    ...(snap.status !== 'idle'
+      ? { repeat: snap.repeatMode ?? 'off', shuffle: Boolean(snap.shuffle) }
+      : {}),
     lastError: snap.errorMessage ?? null,
   });
 }

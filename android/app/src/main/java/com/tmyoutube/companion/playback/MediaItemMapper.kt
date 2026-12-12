@@ -19,8 +19,6 @@ data class ValidatedPlayableItem(
 )
 
 object MediaItemMapper {
-    private val ALLOWED_CATEGORIES = setOf("podcast", "licensed-stream", "publisher-provided")
-
     fun validateJsonItem(raw: JSONObject): Result<ValidatedPlayableItem> {
         val id = raw.optString("id", "").trim()
         val title = raw.optString("title", "").trim()
@@ -32,17 +30,17 @@ object MediaItemMapper {
         if (id.isEmpty() || title.isEmpty()) {
             return Result.failure(IllegalArgumentException("INVALID_PAYLOAD: Missing media id or title."))
         }
-        if (sourceCategory == "youtube-official" || sourceCategory == "local" || sourceCategory !in ALLOWED_CATEGORIES) {
+        if (!NativePlaybackPolicy.isAllowedCategory(sourceCategory)) {
             return Result.failure(SecurityException("PERMISSION_DENIED: Source category '$sourceCategory' is blocked from native Media3 playback."))
         }
         if (!allowedNative || !allowedBg) {
             return Result.failure(SecurityException("PERMISSION_DENIED: Playback item lacks native background authorization."))
         }
-        if (!isHttpsUri(uri)) {
-            return Result.failure(SecurityException("PERMISSION_DENIED: Only HTTPS remote media streams are permitted on Media3."))
-        }
+        // Host allowlisting is enforced natively, not by the JavaScript booleans above.
+        NativePlaybackPolicy.validateHttpsUrl(uri).getOrElse { return Result.failure(it) }
 
-        val rawArtwork = raw.optString("artworkUrl", "").trim().takeIf { isHttpsUri(it) }
+        val rawArtwork = raw.optString("artworkUrl", "").trim()
+            .takeIf { NativePlaybackPolicy.isAllowedHttpsUrl(it) }
         val artist = raw.optString("artist", "").trim().takeIf { it.isNotEmpty() }
         val mimeType = raw.optString("mimeType", "").trim().takeIf { it.isNotEmpty() }
         val duration = if (raw.has("durationSeconds") && !raw.isNull("durationSeconds")) {
@@ -90,9 +88,5 @@ object MediaItemMapper {
         return builder.build()
     }
 
-    fun isHttpsUri(rawUrl: String): Boolean {
-        if (rawUrl.isBlank()) return false
-        val uri = runCatching { java.net.URI(rawUrl.trim()) }.getOrNull() ?: return false
-        return uri.scheme?.lowercase(Locale.US) == "https" && !uri.host.isNullOrBlank()
-    }
+    fun isHttpsUri(rawUrl: String): Boolean = NativePlaybackPolicy.isAllowedHttpsUrl(rawUrl)
 }

@@ -146,6 +146,7 @@ describe('android native bridge and Media3 playback routing', () => {
       platform: 'android-native' as const,
       nativePlayback: true,
       nativeCredentialVault: true,
+      nativeCredentialUse: 'one-shot-js-memory' as const,
       mediaSession: true,
       backgroundAudio: true,
       protocolVersion: 1,
@@ -256,5 +257,131 @@ describe('android native bridge and Media3 playback routing', () => {
     expect(pauseForHandoff).toHaveBeenCalledTimes(1);
     expect(playTrack).not.toHaveBeenCalled();
     expect(mock.sent.some((m) => m.type === 'PLAY_AUTHORIZED_MEDIA')).toBe(true);
+  });
+
+  it('reports nativeCredentialUse as a mechanism, not a loaded credential', async () => {
+    const { androidNativeBridge } = await import('@/modules/platform/androidNativeBridge');
+    const mock = createMockPort((req) => ({
+      protocolVersion: 1,
+      requestId: req.requestId,
+      ok: true,
+      payload: {
+        platform: 'android-native',
+        nativePlayback: true,
+        nativeCredentialVault: true,
+        nativeCredentialUse: 'one-shot-js-memory',
+        mediaSession: true,
+        backgroundAudio: true,
+        protocolVersion: 1,
+      },
+    }));
+    androidNativeBridge.__setTransportForTest(mock.port);
+
+    const caps = await androidNativeBridge.initialize();
+
+    expect(caps.nativeCredentialUse).toBe('one-shot-js-memory');
+    expect(JSON.stringify(caps)).not.toMatch(/jar|cookie/i);
+  });
+
+  it('defaults nativeCredentialUse to none for an older native payload', async () => {
+    const { androidNativeBridge } = await import('@/modules/platform/androidNativeBridge');
+    const mock = createMockPort((req) => ({
+      protocolVersion: 1,
+      requestId: req.requestId,
+      ok: true,
+      payload: {
+        platform: 'android-native',
+        nativePlayback: true,
+        nativeCredentialVault: true,
+        mediaSession: true,
+        backgroundAudio: true,
+        protocolVersion: 1,
+      },
+    }));
+    androidNativeBridge.__setTransportForTest(mock.port);
+
+    const caps = await androidNativeBridge.initialize();
+
+    expect(caps.nativeCredentialUse).toBe('none');
+  });
+
+  it('ignores an inbound message above the 4 MiB release limit', async () => {
+    const { androidNativeBridge } = await import('@/modules/platform/androidNativeBridge');
+    const events: unknown[] = [];
+    const mock = createMockPort(() => null);
+    androidNativeBridge.__setTransportForTest(mock.port);
+    androidNativeBridge.subscribeEvent('NATIVE_VAULT_STATUS_CHANGED', (p) => events.push(p));
+
+    mock.emitFromNative(
+      JSON.stringify({
+        protocolVersion: 1,
+        event: 'NATIVE_VAULT_STATUS_CHANGED',
+        payload: { revision: 1, padding: 'x'.repeat(4 * 1024 * 1024) },
+      })
+    );
+
+    expect(events).toHaveLength(0);
+  });
+
+  it('sends repeat/shuffle and skip commands through the bridge', async () => {
+    const { androidNativeBridge } = await import('@/modules/platform/androidNativeBridge');
+    const mock = createMockPort((req) => ({
+      protocolVersion: 1,
+      requestId: req.requestId,
+      ok: true,
+      payload: {
+        generation: 1,
+        status: 'playing',
+        activeItemId: 'trk_pod_1',
+        queueIds: ['trk_pod_1'],
+        queueIndex: 0,
+        positionSeconds: 0,
+        durationSeconds: 120,
+        volume: 0.9,
+        muted: false,
+        repeatMode: 'all',
+        shuffle: true,
+      },
+    }));
+    androidNativeBridge.__setTransportForTest(mock.port);
+
+    await androidNativeBridge.setNativePlaybackOptions({ repeatMode: 'all', shuffle: true });
+    await androidNativeBridge.skipNativePlayback('previous', 2);
+
+    const options = mock.sent.find((m) => m.type === 'SET_NATIVE_PLAYBACK_OPTIONS');
+    expect(options?.payload).toEqual({ repeatMode: 'all', shuffle: true });
+    const skip = mock.sent.find((m) => m.type === 'SKIP_NATIVE_PLAYBACK');
+    expect(skip?.payload).toEqual({ direction: 'previous', generation: 2 });
+  });
+
+  it('maps repeat and shuffle from the native snapshot into the playback port', async () => {
+    const { androidNativeBridge } = await import('@/modules/platform/androidNativeBridge');
+    const { createAndroidNativePlaybackPort } = await import(
+      '@/modules/player/ports/playbackPort'
+    );
+    const mock = createMockPort((req) => ({
+      protocolVersion: 1,
+      requestId: req.requestId,
+      ok: true,
+      payload: {
+        generation: 4,
+        status: 'playing',
+        activeItemId: 'trk_pod_1',
+        queueIds: ['trk_pod_1', 'trk_pod_2'],
+        queueIndex: 0,
+        positionSeconds: 5,
+        durationSeconds: 120,
+        volume: 0.5,
+        muted: false,
+        repeatMode: 'one',
+        shuffle: true,
+      },
+    }));
+    androidNativeBridge.__setTransportForTest(mock.port);
+
+    const snapshot = await createAndroidNativePlaybackPort().getSnapshot();
+
+    expect(snapshot.repeatMode).toBe('one');
+    expect(snapshot.shuffle).toBe(true);
   });
 });

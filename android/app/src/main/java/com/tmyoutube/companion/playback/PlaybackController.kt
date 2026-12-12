@@ -20,6 +20,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Media3 is the single source of truth for native playback: status, active item, position,
+ * duration, volume, queue, queue index, repeat and shuffle all come from the live
+ * MediaController. The WebView store mirrors these snapshots.
+ */
 class PlaybackController(
     private val context: Context,
     private val onStateChanged: (JSONObject) -> Unit,
@@ -30,11 +35,8 @@ class PlaybackController(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var progressTicker: Job? = null
-    private var lastMuted: Boolean = false
-    private var lastVolume: Float = 0.9f
     private var lastErrorMessage: String? = null
     private var lastErrorCode: String? = null
-    private val queueItems = mutableListOf<ValidatedPlayableItem>()
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -46,6 +48,8 @@ class PlaybackController(
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_TIMELINE_CHANGED,
                     Player.EVENT_VOLUME_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                 )
             ) {
                 if (player.playbackState != Player.STATE_IDLE) {
@@ -65,16 +69,43 @@ class PlaybackController(
         }
     }
 
+    private val controllerListener = object : MediaController.Listener {
+        override fun onDisconnected(controller: MediaController) {
+            // Drop the dead controller so the next command reconnects instead of hanging.
+            if (this@PlaybackController.controller === controller) {
+                controller.removeListener(playerListener)
+                this@PlaybackController.controller = null
+            }
+            controllerFuture?.let { MediaController.releaseFuture(it) }
+            controllerFuture = null
+            syncProgressTicker(false)
+            emitSnapshot()
+        }
+    }
+
     suspend fun ensureConnected(): MediaController {
         controller?.let { return it }
         val existingFuture = controllerFuture
         if (existingFuture != null) {
-            return existingFuture.await().also { attachController(it) }
+            return try {
+                existingFuture.await().also { attachController(it) }
+            } catch (err: Exception) {
+                // Never cache a failed future forever.
+                controllerFuture = null
+                throw err
+            }
         }
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
-        val future = MediaController.Builder(appContext, token).buildAsync()
+        val future = MediaController.Builder(appContext, token)
+            .setListener(controllerListener)
+            .buildAsync()
         controllerFuture = future
-        return future.await().also { attachController(it) }
+        return try {
+            future.await().also { attachController(it) }
+        } catch (err: Exception) {
+            controllerFuture = null
+            throw err
+        }
     }
 
     private fun attachController(mc: MediaController) {
@@ -113,14 +144,12 @@ class PlaybackController(
         lastErrorCode = null
         lastErrorMessage = null
 
-        val idx = queueItems.indexOfFirst { it.id == item.id }
+        val idx = indexOfMediaId(mc, item.id)
         val safeStartSec = startAtSeconds.takeIf { it.isFinite() } ?: 0.0
         val startMs = (safeStartSec.coerceAtLeast(0.0) * 1000.0).toLong()
         if (idx >= 0) {
             mc.seekTo(idx, startMs)
         } else {
-            queueItems.clear()
-            queueItems.add(item)
             mc.setMediaItem(MediaItemMapper.toMediaItem(item), startMs)
         }
         mc.prepare()
@@ -131,16 +160,22 @@ class PlaybackController(
     suspend fun setQueue(
         items: List<ValidatedPlayableItem>,
         startIndex: Int,
+        startItemId: String?,
         generation: Long,
     ): JSONObject {
         if (!router.acceptCommand(generation, advancesGeneration = false)) {
             return currentSnapshotJson()
         }
+        if (items.isEmpty()) {
+            throw SecurityException("PERMISSION_DENIED: No queue item passed native validation.")
+        }
         val mc = ensureConnected()
-        queueItems.clear()
-        queueItems.addAll(items)
         val mediaItems = items.map(MediaItemMapper::toMediaItem)
-        val clampedStart = startIndex.coerceIn(0, (mediaItems.size - 1).coerceAtLeast(0))
+        val byId = startItemId?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
+        val clampedStart = when {
+            byId >= 0 -> byId
+            else -> startIndex.coerceIn(0, mediaItems.size - 1)
+        }
         val wasPlaying = mc.isPlaying
         mc.setMediaItems(mediaItems, clampedStart, 0L)
         mc.prepare()
@@ -150,11 +185,55 @@ class PlaybackController(
         return currentSnapshotJson().also(onStateChanged)
     }
 
+    suspend fun setPlaybackOptions(
+        repeatMode: String?,
+        shuffle: Boolean?,
+    ): JSONObject {
+        val mc = ensureConnected()
+        if (repeatMode != null) {
+            mc.repeatMode = when (repeatMode) {
+                "one" -> Player.REPEAT_MODE_ONE
+                "all" -> Player.REPEAT_MODE_ALL
+                "off" -> Player.REPEAT_MODE_OFF
+                else -> throw IllegalArgumentException("INVALID_PAYLOAD: Unknown repeat mode '$repeatMode'.")
+            }
+        }
+        if (shuffle != null) {
+            mc.shuffleModeEnabled = shuffle
+        }
+        return currentSnapshotJson().also(onStateChanged)
+    }
+
+    suspend fun skip(direction: String, generation: Long): JSONObject {
+        if (!router.acceptCommand(generation, advancesGeneration = false)) {
+            return currentSnapshotJson()
+        }
+        val mc = ensureConnected()
+        when (direction) {
+            "next" -> {
+                if (mc.hasNextMediaItem()) mc.seekToNextMediaItem()
+            }
+            "previous" -> {
+                // Consistent rule: restart the current track after 3 s, else move back.
+                if (mc.currentPosition > PREVIOUS_RESTART_THRESHOLD_MS) {
+                    mc.seekTo(0L)
+                } else if (mc.hasPreviousMediaItem()) {
+                    mc.seekToPreviousMediaItem()
+                } else {
+                    mc.seekTo(0L)
+                }
+            }
+            else -> throw IllegalArgumentException("INVALID_PAYLOAD: Unknown skip direction '$direction'.")
+        }
+        return currentSnapshotJson().also(onStateChanged)
+    }
+
     suspend fun pause(generation: Long): JSONObject {
         if (!router.acceptCommand(generation, advancesGeneration = false)) {
             return currentSnapshotJson()
         }
-        controller?.pause()
+        // Reconnect first: the service may still play after the activity was recreated.
+        ensureConnected().pause()
         return currentSnapshotJson().also(onStateChanged)
     }
 
@@ -174,10 +253,10 @@ class PlaybackController(
         if (!router.acceptCommand(generation, advancesGeneration = true)) {
             return currentSnapshotJson()
         }
+        val mc = ensureConnected()
         syncProgressTicker(false)
-        controller?.stop()
-        controller?.clearMediaItems()
-        queueItems.clear()
+        mc.stop()
+        mc.clearMediaItems()
         return currentSnapshotJson().also(onStateChanged)
     }
 
@@ -187,15 +266,14 @@ class PlaybackController(
         }
         val safeSec = seconds.takeIf { it.isFinite() } ?: 0.0
         val posMs = (safeSec.coerceAtLeast(0.0) * 1000.0).toLong()
-        controller?.seekTo(posMs)
+        ensureConnected().seekTo(posMs)
         return currentSnapshotJson().also(onStateChanged)
     }
 
     suspend fun setVolume(volume: Float, muted: Boolean): JSONObject {
         val mc = ensureConnected()
-        lastVolume = volume.coerceIn(0f, 1f)
-        lastMuted = muted
-        mc.volume = if (muted) 0f else lastVolume
+        val safeVolume = volume.coerceIn(0f, 1f)
+        mc.volume = if (muted) 0f else safeVolume
         return currentSnapshotJson().also(onStateChanged)
     }
 
@@ -226,8 +304,20 @@ class PlaybackController(
         val durationSec = mc?.duration?.takeIf { it > 0L && it != C.TIME_UNSET }?.div(1000.0) ?: 0.0
         val positionSec = mc?.currentPosition?.coerceAtLeast(0L)?.div(1000.0) ?: 0.0
 
+        // Queue comes from the controller timeline, so it survives activity recreation.
         val queueArray = JSONArray()
-        queueItems.forEach { queueArray.put(it.id) }
+        if (mc != null) {
+            for (i in 0 until mc.mediaItemCount) {
+                queueArray.put(mc.getMediaItemAt(i).mediaId)
+            }
+        }
+
+        val repeatMode = when (mc?.repeatMode) {
+            Player.REPEAT_MODE_ONE -> "one"
+            Player.REPEAT_MODE_ALL -> "all"
+            else -> "off"
+        }
+        val volume = mc?.volume ?: 0.9f
 
         return JSONObject()
             .put("generation", router.currentGeneration())
@@ -240,12 +330,21 @@ class PlaybackController(
             .put("queueIndex", mc?.currentMediaItemIndex ?: -1)
             .put("positionSeconds", positionSec)
             .put("durationSeconds", durationSec)
-            .put("volume", lastVolume.toDouble())
-            .put("muted", lastMuted)
+            .put("volume", volume.toDouble())
+            .put("muted", volume == 0f)
+            .put("repeatMode", repeatMode)
+            .put("shuffle", mc?.shuffleModeEnabled ?: false)
             .apply {
                 if (lastErrorCode != null) put("errorCode", lastErrorCode)
                 if (lastErrorMessage != null) put("errorMessage", lastErrorMessage)
             }
+    }
+
+    private fun indexOfMediaId(mc: MediaController, mediaId: String): Int {
+        for (i in 0 until mc.mediaItemCount) {
+            if (mc.getMediaItemAt(i).mediaId == mediaId) return i
+        }
+        return -1
     }
 
     private fun emitSnapshot() {
@@ -259,5 +358,9 @@ class PlaybackController(
         controllerFuture = null
         controller = null
         scope.cancel()
+    }
+
+    companion object {
+        private const val PREVIOUS_RESTART_THRESHOLD_MS = 3_000L
     }
 }
