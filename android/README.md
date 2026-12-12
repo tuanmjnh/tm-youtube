@@ -32,40 +32,58 @@ This repository includes `.github/workflows/android-apk.yml`, which automaticall
 
 A plain Windows machine has no JDK and no Android SDK. Install these three items before the first build.
 
-1. **JDK 17** (the same major version CI uses). Gradle 8.11.1 does not run on Java 27, so do not use the newest JDK:
+1. **JDK 17** (the same major version CI uses):
 
 ```powershell
 winget install EclipseAdoptium.Temurin.17.JDK
 ```
 
-2. **Android SDK**, either way:
-   - Android Studio, which includes the SDK Manager and an emulator:
+   Default install path: `C:\Program Files\Eclipse Adoptium\jdk-17.*-hotspot`.
+
+   **Do not use Android Studio's own Java.** Android Studio 2026.2 bundles JBR 25 at `C:\Program Files\Android\Android Studio\jbr`. Android Gradle Plugin 8.9.1 rejects it and the build stops with `What went wrong: 25.0.4.1`.
+
+   Point `JAVA_HOME` at JDK 17 (user variable is enough):
+
+```powershell
+setx JAVA_HOME "C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot"
+setx ANDROID_HOME "%LOCALAPPDATA%\Android\Sdk"
+```
+
+   Close and reopen the terminal, then check that `java -version` prints 17.
+
+2. **Android SDK**, with Android Studio's SDK Manager, or with `sdkmanager`:
 
 ```powershell
 winget install Google.AndroidStudio
 ```
 
-   - Or the lighter "Command line tools only" package from the Android developer site, unzipped to `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest`, then:
+   Android Studio alone does not put `sdkmanager` on `PATH`. If the shell answers `sdkmanager : The term 'sdkmanager' is not recognized`, install the SDK command line tools once:
 
 ```powershell
-sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+$sdk = "$env:LOCALAPPDATA\Android\Sdk"
+New-Item -ItemType Directory -Force "$sdk\cmdline-tools" | Out-Null
+Invoke-WebRequest "https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip" -OutFile "$env:TEMP\clt.zip"
+Expand-Archive "$env:TEMP\clt.zip" -DestinationPath "$env:TEMP" -Force
+Move-Item "$env:TEMP\cmdline-tools" "$sdk\cmdline-tools\latest" -Force
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot"
+& "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" --sdk_root=$sdk "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 ```
 
-3. **Point the tools at each other.** Close and reopen the terminal so the new `JAVA_HOME` is visible, then check it prints a 17:
+   Add `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin` and `%LOCALAPPDATA%\Android\Sdk\platform-tools` to the user `PATH` so `sdkmanager` and `adb` work from any folder.
 
-```powershell
-java -version
-```
-
-Create `android/local.properties` (git-ignored) with the SDK path for your user:
+3. **Tell Gradle where the SDK is.** Create `android/local.properties` (git-ignored):
 
 ```properties
 sdk.dir=C\:\\Users\\<your-user>\\AppData\\Local\\Android\\Sdk
 ```
 
-Escape the colon and each backslash exactly as shown, or Gradle reads the path wrong.
+   Escape the colon and each backslash exactly as shown, or Gradle reads the path wrong.
 
-Versions the CI workflow pins, so a local build matches it: JDK 17, Gradle 8.11.1 (wrapper), Android Gradle Plugin 8.9.1, `compileSdk`/`targetSdk` 36, `build-tools` 36.0.0.
+Versions the CI workflow pins, so a local build matches it: JDK 17, Gradle 8.11.1 (wrapper), Android Gradle Plugin 8.9.1, `compileSdk`/`targetSdk` 36, `build-tools` 36.0.0. Check the setup with `cd android && ./gradlew --version`: it must print `Launcher JVM: 17...`.
+
+A full local build writes `android/app/build/outputs/apk/debug/app-debug.apk`, about 21 MB. Install it on a USB device with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+
+Do not run two Gradle builds at the same time on Windows. The second one fails with `The process cannot access the file because it is being used by another process` in `mergeDebugJavaResource`. Wait for the first build to finish, then run again.
 
 ## Build & Verification Commands (Android Studio / Local SDK Machine)
 
