@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -21,6 +23,7 @@ val configuredAllowedOrigins = (project.findProperty("TM_YOUTUBE_ALLOWED_ORIGINS
 android {
     namespace = "com.tmyoutube.companion"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.tmyoutube.companion"
@@ -36,7 +39,7 @@ android {
 
     signingConfigs {
         val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim()
-        val keystoreFile = keystorePath?.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }
+        val keystoreFile = keystorePath?.takeIf { it.isNotEmpty() }?.let { File(it) }
         if (keystoreFile != null && keystoreFile.exists()) {
             create("release") {
                 storeFile = keystoreFile
