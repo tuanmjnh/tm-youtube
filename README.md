@@ -35,6 +35,10 @@ pnpm lint
 pnpm build
 ```
 
+### Android companion APK
+
+Build the native companion app from [`android/`](./android). A Windows machine needs JDK 17 and the Android SDK first; [`android/README.md`](./android/README.md#local-machine-prerequisites-windows) gives the install commands, `local.properties` setup and the exact build command.
+
 ## Environment Variables
 
 Copy `.env.example` to `.env.local` and configure optional variables:

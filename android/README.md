@@ -28,9 +28,50 @@ This repository includes `.github/workflows/android-apk.yml`, which automaticall
 - Lock, replace, delete and auto-lock bump the vault revision and close the current WASM engine, so the next extraction cannot use an old credential. A locked vault reports `COOKIE_VAULT_LOCKED` instead of running without cookies.
 - The CORS proxy operator can see the cookies. YouTube bot checks stay outside our control; this design does not bypass them.
 
+## Local Machine Prerequisites (Windows)
+
+A plain Windows machine has no JDK and no Android SDK. Install these three items before the first build.
+
+1. **JDK 17** (the same major version CI uses). Gradle 8.11.1 does not run on Java 27, so do not use the newest JDK:
+
+```powershell
+winget install EclipseAdoptium.Temurin.17.JDK
+```
+
+2. **Android SDK**, either way:
+   - Android Studio, which includes the SDK Manager and an emulator:
+
+```powershell
+winget install Google.AndroidStudio
+```
+
+   - Or the lighter "Command line tools only" package from the Android developer site, unzipped to `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest`, then:
+
+```powershell
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+```
+
+3. **Point the tools at each other.** Close and reopen the terminal so the new `JAVA_HOME` is visible, then check it prints a 17:
+
+```powershell
+java -version
+```
+
+Create `android/local.properties` (git-ignored) with the SDK path for your user:
+
+```properties
+sdk.dir=C\:\\Users\\<your-user>\\AppData\\Local\\Android\\Sdk
+```
+
+Escape the colon and each backslash exactly as shown, or Gradle reads the path wrong.
+
+Versions the CI workflow pins, so a local build matches it: JDK 17, Gradle 8.11.1 (wrapper), Android Gradle Plugin 8.9.1, `compileSdk`/`targetSdk` 36, `build-tools` 36.0.0.
+
 ## Build & Verification Commands (Android Studio / Local SDK Machine)
 
 The repository commits the complete Gradle Wrapper (Gradle 8.11.1, SHA-256 pinned). Use `./gradlew`; a separately installed Gradle is not required.
+
+In Git Bash on Windows, make sure the wrapper keeps its executable bit (`git ls-files -s android/gradlew` must show `100755`). If it shows `100644`, the script fails with `Permission denied` (exit code 126). Fix it with `git update-index --chmod=+x android/gradlew`.
 
 ```bash
 cd android
