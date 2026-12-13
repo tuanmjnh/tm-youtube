@@ -63,6 +63,12 @@ import {
 } from '@/modules/downloader/formatSelection';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import {
+  isNativeDirectMediaUrl,
+  queueNativeDownload,
+} from '@/modules/downloader/transfer/nativeMediaDownload';
+import { androidNativeBridge } from '@/modules/platform/androidNativeBridge';
+import type { PlatformCapabilities } from '@/modules/platform/platformTypes';
+import {
   cancelDownload,
   clearFailedOrCanceledDownloads,
   createDownloadJob,
@@ -139,7 +145,32 @@ function DownloadsPageInner() {
   const concurrency = React.useSyncExternalStore(
     subscribeTransferUpdates,
     getMaxConcurrentDownloads,
-    () => 3
+    () => 1
+  );
+
+  const caps = React.useSyncExternalStore(
+    (cb) => androidNativeBridge.subscribeCapabilities(() => cb()),
+    () => androidNativeBridge.getCapabilities(),
+    (): PlatformCapabilities | null => null
+  );
+  const nativeDownloadsReady = caps?.platform === 'android-native';
+
+  const nativeErrorText = React.useCallback(
+    (code?: string) => {
+      switch (code) {
+        case 'NEEDS_HTTPS':
+          return t.downloads.nativeHttpsOnly;
+        case 'HTTP_ERROR':
+          return t.downloads.nativeHttpError;
+        case 'NOT_MEDIA':
+          return t.downloads.nativeNotMedia;
+        case 'POLICY_BLOCKED':
+          return t.downloads.nativeBlockedHost;
+        default:
+          return t.downloads.nativeStartFailed;
+      }
+    },
+    [t]
   );
 
   const [formatChoice, setFormatChoice] = React.useState<DownloadFormatChoice>('best-video');
@@ -205,6 +236,18 @@ function DownloadsPageInner() {
         const url = urls[index];
         update(index, { status: 'inspecting' });
         try {
+          // The Android shell can copy a direct media file itself; the WebView cannot.
+          if (nativeDownloadsReady && isNativeDirectMediaUrl(url)) {
+            const native = await queueNativeDownload(url);
+            if (native.ok) {
+              queued += 1;
+              update(index, { status: 'queued', message: native.title });
+            } else {
+              failed += 1;
+              update(index, { status: 'error', message: nativeErrorText(native.errorCode) });
+            }
+            continue;
+          }
           const descriptor = await inspectMediaSource(url, controller.signal);
           if (!descriptor.capabilities.canDownload) {
             throw new Error(descriptor.policy.reasonMessage || 'Source does not permit downloading.');
@@ -401,9 +444,9 @@ function DownloadsPageInner() {
               className="flex w-full resize-y rounded-[6px] border border-input bg-card px-2.5 py-2 font-mono text-[12px] sm:text-[13px] text-foreground placeholder:text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             />
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-              <div className="flex flex-wrap items-end gap-4">
-                <div className="space-y-1">
+            <div className="space-y-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:gap-4">
+                <div className="w-full space-y-1 sm:w-auto sm:min-w-0">
                   <label
                     htmlFor="download-format-select"
                     className="block text-[11px] font-medium text-muted-foreground"
@@ -414,7 +457,7 @@ function DownloadsPageInner() {
                     id="download-format-select"
                     value={formatChoice}
                     onChange={(e) => setFormatChoice(e.target.value as DownloadFormatChoice)}
-                    className="h-8 min-w-[13rem] rounded-[6px] border border-input bg-card px-2 text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-8 w-full rounded-[6px] border border-input bg-card px-2 text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto sm:min-w-[13rem]"
                   >
                     {DOWNLOAD_FORMAT_CHOICES.map((choice) => (
                       <option key={choice.id} value={choice.id}>
@@ -428,11 +471,6 @@ function DownloadsPageInner() {
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-muted-foreground">
-                    {findFormatChoice(formatChoice)?.mode === 'audio'
-                      ? t.downloads.formatAudioHint
-                      : t.downloads.formatVideoHint}
-                  </p>
                 </div>
 
                 <div className="space-y-1">
@@ -479,14 +517,24 @@ function DownloadsPageInner() {
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
-                    <span className="ml-1 text-[11px] text-muted-foreground hidden sm:inline">
+                    <span className="ml-1 text-[11px] text-muted-foreground">
                       {t.downloads.concurrencyHint}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <Button type="submit" disabled={busy || parsedUrls.length === 0}>
+              <p className="text-[11px] text-muted-foreground">
+                {findFormatChoice(formatChoice)?.mode === 'audio'
+                  ? t.downloads.formatAudioHint
+                  : t.downloads.formatVideoHint}
+              </p>
+
+              <Button
+                type="submit"
+                className="w-full sm:w-auto"
+                disabled={busy || parsedUrls.length === 0}
+              >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{busy ? t.downloads.queueingBtn : t.downloads.queueAllBtn}</span>
               </Button>
@@ -642,6 +690,16 @@ function DownloadsPageInner() {
                         </p>
                         {job.lastErrorMessage && (
                           <p className="mt-1 text-xs text-destructive break-words">{job.lastErrorMessage}</p>
+                        )}
+                        {job.engine === 'native' && job.status === 'failed' && (
+                          <p className="mt-1 text-xs text-destructive break-words">
+                            {nativeErrorText(job.lastErrorCode)}
+                          </p>
+                        )}
+                        {job.engine === 'native' && job.status === 'completed' && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {t.downloads.nativeSavedHint}
+                          </p>
                         )}
                       </div>
 

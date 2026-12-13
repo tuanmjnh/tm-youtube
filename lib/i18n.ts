@@ -371,6 +371,12 @@ export interface TranslationDictionary {
     cancelTransfer: string;
     deleteLocalFile: string;
     largeFileNotice: string;
+    nativeHttpsOnly: string;
+    nativeHttpError: string;
+    nativeNotMedia: string;
+    nativeBlockedHost: string;
+    nativeStartFailed: string;
+    nativeSavedHint: string;
   };
   library: {
     title: string;
@@ -585,6 +591,8 @@ export interface TranslationDictionary {
     webOnlyHint: string;
     privacyNote: string;
     credentialUseNote: string;
+    openSettingsBtn: string;
+    openSettingsDesc: string;
   };
 }
 
@@ -967,6 +975,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       deleteLocalFile: "Delete local file",
       largeFileNotice:
         "Large file exceeds mobile in-browser WASM ceiling; direct OPFS stream and device export remain supported.",
+      nativeHttpsOnly: "Only https links can be downloaded on the device.",
+      nativeHttpError: "The remote server returned an error for this file.",
+      nativeNotMedia: "This URL is a web page, not a media file.",
+      nativeBlockedHost: "YouTube links need the extractor; they cannot be copied directly.",
+      nativeStartFailed: "The device download could not start.",
+      nativeSavedHint: "The file is in the device Downloads folder.",
     },
     library: {
       title: "Library",
@@ -1204,6 +1218,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "AES-256-GCM keys reside in AndroidKeyStore and ciphertext is excluded from cloud backups. Raw cookie strings never enter Web storage or logs.",
       credentialUseNote:
         "Extraction uses this vault only. A jar is released to the extractor after you unlock it here, and it is kept in the extractor memory only. JavaScript memory is not isolated hardware, and the proxy operator may see the cookies. Unlock is always your action; extraction never opens a biometric prompt.",
+      openSettingsBtn: "Open Companion settings",
+      openSettingsDesc:
+        "App version, web shell status and a button to reload the bundled web page.",
     },
   },
   vi: {
@@ -1585,6 +1602,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       deleteLocalFile: "Xóa file cục bộ",
       largeFileNotice:
         "File có dung lượng lớn vượt ngưỡng xử lý WASM trên di động; vẫn tải trực tiếp vào OPFS và lưu về máy bình thường.",
+      nativeHttpsOnly: "Chỉ tải được link https trên máy.",
+      nativeHttpError: "Máy chủ trả về lỗi cho file này.",
+      nativeNotMedia: "Đây là trang web, không phải file media.",
+      nativeBlockedHost: "Link YouTube cần trình trích xuất, không tải trực tiếp được.",
+      nativeStartFailed: "Không bắt đầu được lượt tải trên máy.",
+      nativeSavedHint: "File nằm trong thư mục Tải xuống của máy.",
     },
     library: {
       title: "Thư viện",
@@ -1824,6 +1847,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Khóa AES-256-GCM nằm trong AndroidKeyStore và bản mã bị loại khỏi sao lưu đám mây. Chuỗi cookie thô không bao giờ đi vào bộ nhớ Web hay log.",
       credentialUseNote:
         "Bộ trích xuất chỉ dùng kho này. Sau khi bạn mở khóa tại đây, cookie được chuyển vào bộ nhớ của bộ trích xuất. Bộ nhớ JavaScript không phải vùng phần cứng tách biệt, và người vận hành proxy có thể thấy cookie. Việc mở khóa luôn do bạn thực hiện; trích xuất không tự mở hộp thoại sinh trắc học.",
+      openSettingsBtn: "Mở cài đặt Companion",
+      openSettingsDesc:
+        "Phiên bản app, trạng thái vỏ web và nút tải lại trang web đóng gói.",
     },
   },
 };

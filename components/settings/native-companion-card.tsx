@@ -7,6 +7,7 @@ import {
   Lock,
   LockOpen,
   Radio,
+  Settings2,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -74,6 +75,14 @@ export function NativeCompanionCard({ className }: { className?: string }) {
     };
   }, [hasNativeVault]);
 
+  const openNativeSettings = async () => {
+    try {
+      await androidNativeBridge.openNativeSettings();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const refreshVaultStatus = async () => {
     const next = await androidNativeBridge.getLocalCredentialStatus().catch(() => null);
     if (next) setVault(next);
@@ -132,6 +141,18 @@ export function NativeCompanionCard({ className }: { className?: string }) {
       </CardHeader>
 
       <CardContent className="space-y-4 text-xs">
+        {isNative && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border p-3">
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {t.nativeCompanion.openSettingsDesc}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => void openNativeSettings()}>
+              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.nativeCompanion.openSettingsBtn}</span>
+            </Button>
+          </div>
+        )}
+
         <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 font-medium text-foreground">

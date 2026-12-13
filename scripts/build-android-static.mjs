@@ -78,6 +78,41 @@ const nextConfig = {
 export default nextConfig;
 `;
 
+/** Next reads .env files from the build folder, lowest precedence first. */
+const ENV_FILES_BY_PRECEDENCE = ['.env', '.env.production', '.env.local', '.env.production.local'];
+const PUBLIC_ENV_PREFIX = 'NEXT_PUBLIC_';
+
+/**
+ * Collects build-time public config. Only NEXT_PUBLIC_* keys are staged, so server
+ * secrets (API keys, cookies) never reach the APK bundle.
+ */
+function readPublicEnv() {
+  const merged = new Map();
+  for (const file of ENV_FILES_BY_PRECEDENCE) {
+    const full = path.join(repoRoot, file);
+    if (!existsSync(full)) continue;
+    for (const line of readFileSync(full, 'utf8').split(/\r?\n/)) {
+      const match = /^\s*(NEXT_PUBLIC_[A-Z0-9_]+)\s*=\s*(.*)$/.exec(line);
+      if (!match) continue;
+      const rawValue = match[2].trim();
+      const value = rawValue.replace(/^(['"])([\s\S]*)\1$/, '$2');
+      merged.set(match[1], value);
+    }
+  }
+  // Shell/CI values win, the same way Next treats process.env.
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith(PUBLIC_ENV_PREFIX) && typeof value === 'string') merged.set(key, value);
+  }
+  return merged;
+}
+
+function writeStagedPublicEnv() {
+  const publicEnv = readPublicEnv();
+  const body = [...publicEnv].map(([key, value]) => `${key}=${value}`).join('\n');
+  writeFileSync(path.join(stagingRoot, '.env.production'), body ? `${body}\n` : '');
+  console.log(`[build-android-static] Staged ${publicEnv.size} public env value(s): ${[...publicEnv.keys()].join(', ') || 'none'}`);
+}
+
 function stage() {
   rmSync(stagingRoot, { recursive: true, force: true });
   mkdirSync(stagingRoot, { recursive: true });
@@ -96,6 +131,7 @@ function stage() {
   }
 
   writeFileSync(path.join(stagingRoot, 'next.config.mjs'), staticNextConfig);
+  writeStagedPublicEnv();
 
   // A junction (Windows) or symlink keeps the locked dependency graph without a copy.
   const link = path.join(stagingRoot, 'node_modules');

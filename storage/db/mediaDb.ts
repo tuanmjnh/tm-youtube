@@ -59,8 +59,11 @@ export interface DownloadJobRecord {
   id: string;
   sourceUrl: string;
   providerId: string;
-  /** yt-dlp only: 'client' downloads in the browser, 'server' streams from /api/downloader/fetch. */
-  engine?: 'client' | 'server';
+  /**
+   * yt-dlp only: 'client' downloads in the browser, 'server' streams from /api/downloader/fetch.
+   * 'native' marks an Android shell download that writes into the device Downloads folder.
+   */
+  engine?: 'client' | 'server' | 'native';
   sourceTitle: string;
   formatId: string;
   formatLabel?: string;

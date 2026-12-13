@@ -10,6 +10,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import com.tmyoutube.companion.download.NativeMediaDownloader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,10 +27,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -124,10 +123,13 @@ class MainActivity : FragmentActivity() {
             originPolicy = originPolicy,
             playbackController = playbackController,
             localCookieVault = localCookieVault,
+            nativeMediaDownloader = NativeMediaDownloader(this),
             activityProvider = { this },
             onRequestSafImport = { scopes, onResult ->
                 launchCookieImportPicker(scopes, onResult)
             },
+            // The web Settings page owns the entry point; the shell has no floating button.
+            onRequestOpenNativeSettings = { settingsSheetOpen = true },
         )
         bridgeRef = bridge
         messageBridge = bridge
@@ -197,20 +199,6 @@ class MainActivity : FragmentActivity() {
                                     activeWebView
                                 },
                                 modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-
-                        FilledTonalIconButton(
-                            onClick = { settingsSheetOpen = true },
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 8.dp, end = 8.dp)
-                                .size(38.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = getString(R.string.settings_action),
-                                modifier = Modifier.size(18.dp),
                             )
                         }
 

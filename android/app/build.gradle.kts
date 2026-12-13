@@ -96,6 +96,13 @@ android {
         }
     }
 
+    androidResources {
+        // AAPT drops directories that start with `_` by default (`<dir>_*`).
+        // Next.js keeps every CSS and JS file under `_next`, so the default
+        // pattern produced an unstyled shell. Keep the rest of the default list.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

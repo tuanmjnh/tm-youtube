@@ -9,6 +9,7 @@ import {
   type NativeBridgeEventType,
   type NativeCredentialRelease,
   type NativeCredentialVaultStatus,
+  type NativeMediaProbe,
   type NativePlaybackStateSnapshot,
   type NativeRepeatMode,
   type PlatformCapabilities,
@@ -413,6 +414,25 @@ class AndroidNativeBridgeClient {
 
   deleteLocalCredential(): Promise<NativeCredentialVaultStatus> {
     return this.request<NativeCredentialVaultStatus>('DELETE_LOCAL_CREDENTIAL', {});
+  }
+
+  /** Reads headers of a direct media URL with the app's network stack (no CORS). */
+  probeMediaUrl(url: string): Promise<NativeMediaProbe> {
+    return this.request<NativeMediaProbe>('PROBE_MEDIA_URL', { url });
+  }
+
+  /** Starts a device download into the Downloads folder; progress arrives as events. */
+  async downloadMediaUrl(input: {
+    url: string;
+    fileName: string;
+    jobId: string;
+  }): Promise<void> {
+    await this.request('DOWNLOAD_MEDIA_URL', input);
+  }
+
+  /** Asks the Android shell to show its own settings sheet (native-only screens). */
+  async openNativeSettings(): Promise<void> {
+    await this.request('OPEN_NATIVE_SETTINGS', {});
   }
 
   /** Test seam for unit-testing WebMessage bridge handshake, validation, and events. */

@@ -10,6 +10,8 @@ import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.tmyoutube.companion.BuildConfig
+import com.tmyoutube.companion.download.NativeDownloadException
+import com.tmyoutube.companion.download.NativeMediaDownloader
 import com.tmyoutube.companion.playback.MediaItemMapper
 import com.tmyoutube.companion.playback.PlaybackController
 import com.tmyoutube.companion.playback.ValidatedPlayableItem
@@ -20,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -27,8 +30,10 @@ class WebNativeMessageBridge(
     private val originPolicy: OriginPolicy,
     private val playbackController: PlaybackController,
     private val localCookieVault: LocalCookieVault,
+    private val nativeMediaDownloader: NativeMediaDownloader,
     private val activityProvider: () -> FragmentActivity?,
     private val onRequestSafImport: (providerScope: List<String>, onResult: (Result<VaultStatusSnapshot>) -> Unit) -> Unit,
+    private val onRequestOpenNativeSettings: () -> Unit,
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -286,6 +291,78 @@ class WebNativeMessageBridge(
                     postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, snap.toJson()))
                 }
 
+                "OPEN_NATIVE_SETTINGS" -> {
+                    onRequestOpenNativeSettings()
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId))
+                }
+
+                "PROBE_MEDIA_URL" -> {
+                    val url = payload.optString("url", "").trim()
+                    if (url.isEmpty()) throw IllegalArgumentException("INVALID_PAYLOAD: Missing url.")
+                    // Network work never runs on the main thread.
+                    val probe = withContext(Dispatchers.IO) { nativeMediaDownloader.probe(url) }
+                    val out = JSONObject()
+                        .put("status", probe.status)
+                        .put("contentType", probe.contentType ?: JSONObject.NULL)
+                        .put("contentLength", probe.contentLength ?: JSONObject.NULL)
+                        .put("acceptRanges", probe.acceptRanges)
+                    postReply(replyProxy, WebMessageProtocol.buildSuccessResponse(request.requestId, out))
+                }
+
+                "DOWNLOAD_MEDIA_URL" -> {
+                    val url = payload.optString("url", "").trim()
+                    val fileName = payload.optString("fileName", "").trim()
+                    val jobId = payload.optString("jobId", "").trim()
+                    if (url.isEmpty() || jobId.isEmpty()) {
+                        throw IllegalArgumentException("INVALID_PAYLOAD: Missing url or jobId.")
+                    }
+                    // The reply confirms the start; progress arrives as bridge events.
+                    postReply(
+                        replyProxy,
+                        WebMessageProtocol.buildSuccessResponse(
+                            request.requestId,
+                            JSONObject().put("accepted", true)
+                        )
+                    )
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val saved = nativeMediaDownloader.download(url, fileName) { received, total ->
+                                emitDownloadEvent(
+                                    JSONObject()
+                                        .put("jobId", jobId)
+                                        .put("status", "downloading")
+                                        .put("bytesDownloaded", received)
+                                        .put("totalBytes", total ?: JSONObject.NULL)
+                                )
+                            }
+                            emitDownloadEvent(
+                                JSONObject()
+                                    .put("jobId", jobId)
+                                    .put("status", "completed")
+                                    .put("bytesDownloaded", saved.sizeBytes)
+                                    .put("savedPath", saved.path)
+                            )
+                        } catch (err: NativeDownloadException) {
+                            emitDownloadEvent(
+                                JSONObject()
+                                    .put("jobId", jobId)
+                                    .put("status", "failed")
+                                    .put("errorCode", err.code)
+                                    .put("httpStatus", err.httpStatus)
+                                    .put("errorMessage", err.message ?: "")
+                            )
+                        } catch (err: Exception) {
+                            emitDownloadEvent(
+                                JSONObject()
+                                    .put("jobId", jobId)
+                                    .put("status", "failed")
+                                    .put("errorCode", "NETWORK")
+                                    .put("errorMessage", err.message ?: "")
+                            )
+                        }
+                    }
+                }
+
                 else -> {
                     postReply(
                         replyProxy,
@@ -321,6 +398,11 @@ class WebNativeMessageBridge(
     fun emitPlaybackState(snapshot: JSONObject) {
         val proxy = activeReplyProxy ?: return
         postReply(proxy, WebMessageProtocol.buildEventEnvelope("NATIVE_PLAYBACK_STATE", snapshot))
+    }
+
+    fun emitDownloadEvent(payload: JSONObject) {
+        val proxy = activeReplyProxy ?: return
+        postReply(proxy, WebMessageProtocol.buildEventEnvelope("NATIVE_DOWNLOAD_PROGRESS", payload))
     }
 
     fun emitVaultStatus(snapshot: VaultStatusSnapshot) {

@@ -39,7 +39,7 @@ let wakeLockSentinel: WakeLockSentinel | null = null;
 let wakeLockPreferred = false;
 
 const MAX_CONCURRENT_STORAGE_KEY = 'tm-youtube-download-concurrency';
-const DEFAULT_MAX_CONCURRENT = 3;
+const DEFAULT_MAX_CONCURRENT = 1;
 
 function readStoredConcurrency(): number {
   if (typeof window === 'undefined') return DEFAULT_MAX_CONCURRENT;
@@ -98,6 +98,11 @@ function emitChange() {
 export function subscribeTransferUpdates(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/** Lets other transfer owners (the Android device downloader) refresh the queue UI. */
+export function notifyTransfersChanged(): void {
+  emitChange();
 }
 
 export function getActiveMetrics(jobId: string): ActiveTransferMetrics | undefined {

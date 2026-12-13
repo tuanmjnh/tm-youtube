@@ -50,7 +50,10 @@ export type BridgeRequestType =
   | 'LOCK_LOCAL_CREDENTIAL'
   | 'GET_LOCAL_CREDENTIAL_STATUS'
   | 'SET_LOCAL_CREDENTIAL_OPTIONS'
-  | 'DELETE_LOCAL_CREDENTIAL';
+  | 'DELETE_LOCAL_CREDENTIAL'
+  | 'OPEN_NATIVE_SETTINGS'
+  | 'PROBE_MEDIA_URL'
+  | 'DOWNLOAD_MEDIA_URL';
 
 export interface BridgeRequestEnvelope<TPayload = Record<string, unknown>> {
   protocolVersion: number;
@@ -71,7 +74,8 @@ export interface BridgeResponseEnvelope<TPayload = Record<string, unknown>> {
 export type NativeBridgeEventType =
   | 'NATIVE_PLAYBACK_STATE'
   | 'NATIVE_CAPABILITIES_CHANGED'
-  | 'NATIVE_VAULT_STATUS_CHANGED';
+  | 'NATIVE_VAULT_STATUS_CHANGED'
+  | 'NATIVE_DOWNLOAD_PROGRESS';
 
 export interface NativeBridgeEventEnvelope<TPayload = Record<string, unknown>> {
   protocolVersion: number;
@@ -108,6 +112,27 @@ export interface NativePlaybackStateSnapshot {
 }
 
 export type NativeRepeatMode = 'off' | 'one' | 'all';
+
+export interface NativeMediaProbe {
+  status: number;
+  contentType?: string | null;
+  contentLength?: number | null;
+  acceptRanges?: boolean;
+}
+
+export type NativeDownloadStatus = 'downloading' | 'completed' | 'failed';
+
+/** Progress of one device download started by `DOWNLOAD_MEDIA_URL`. */
+export interface NativeDownloadEvent {
+  jobId: string;
+  status: NativeDownloadStatus;
+  bytesDownloaded?: number;
+  totalBytes?: number | null;
+  savedPath?: string;
+  errorCode?: string;
+  errorMessage?: string;
+  httpStatus?: number;
+}
 
 export interface NativeCredentialRelease {
   /** Filtered Netscape jar. Lives only in extractor memory; never persisted. */

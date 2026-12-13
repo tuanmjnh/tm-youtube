@@ -3,6 +3,7 @@ package com.tmyoutube.companion.web
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -21,6 +22,13 @@ object TmYoutubeWebViewFactory {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         return WebView(context).apply {
             this.webViewClient = webViewClient
+            // Compose hosts this view with WRAP_CONTENT, which makes Chromium lay the page out with a
+            // zero-height viewport: 100vh/100dvh resolve to 0 while window.innerHeight stays correct.
+            // An explicit MATCH_PARENT size keeps the CSS viewport equal to the real viewport.
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
