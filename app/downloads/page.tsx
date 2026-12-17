@@ -63,6 +63,16 @@ import {
 } from '@/modules/downloader/formatSelection';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
 import {
+  describeDownloadMethod,
+  describeJobDiagnostics,
+} from '@/modules/downloader/domain/jobDiagnostics';
+import {
+  getDownloadNetworkMode,
+  setDownloadNetworkMode,
+  subscribeDownloadNetworkMode,
+  type DownloadNetworkMode,
+} from '@/modules/downloader/policies/networkMode';
+import {
   isNativeDirectMediaUrl,
   queueNativeDownload,
 } from '@/modules/downloader/transfer/nativeMediaDownload';
@@ -128,7 +138,7 @@ function buildAudioTrackFromVideoJob(job: DownloadJobRecord): TrackRecord {
 function DownloadsPageInner() {
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
-  const { t } = useT();
+  const { t, locale } = useT();
   const openVideoModal = useUiStore((s) => s.openVideoModal);
   const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
 
@@ -154,6 +164,47 @@ function DownloadsPageInner() {
     (): PlatformCapabilities | null => null
   );
   const nativeDownloadsReady = caps?.platform === 'android-native';
+
+  const networkMode = React.useSyncExternalStore(
+    subscribeDownloadNetworkMode,
+    getDownloadNetworkMode,
+    (): DownloadNetworkMode => 'client-only'
+  );
+
+  const methodLabel = React.useCallback(
+    (job: Pick<DownloadJobRecord, 'providerId' | 'engine'>) => {
+      switch (describeDownloadMethod(job)) {
+        case 'android-native':
+          return t.downloads.methodAndroidNative;
+        case 'client-extractor':
+          return t.downloads.methodClientExtractor;
+        case 'server-assisted':
+          return t.downloads.methodServerAssisted;
+        default:
+          return t.downloads.methodDirectBrowser;
+      }
+    },
+    [t]
+  );
+
+  const statusText = React.useCallback(
+    (status: string) => {
+      const map: Record<string, string> = {
+        completed: t.downloads.storedInApp,
+        downloading: t.downloads.statusDownloading,
+        merging: t.downloads.statusMerging,
+        inspecting: t.downloads.statusInspecting,
+        paused: t.downloads.statusPaused,
+        queued: t.downloads.statusQueued,
+        ready: t.downloads.statusQueued,
+        failed: t.downloads.statusFailed,
+        canceled: t.downloads.statusCanceled,
+        blocked: t.downloads.statusBlocked,
+      };
+      return map[status] ?? status;
+    },
+    [t]
+  );
 
   const nativeErrorText = React.useCallback(
     (code?: string) => {
@@ -262,7 +313,7 @@ function DownloadsPageInner() {
           failed += 1;
           update(index, {
             status: 'error',
-            message: err instanceof Error ? err.message : 'Unable to queue download',
+            message: err instanceof Error ? err.message : t.downloads.unableToQueue,
           });
         }
       }
@@ -274,10 +325,10 @@ function DownloadsPageInner() {
 
     setBusy(false);
     if (queued > 0) {
-      toast.success(`Queued ${queued} download${queued === 1 ? '' : 's'}`);
+      toast.success(t.downloads.queueDoneToast.replace('{count}', String(queued)));
     }
     if (failed > 0) {
-      toast.error(`${failed} link${failed === 1 ? '' : 's'} could not be queued`);
+      toast.error(t.downloads.queueFailedToast.replace('{count}', String(failed)));
     }
     if (failed === 0) setUrlInput('');
     await loadJobs();
@@ -287,13 +338,15 @@ function DownloadsPageInner() {
     try {
       const result = await exportDownloadToDevice(job.id);
       if (result === 'not-found') {
-        toast.error('OPFS file not found in local app storage.');
+        toast.error(t.downloads.exportMissingToast);
       } else {
-        toast.success(`Saved "${job.outputName}" to device`);
+        toast.success(
+          t.downloads.exportDoneToast.replace('{name}', job.outputName)
+        );
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      toast.error('Unable to export file to device');
+      toast.error(t.downloads.exportFailedToast);
     }
   };
 
@@ -378,7 +431,26 @@ function DownloadsPageInner() {
           />
           <span>{t.downloads.keepAwake}</span>
         </label>
+
+        <label className="inline-flex items-center justify-between sm:justify-start gap-2.5 self-start md:self-auto rounded-[6px] border border-border bg-card px-3 py-2 sm:py-1.5 text-xs">
+          <span className="text-muted-foreground">{t.downloads.networkModeLabel}</span>
+          <select
+            value={networkMode}
+            onChange={(e) => setDownloadNetworkMode(e.target.value as DownloadNetworkMode)}
+            aria-label={t.downloads.networkModeLabel}
+            className="h-6 cursor-pointer rounded-[4px] bg-transparent text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="client-only">{t.downloads.networkModeClientOnly}</option>
+            <option value="server-assisted">{t.downloads.networkModeServerAssisted}</option>
+          </select>
+        </label>
       </div>
+
+      <p className="text-[11px] text-muted-foreground">
+        {networkMode === 'client-only'
+          ? t.downloads.networkModeClientOnlyHint
+          : t.downloads.networkModeServerAssistedHint}
+      </p>
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -486,7 +558,7 @@ function DownloadsPageInner() {
                       size="icon-sm"
                       variant="outline"
                       disabled={concurrency <= 1}
-                      aria-label="Decrease parallel downloads"
+                      aria-label={t.downloads.decreaseConcurrency}
                       onClick={() => handleConcurrencyChange(concurrency - 1)}
                     >
                       <Minus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -512,7 +584,7 @@ function DownloadsPageInner() {
                       size="icon-sm"
                       variant="outline"
                       disabled={concurrency >= 10}
-                      aria-label="Increase parallel downloads"
+                      aria-label={t.downloads.increaseConcurrency}
                       onClick={() => handleConcurrencyChange(concurrency + 1)}
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -524,11 +596,14 @@ function DownloadsPageInner() {
                 </div>
               </div>
 
-              <p className="text-[11px] text-muted-foreground">
-                {findFormatChoice(formatChoice)?.mode === 'audio'
-                  ? t.downloads.formatAudioHint
-                  : t.downloads.formatVideoHint}
-              </p>
+              <div className="space-y-1">
+                <p className="text-[11px] text-muted-foreground">
+                  {findFormatChoice(formatChoice)?.mode === 'audio'
+                    ? t.downloads.formatAudioHint
+                    : t.downloads.formatVideoHint}
+                </p>
+                <p className="text-[11px] text-muted-foreground">{t.downloads.corsNote}</p>
+              </div>
 
               <Button
                 type="submit"
@@ -678,6 +753,7 @@ function DownloadsPageInner() {
                             {job.sourceTitle}
                           </p>
                           <JobStatusBadge status={job.status} />
+                          <StatusBadge label={methodLabel(job)} tone="neutral" />
                           {job.exportedToDevice && (
                             <StatusBadge label={t.downloads.savedToDevice} tone="neutral" />
                           )}
@@ -779,7 +855,10 @@ function DownloadsPageInner() {
                           <DropdownMenuTrigger asChild>
                             <IconButton
                               icon={MoreHorizontal}
-                              label={`More actions for ${job.sourceTitle}`}
+                              label={t.downloads.moreActions.replace(
+                                '{name}',
+                                job.sourceTitle ?? job.outputName
+                              )}
                               size="icon-sm"
                             />
                           </DropdownMenuTrigger>
@@ -824,34 +903,73 @@ function DownloadsPageInner() {
       <Dialog open={Boolean(detailJob)} onOpenChange={(open) => !open && setDetailJob(null)}>
         <DialogContent side={isMobile ? 'bottom' : 'right'}>
           <DialogHeader>
-            <DialogTitle>Transfer Details</DialogTitle>
+            <DialogTitle>{t.downloads.detailTitle}</DialogTitle>
             <DialogDescription>{detailJob?.outputName}</DialogDescription>
           </DialogHeader>
           {detailJob && (
             <div className="mt-4 space-y-3 text-xs overflow-y-auto flex-1 min-h-0">
               <div className="grid grid-cols-2 gap-2 rounded-[8px] border border-border bg-muted/40 p-3">
                 <div>
-                  <p className="text-muted-foreground">Status</p>
-                  <p className="font-medium text-foreground">{detailJob.status}</p>
+                  <p className="text-muted-foreground">{t.downloads.detailStatus}</p>
+                  <p className="font-medium text-foreground">
+                    {statusText(detailJob.status)}
+                  </p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Provider</p>
+                  <p className="text-muted-foreground">{t.downloads.detailProvider}</p>
                   <p className="font-medium text-foreground">{detailJob.providerId}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Transferred</p>
+                  <p className="text-muted-foreground">{t.downloads.detailTransferred}</p>
                   <p className="font-mono tabular-nums text-foreground">
                     {formatBytes(detailJob.bytesDownloaded)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Updated</p>
-                  <p className="text-foreground">{formatRelativeDate(detailJob.updatedAt)}</p>
+                  <p className="text-muted-foreground">{t.downloads.detailUpdated}</p>
+                  <p className="text-foreground">
+                    {formatRelativeDate(detailJob.updatedAt, locale)}
+                  </p>
                 </div>
               </div>
 
+              {(() => {
+                const d = describeJobDiagnostics(detailJob);
+                const rows: { label: string; value: string }[] = [
+                  { label: t.downloads.diagnosticsSourceHost, value: d.sourceHost ?? t.downloads.diagnosticsNoValue },
+                  { label: t.downloads.diagnosticsMethod, value: methodLabel(detailJob) },
+                  {
+                    label: t.downloads.diagnosticsResume,
+                    value: d.acceptsRanges ? '206 / bytes' : t.downloads.diagnosticsNoValue,
+                  },
+                  {
+                    label: t.downloads.diagnosticsStorage,
+                    value: d.storedInOpfs ? 'OPFS' : t.downloads.diagnosticsNoValue,
+                  },
+                  {
+                    label: t.downloads.diagnosticsErrorCode,
+                    value: d.errorCode ?? t.downloads.diagnosticsNoValue,
+                  },
+                ];
+                return (
+                  <div className="space-y-1">
+                    <p className="font-medium text-foreground">{t.downloads.diagnosticsTitle}</p>
+                    <div className="grid grid-cols-1 gap-1.5 rounded-[8px] border border-border bg-muted/40 p-3 sm:grid-cols-2">
+                      {rows.map((row) => (
+                        <div key={row.label} className="flex items-baseline justify-between gap-2">
+                          <span className="text-muted-foreground">{row.label}</span>
+                          <span className="truncate font-mono text-[11px] text-foreground">
+                            {row.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="space-y-1">
-                <p className="font-medium text-foreground">Source URL</p>
+                <p className="font-medium text-foreground">{t.downloads.detailSourceUrl}</p>
                 <p className="break-all rounded-[6px] border border-border bg-muted/40 p-2 font-mono text-[11px] text-muted-foreground">
                   {detailJob.sourceUrl}
                 </p>
@@ -859,7 +977,7 @@ function DownloadsPageInner() {
 
               {detailJob.opfsKey && (
                 <div className="space-y-1">
-                  <p className="font-medium text-foreground">OPFS Key</p>
+                  <p className="font-medium text-foreground">{t.downloads.detailOpfsKey}</p>
                   <p className="break-all rounded-[6px] border border-border bg-muted/40 p-2 font-mono text-[11px] text-muted-foreground">
                     {detailJob.opfsKey}
                   </p>
@@ -868,7 +986,7 @@ function DownloadsPageInner() {
 
               {detailJob.resumeData && (
                 <div className="space-y-1">
-                  <p className="font-medium text-foreground">Resume Validators</p>
+                  <p className="font-medium text-foreground">{t.downloads.detailResumeValidators}</p>
                   <p className="rounded-[6px] border border-border bg-muted/40 p-2 font-mono text-[11px] text-muted-foreground">
                     Accept-Ranges: {String(Boolean(detailJob.resumeData.acceptsRanges))}
                     {detailJob.resumeData.etag ? ` · ETag: ${detailJob.resumeData.etag}` : ''}
@@ -884,24 +1002,24 @@ function DownloadsPageInner() {
       <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete local file and job record?</AlertDialogTitle>
+            <AlertDialogTitle>{t.downloads.deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              This removes “{deleteTarget?.outputName}” from OPFS app storage and clears the download entry. Files already saved to your device Downloads folder are not affected.
+              {t.downloads.deleteDesc.replace('{name}', deleteTarget?.outputName ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.downloads.deleteCancel}</AlertDialogCancel>
             <AlertDialogAction
               destructive
               onClick={async () => {
                 if (deleteTarget) {
                   await deleteDownloadFileAndRecord(deleteTarget.id, true);
-                  toast.success('Deleted local OPFS file');
+                  toast.success(t.downloads.deleteDone);
                   setDeleteTarget(null);
                 }
               }}
             >
-              Delete file
+              {t.downloads.deleteConfirm}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -911,8 +1029,9 @@ function DownloadsPageInner() {
 }
 
 export default function DownloadsPage() {
+  const { t } = useT();
   return (
-    <React.Suspense fallback={<div className="p-4 text-xs text-muted-foreground">Loading downloads...</div>}>
+    <React.Suspense fallback={<div className="p-4 text-xs text-muted-foreground">{t.downloads.loading}</div>}>
       <DownloadsPageInner />
     </React.Suspense>
   );

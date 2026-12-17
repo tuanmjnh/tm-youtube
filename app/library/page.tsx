@@ -81,7 +81,7 @@ function buildAudioTrackFromVideoJob(file: DownloadJobRecord): TrackRecord {
 }
 
 export default function LibraryPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const openVideoModal = useUiStore((s) => s.openVideoModal);
   const setFullPlayerOpen = useUiStore((s) => s.setFullPlayerOpen);
   const [search, setSearch] = React.useState('');
@@ -195,11 +195,11 @@ export default function LibraryPage() {
           {tracks.length === 0 ? (
             <EmptyState
               icon={Music}
-              title="No local audio tracks"
-              description="Downloaded audio and listened YouTube tracks appear here."
+              title={t.library.emptyAudioTitle}
+              description={t.library.emptyAudioDesc}
               action={
                 <Button size="sm" asChild>
-                  <Link href="/downloads">Add audio</Link>
+                  <Link href="/downloads">{t.library.addAudio}</Link>
                 </Button>
               }
             />
@@ -313,11 +313,11 @@ export default function LibraryPage() {
           {files.length === 0 ? (
             <EmptyState
               icon={FolderOpen}
-              title="No completed OPFS files"
-              description="Completed downloads stored inside the app appear here for playback or export."
+              title={t.library.emptyFilesTitle}
+              description={t.library.emptyFilesDesc}
               action={
                 <Button size="sm" asChild>
-                  <Link href="/downloads">Open Downloads</Link>
+                  <Link href="/downloads">{t.common.openDownloads}</Link>
                 </Button>
               }
             />
@@ -334,7 +334,7 @@ export default function LibraryPage() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[13px] font-medium">{file.outputName}</p>
                           <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                            {formatBytes(file.bytesDownloaded)} · {formatRelativeDate(file.updatedAt)}
+                            {formatBytes(file.bytesDownloaded)} · {formatRelativeDate(file.updatedAt, locale)}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -408,7 +408,7 @@ export default function LibraryPage() {
                             onClick={async () => {
                               const res = await exportDownloadToDevice(file.id);
                               if (res !== 'not-found') {
-                                toast.success('Exported to device');
+                                toast.success(t.common.exportedToDevice);
                                 await loadAll();
                               }
                             }}
@@ -429,8 +429,8 @@ export default function LibraryPage() {
           {playlists.length === 0 ? (
             <EmptyState
               icon={ListMusic}
-              title="No playlists created"
-              description="Playlists you build appear here."
+              title={t.library.emptyPlaylistsTitle}
+              description={t.library.emptyPlaylistsDesc}
             />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -439,12 +439,15 @@ export default function LibraryPage() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{pl.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      Updated {formatRelativeDate(pl.updatedAt)}
+                      {t.library.updatedLabel} {formatRelativeDate(pl.updatedAt, locale)}
                     </p>
                   </div>
                   <IconButton
                     icon={Trash2}
-                    label={`Delete playlist ${pl.name}`}
+                    label={t.library.deletePlaylistNamed.replace(
+                      '{name}',
+                      pl.name
+                    )}
                     size="icon-sm"
                     onClick={async () => {
                       await db.playlists.delete(pl.id);
@@ -461,8 +464,8 @@ export default function LibraryPage() {
           {history.length === 0 ? (
             <EmptyState
               icon={History}
-              title="No listening history yet"
-              description="Tracks you play in Music or Podcasts will appear here."
+              title={t.library.emptyHistoryTitle}
+              description={t.library.emptyHistoryDesc}
             />
           ) : (
             <Card>
@@ -488,7 +491,7 @@ export default function LibraryPage() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[13px] font-medium">{item.title}</p>
                           <p className="text-[11px] text-muted-foreground">
-                            {item.artist || 'Audio'} · {formatRelativeDate(item.playedAt)}
+                            {item.artist || t.library.audioFallback} · {formatRelativeDate(item.playedAt, locale)}
                           </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -549,11 +552,11 @@ export default function LibraryPage() {
           {bookmarks.length === 0 ? (
             <EmptyState
               icon={Bookmark}
-              title="No saved YouTube watch links"
-              description="Save videos from the YouTube watch page to revisit them in the official player."
+              title={t.library.emptyYoutubeTitle}
+              description={t.library.emptyYoutubeDesc}
               action={
                 <Button size="sm" asChild>
-                  <Link href="/">Browse YouTube</Link>
+                  <Link href="/">{t.common.browseYouTube}</Link>
                 </Button>
               }
             />

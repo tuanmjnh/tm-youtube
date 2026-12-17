@@ -1,4 +1,5 @@
 import { resolveApiUrl } from '@/modules/platform/api/apiClient';
+import { isClientOnlyNetworkMode } from '../policies/networkMode';
 import type { MediaSourceDescriptor, ProviderCapabilities, SourceProvider } from '../domain/types';
 
 /**
@@ -38,8 +39,20 @@ export class YtDlpProvider implements SourceProvider {
       try {
         return await extractMediaInBrowser(input.toString());
       } catch (error) {
+        if (isClientOnlyNetworkMode()) {
+          const code = error instanceof Error ? error.message : String(error);
+          return unavailableSource(
+            input,
+            `In-browser extraction failed in Client-only mode (${code}). Enable Server-assisted mode in Downloads → Network, or use a direct media file URL.`
+          );
+        }
         console.warn('yt-dlp in-browser extraction failed, falling back to the server:', error);
       }
+    } else if (isClientOnlyNetworkMode()) {
+      return unavailableSource(
+        input,
+        'Client-only mode does not use the server extractor. This browser lacks the in-browser engine (JSPI). Use a direct media file URL, or enable Server-assisted mode in Downloads → Network.'
+      );
     }
     return inspectOnServer(input, signal);
   }

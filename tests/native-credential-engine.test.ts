@@ -104,6 +104,10 @@ const VIDEO_URL = 'https://www.youtube.com/watch?v=abcdefghijk';
 describe('native credential release into the extractor', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    // The engine builds its CORS proxy option here; the proxy policy gate is
+    // covered in downloader-network-mode.test.ts.
+    const { setDownloadNetworkMode } = await import('@/modules/downloader/policies/networkMode');
+    setDownloadNetworkMode('server-assisted');
     getCookieJarForEngine.mockResolvedValue('WEB-JAR-SECRET');
     getCookieVaultRevision.mockReturnValue(0);
     vi.stubGlobal('Worker', class {});

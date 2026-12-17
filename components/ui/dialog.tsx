@@ -4,6 +4,7 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/stores/preferences-store';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -32,6 +33,7 @@ export const DialogContent = React.forwardRef<
     showClose?: boolean;
   }
 >(({ className, children, side = 'center', showClose = true, ...props }, ref) => {
+  const { t } = useT();
   const positionClasses =
     side === 'right'
       ? 'fixed inset-y-0 right-0 z-[70] flex h-full w-full max-w-md sm:max-w-md flex-col border-l border-border bg-card shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right'
@@ -58,7 +60,7 @@ export const DialogContent = React.forwardRef<
         {children}
         {showClose && (
           <DialogPrimitive.Close
-            aria-label="Close"
+            aria-label={t.common.close}
             className="absolute right-3 top-3 inline-flex h-9 w-9 md:h-7 md:w-7 items-center justify-center rounded-[6px] text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <X className="h-4 w-4" />

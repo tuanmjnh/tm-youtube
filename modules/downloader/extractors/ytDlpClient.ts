@@ -1,4 +1,5 @@
 import type { MediaSourceDescriptor } from '../domain/types';
+import { isClientOnlyNetworkMode } from '../policies/networkMode';
 import {
   buildYtDlpDescriptor,
   YTDLP_EXTRACT_OPTIONS,
@@ -284,11 +285,17 @@ async function resolveEngineCookies(): Promise<ResolvedEngineCredentials> {
 }
 
 function proxyUrl(): string {
+  if (!CORS_PROXY && isClientOnlyNetworkMode()) {
+    throw new Error(
+      'EXTRACTION_PROXY_NOT_CONFIGURED: Client-only mode does not use the same-origin proxy route. Set NEXT_PUBLIC_YTDLP_PROXY_URL to a trusted proxy, or enable Server-assisted mode in Downloads → Network.'
+    );
+  }
   return new URL(CORS_PROXY ?? '/api/ytdlp-proxy', location.href).href;
 }
 
 /** Proxy origin shown in Settings; never includes credentials. */
 export function getExtractionProxyHost(): string {
+  if (!CORS_PROXY && isClientOnlyNetworkMode()) return 'not-configured';
   const value = CORS_PROXY ?? '/api/ytdlp-proxy';
   const base = typeof location === 'undefined' ? 'https://localhost' : location.href;
   try {

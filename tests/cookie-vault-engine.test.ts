@@ -14,6 +14,7 @@ import {
   lockCookieVault,
   type CookieVaultStorage,
 } from '@/modules/youtube/cookieVault/localCookieVault';
+import { setDownloadNetworkMode } from '@/modules/downloader/policies/networkMode';
 import type { LocalCookieVaultRecord } from '@/storage/db/mediaDb';
 
 const HEADER = '# Netscape HTTP Cookie File';
@@ -81,6 +82,9 @@ describe('ytDlpClient cookie vault integration', () => {
     __resetCookieVaultForTest();
     __setCookieVaultStorageForTest(createMemoryStorage());
     __setEngineFactoryForTest(null);
+    // These tests build the engine directly; the policy gate for the proxy route
+    // is covered in downloader-network-mode.test.ts.
+    setDownloadNetworkMode('server-assisted');
     vi.stubGlobal('Worker', class {});
     vi.stubGlobal('location', { href: 'https://app.test/' });
     enableJspi();

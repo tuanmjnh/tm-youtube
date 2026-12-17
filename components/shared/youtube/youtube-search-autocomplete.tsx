@@ -207,7 +207,7 @@ export function YouTubeSearchAutocomplete({
             onValueChange('');
             setOpen(true);
           }}
-          aria-label="Clear search"
+          aria-label={t.a11y.clearSearch}
           className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-[4px] p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
         >
           <X className="h-4 w-4" aria-hidden="true" />

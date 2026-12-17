@@ -1,3 +1,5 @@
+'use client';
+
 import * as React from 'react';
 import {
   AlertTriangle,
@@ -10,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/stores/preferences-store';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
@@ -47,11 +50,13 @@ export function StatusBadge({
 }
 
 export function JobStatusBadge({ status }: { status: string }) {
+  const { t } = useT();
+  const d = t.downloads;
   switch (status) {
     case 'completed':
       return (
         <StatusBadge
-          label="Stored in app"
+          label={d.storedInApp}
           tone="success"
           icon={<CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
         />
@@ -61,7 +66,13 @@ export function JobStatusBadge({ status }: { status: string }) {
     case 'inspecting':
       return (
         <StatusBadge
-          label={status === 'merging' ? 'Merging' : 'Downloading'}
+          label={
+            status === 'merging'
+              ? d.statusMerging
+              : status === 'inspecting'
+                ? d.statusInspecting
+                : d.statusDownloading
+          }
           tone="info"
           icon={<Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
         />
@@ -69,7 +80,7 @@ export function JobStatusBadge({ status }: { status: string }) {
     case 'paused':
       return (
         <StatusBadge
-          label="Paused"
+          label={d.statusPaused}
           tone="warning"
           icon={<PauseCircle className="h-3 w-3" aria-hidden="true" />}
         />
@@ -78,7 +89,7 @@ export function JobStatusBadge({ status }: { status: string }) {
     case 'ready':
       return (
         <StatusBadge
-          label="Queued"
+          label={d.statusQueued}
           tone="neutral"
           icon={<Clock className="h-3 w-3" aria-hidden="true" />}
         />
@@ -86,7 +97,7 @@ export function JobStatusBadge({ status }: { status: string }) {
     case 'failed':
       return (
         <StatusBadge
-          label="Failed"
+          label={d.statusFailed}
           tone="danger"
           icon={<AlertTriangle className="h-3 w-3" aria-hidden="true" />}
         />
@@ -94,7 +105,7 @@ export function JobStatusBadge({ status }: { status: string }) {
     case 'canceled':
       return (
         <StatusBadge
-          label="Canceled"
+          label={d.statusCanceled}
           tone="neutral"
           icon={<XCircle className="h-3 w-3" aria-hidden="true" />}
         />
@@ -102,7 +113,7 @@ export function JobStatusBadge({ status }: { status: string }) {
     case 'blocked':
       return (
         <StatusBadge
-          label="Blocked"
+          label={d.statusBlocked}
           tone="danger"
           icon={<Ban className="h-3 w-3" aria-hidden="true" />}
         />

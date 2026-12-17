@@ -75,7 +75,7 @@ export function CommandPalette() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="p-0 max-w-lg" showClose={false}>
-        <DialogTitle className="sr-only">Quick navigation and commands</DialogTitle>
+        <DialogTitle className="sr-only">{t.a11y.quickNavigation}</DialogTitle>
         <Command className="flex flex-col overflow-hidden rounded-[12px] bg-card text-foreground">
           <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
             <Search className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />

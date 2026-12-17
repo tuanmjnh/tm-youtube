@@ -230,7 +230,7 @@ export function GlobalAudioPlayer() {
     <>
       <div
         role="region"
-        aria-label="Unified media player controls"
+        aria-label={t.a11y.playerControls}
         className="glass-surface shrink-0 border-x-0 border-b-0 px-2.5 pt-1.5 pb-2 sm:px-4 md:px-6 2xl:px-8"
       >
         <div className="mx-auto max-w-[1440px] 2xl:max-w-[1840px] space-y-1">
@@ -359,7 +359,7 @@ export function GlobalAudioPlayer() {
                   )}
                   {capabilities.volume && (
                     <Slider
-                      aria-label="Volume"
+                      aria-label={t.a11y.volume}
                       value={[muted ? 0 : Math.round(volume * 100)]}
                       max={100}
                       step={1}
@@ -418,7 +418,7 @@ export function GlobalAudioPlayer() {
             }}
             className={cn(
               isAudioFullscreen
-                ? 'left-0 top-0 translate-x-0 translate-y-0 w-screen h-[100dvh] max-w-none max-h-[100dvh] rounded-none border-0 p-4 sm:p-8'
+                ? 'left-0 top-0 translate-x-0 translate-y-0 w-screen h-[100dvh] max-w-none max-h-[100dvh] rounded-none border-0 p-4 sm:p-6'
                 : 'md:max-w-md'
             )}
           >
@@ -470,8 +470,10 @@ export function GlobalAudioPlayer() {
 
             <div
               className={cn(
-                'mt-3 flex-1 min-h-0 overflow-y-auto pr-1 flex flex-col',
-                isAudioFullscreen ? 'mx-auto w-full max-w-2xl justify-center' : ''
+                'flex min-h-0 flex-col',
+                isAudioFullscreen
+                  ? 'mt-0 w-full flex-1 justify-center overflow-y-auto pr-0'
+                  : 'mt-3 flex-1 overflow-y-auto pr-1'
               )}
             >
               <div className="flex flex-col items-center text-center">

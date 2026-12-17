@@ -11,6 +11,7 @@ import {
   openOpfsWritable,
   removeOpfsTempJobDir,
 } from '@/storage/opfs/opfsStorage';
+import { getDownloadNetworkMode, isClientOnlyNetworkMode } from '../policies/networkMode';
 import { evaluateSourcePolicy } from '../policies/policyRegistry';
 import { resolveHlsSegments } from '../providers/hlsProvider';
 import {
@@ -209,9 +210,14 @@ export async function createDownloadJob(
     `download_${now}${ext}`
   );
 
-  // yt-dlp in the browser keeps the bytes on the device; the server route exists for
-  // browsers without JSPI or when no CORS proxy is configured.
+  // yt-dlp in the browser keeps the bytes on the device; the server route is only
+  // allowed in server-assisted mode, and never as a silent default.
   const engine = source.providerId === 'yt-dlp' ? (source.engine ?? 'server') : undefined;
+  if (engine === 'server' && isClientOnlyNetworkMode()) {
+    throw new Error(
+      'Server-assisted downloads are off in Client-only mode. Enable Server-assisted mode in Downloads → Network to use the server extractor.'
+    );
+  }
   const sourceUrl =
     source.providerId === 'yt-dlp'
       ? engine === 'client'
@@ -335,6 +341,14 @@ export function shouldRunClientTransfer(
   };
 }
 
+/** A server fallback needs both a retryable error and server-assisted mode. */
+export function isServerFallbackAllowed(
+  err: unknown,
+  mode: ReturnType<typeof getDownloadNetworkMode> = getDownloadNetworkMode()
+): boolean {
+  return mode === 'server-assisted' && shouldFallbackToServer(err);
+}
+
 /** A client job's sourceUrl is the canonical URL; the server route needs its own query form. */
 async function switchJobToServer(job: DownloadJobRecord) {
   await db.downloadJobs.update(job.id, {
@@ -387,6 +401,16 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
 
   const guard = shouldRunClientTransfer(job, detectRuntimeCapabilities());
   if (!guard.run) {
+    if (isClientOnlyNetworkMode()) {
+      await db.downloadJobs.update(job.id, {
+        status: 'failed',
+        lastErrorCode: 'CLIENT_ONLY_SIZE_LIMIT',
+        lastErrorMessage: `${guard.reason} Client-only mode does not hand the job to a server.`,
+        updatedAt: Date.now(),
+      });
+      emitChange();
+      return;
+    }
     await switchJobToServer(job);
     emitChange();
     void pumpQueue();
@@ -465,7 +489,7 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
   } catch (err) {
     // The in-tab engine can die on a blocked proxy or a huge file; hand the job to the
     // server route once instead of failing it.
-    if (!controller.signal.aborted && shouldFallbackToServer(err)) {
+    if (!controller.signal.aborted && isServerFallbackAllowed(err)) {
       console.warn('yt-dlp in-browser download failed, retrying on the server:', err);
       await switchJobToServer(job);
       fallbackToServer = true;

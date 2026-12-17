@@ -2,6 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import type { YouTubeCategory } from '@/modules/youtube/domain/types';
+import { useT } from '@/stores/preferences-store';
 
 export function YouTubeCategoryChips({
   categories,
@@ -14,13 +15,14 @@ export function YouTubeCategoryChips({
   onSelect: (categoryId: string | null) => void;
   allLabel: string;
 }) {
+  const { t } = useT();
   if (categories.length === 0) return null;
 
   return (
     <div
       className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1"
       role="group"
-      aria-label="YouTube categories"
+      aria-label={t.a11y.youtubeCategories}
     >
       {[{ id: '', title: allLabel }, ...categories].map((category) => {
         const id = category.id || null;

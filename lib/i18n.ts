@@ -57,6 +57,30 @@ export interface TranslationDictionary {
     providers: string;
     settings: string;
   };
+  common: {
+    close: string;
+    cancel: string;
+    openDownloads: string;
+    browseYouTube: string;
+    exportedToDevice: string;
+    filesCount: string;
+    removeNamed: string;
+    removedNamed: string;
+    toggleNamed: string;
+    clipboardUnavailable: string;
+    routingSharedLink: string;
+    processingSharedLink: string;
+  };
+  a11y: {
+    primaryNav: string;
+    mobileNav: string;
+    playerControls: string;
+    volume: string;
+    loadingYoutube: string;
+    youtubeCategories: string;
+    clearSearch: string;
+    quickNavigation: string;
+  };
   header: {
     searchPlaceholder: string;
     offline: string;
@@ -92,6 +116,7 @@ export interface TranslationDictionary {
     sidebarFull: string;
     sidebarIcon: string;
     sidebarHidden: string;
+    sidebarDesktopOnly: string;
     densityTitle: string;
     densityDesc: string;
     compactDensity: string;
@@ -377,6 +402,55 @@ export interface TranslationDictionary {
     nativeBlockedHost: string;
     nativeStartFailed: string;
     nativeSavedHint: string;
+    networkModeLabel: string;
+    networkModeClientOnly: string;
+    networkModeServerAssisted: string;
+    networkModeClientOnlyHint: string;
+    networkModeServerAssistedHint: string;
+    corsNote: string;
+    methodLabel: string;
+    methodDirectBrowser: string;
+    methodClientExtractor: string;
+    methodAndroidNative: string;
+    methodServerAssisted: string;
+    diagnosticsTitle: string;
+    diagnosticsSourceHost: string;
+    diagnosticsMethod: string;
+    diagnosticsResume: string;
+    diagnosticsStorage: string;
+    diagnosticsErrorCode: string;
+    diagnosticsNoValue: string;
+    statusDownloading: string;
+    statusMerging: string;
+    statusInspecting: string;
+    statusPaused: string;
+    statusQueued: string;
+    statusFailed: string;
+    statusCanceled: string;
+    statusBlocked: string;
+    detailTitle: string;
+    detailStatus: string;
+    detailProvider: string;
+    detailTransferred: string;
+    detailUpdated: string;
+    detailSourceUrl: string;
+    detailOpfsKey: string;
+    detailResumeValidators: string;
+    deleteTitle: string;
+    deleteDesc: string;
+    deleteCancel: string;
+    deleteConfirm: string;
+    deleteDone: string;
+    queueDoneToast: string;
+    queueFailedToast: string;
+    exportMissingToast: string;
+    exportDoneToast: string;
+    exportFailedToast: string;
+    unableToQueue: string;
+    loading: string;
+    moreActions: string;
+    decreaseConcurrency: string;
+    increaseConcurrency: string;
   };
   library: {
     title: string;
@@ -387,6 +461,20 @@ export interface TranslationDictionary {
     tabPlaylists: string;
     tabHistory: string;
     tabYoutube: string;
+    updatedLabel: string;
+    audioFallback: string;
+    emptyAudioTitle: string;
+    emptyAudioDesc: string;
+    addAudio: string;
+    emptyFilesTitle: string;
+    emptyFilesDesc: string;
+    emptyPlaylistsTitle: string;
+    emptyPlaylistsDesc: string;
+    deletePlaylistNamed: string;
+    emptyHistoryTitle: string;
+    emptyHistoryDesc: string;
+    emptyYoutubeTitle: string;
+    emptyYoutubeDesc: string;
   };
   player: {
     nowPlaying: string;
@@ -436,6 +524,11 @@ export interface TranslationDictionary {
     unavailable: string;
     complianceTitle: string;
     complianceDesc: string;
+    matrixTitle: string;
+    matrixDesc: string;
+    workerCores: string;
+    probeDone: string;
+    probeFailed: string;
     clientEngine: string;
     clientEngineUnsupported: string;
     clientEngineIdle: string;
@@ -564,6 +657,13 @@ export interface TranslationDictionary {
     backupExportDone: string;
     backupImportDone: string;
     backupImportFailed: string;
+    permissionGranted: string;
+    permissionStandard: string;
+    tempCleared: string;
+    clearAllTitle: string;
+    clearAllDesc: string;
+    clearAllConfirm: string;
+    allCleared: string;
   };
   nativeCompanion: {
     title: string;
@@ -611,6 +711,30 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       providers: "Providers",
       settings: "Settings",
     },
+    common: {
+      close: "Close",
+      cancel: "Cancel",
+      openDownloads: "Open Downloads",
+      browseYouTube: "Browse YouTube",
+      exportedToDevice: "Exported to device",
+      filesCount: "{count} files",
+      removeNamed: "Remove {name}",
+      removedNamed: "Removed {name}",
+      toggleNamed: "Toggle {name}",
+      clipboardUnavailable: "Clipboard unavailable",
+      routingSharedLink: "Routing shared media link...",
+      processingSharedLink: "Processing shared link...",
+    },
+    a11y: {
+      primaryNav: "Primary sidebar navigation",
+      mobileNav: "Mobile bottom navigation",
+      playerControls: "Unified media player controls",
+      volume: "Volume",
+      loadingYoutube: "Loading YouTube viewer...",
+      youtubeCategories: "YouTube categories",
+      clearSearch: "Clear search",
+      quickNavigation: "Quick navigation and commands",
+    },
     header: {
       searchPlaceholder: "Search or paste URL...",
       offline: "Offline",
@@ -652,6 +776,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       sidebarFull: "Full",
       sidebarIcon: "Icon",
       sidebarHidden: "Hidden",
+      sidebarDesktopOnly: "Desktop / Tablet",
       densityTitle: "Interface Density",
       densityDesc: "Use tighter spacing for dense lists and desktop workflows.",
       compactDensity: "Compact spacing mode",
@@ -981,6 +1106,59 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       nativeBlockedHost: "YouTube links need the extractor; they cannot be copied directly.",
       nativeStartFailed: "The device download could not start.",
       nativeSavedHint: "The file is in the device Downloads folder.",
+      networkModeLabel: "Download network mode",
+      networkModeClientOnly: "Client-only",
+      networkModeServerAssisted: "Server-assisted",
+      networkModeClientOnlyHint:
+        "Media bytes go from the source to this device. No server route is called.",
+      networkModeServerAssistedHint:
+        "Server routes may relay media. Use only when you accept that traffic.",
+      corsNote:
+        "Direct browser download needs permission from the publisher (CORS). If the source blocks it, the download cannot start.",
+      methodLabel: "Method",
+      methodDirectBrowser: "Direct browser download",
+      methodClientExtractor: "Client extractor",
+      methodAndroidNative: "Android native",
+      methodServerAssisted: "Server-assisted",
+      diagnosticsTitle: "Diagnostics",
+      diagnosticsSourceHost: "Source host",
+      diagnosticsMethod: "Method",
+      diagnosticsResume: "Resume (Range)",
+      diagnosticsStorage: "Local storage (OPFS)",
+      diagnosticsErrorCode: "Last error code",
+      diagnosticsNoValue: "Not available",
+      statusDownloading: "Downloading",
+      statusMerging: "Merging",
+      statusInspecting: "Inspecting",
+      statusPaused: "Paused",
+      statusQueued: "Queued",
+      statusFailed: "Failed",
+      statusCanceled: "Canceled",
+      statusBlocked: "Blocked",
+      detailTitle: "Transfer details",
+      detailStatus: "Status",
+      detailProvider: "Provider",
+      detailTransferred: "Transferred",
+      detailUpdated: "Updated",
+      detailSourceUrl: "Source URL",
+      detailOpfsKey: "OPFS key",
+      detailResumeValidators: "Resume validators",
+      deleteTitle: "Delete local file and job record?",
+      deleteDesc:
+        "This removes “{name}” from OPFS app storage and clears the download entry. Files already saved to your device Downloads folder are not affected.",
+      deleteCancel: "Cancel",
+      deleteConfirm: "Delete file",
+      deleteDone: "Deleted local OPFS file",
+      queueDoneToast: "Queued {count} download(s)",
+      queueFailedToast: "{count} link(s) could not be queued",
+      exportMissingToast: "OPFS file not found in local app storage.",
+      exportDoneToast: "Saved “{name}” to device",
+      exportFailedToast: "Unable to export file to device",
+      unableToQueue: "Unable to queue download",
+      loading: "Loading downloads...",
+      moreActions: "More actions for {name}",
+      decreaseConcurrency: "Decrease parallel downloads",
+      increaseConcurrency: "Increase parallel downloads",
     },
     library: {
       title: "Library",
@@ -992,6 +1170,24 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       tabPlaylists: "Playlists",
       tabHistory: "History",
       tabYoutube: "Saved YouTube Links",
+      updatedLabel: "Updated",
+      audioFallback: "Audio",
+      emptyAudioTitle: "No local audio tracks",
+      emptyAudioDesc:
+        "Downloaded audio and listened YouTube tracks appear here.",
+      addAudio: "Add audio",
+      emptyFilesTitle: "No completed OPFS files",
+      emptyFilesDesc:
+        "Completed downloads stored inside the app appear here for playback or export.",
+      emptyPlaylistsTitle: "No playlists created",
+      emptyPlaylistsDesc: "Playlists you build appear here.",
+      deletePlaylistNamed: "Delete playlist {name}",
+      emptyHistoryTitle: "No listening history yet",
+      emptyHistoryDesc:
+        "Tracks you play in Music or Podcasts will appear here.",
+      emptyYoutubeTitle: "No saved YouTube watch links",
+      emptyYoutubeDesc:
+        "Save videos from the YouTube watch page to revisit them in the official player.",
     },
     player: {
       nowPlaying: "Now Playing",
@@ -1044,6 +1240,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       complianceTitle: "Optional WASM License & Isolation Gate",
       complianceDesc:
         "yt-dlp runs in a Dedicated Worker inside this tab (Pyodide + ffmpeg.wasm); the server route is only a fallback for older browsers.",
+      matrixTitle: "Capability & Compliance Matrix",
+      matrixDesc: "Every download adapter is capability-scoped and policy-gated.",
+      workerCores: "Worker Cores",
+      probeDone: "Worker RPC probe completed",
+      probeFailed: "Worker probe failed",
       clientEngine: "In-browser yt-dlp engine",
       clientEngineUnsupported: "Not supported",
       clientEngineIdle: "Not initialized yet",
@@ -1187,6 +1388,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       backupExportDone: "Backup file saved",
       backupImportDone: "Import finished: {count} row(s) written",
       backupImportFailed: "This file could not be imported",
+      permissionGranted: "Persistent storage granted by browser",
+      permissionStandard: "Browser kept standard quota management",
+      tempCleared: "Cleared temporary OPFS fragments",
+      clearAllTitle: "Clear all OPFS files and local metadata?",
+      clearAllDesc:
+        "This deletes all OPFS media files, download records, local tracks, playlists, and history stored inside tm-youtube. Files already exported to your device Downloads folder remain untouched.",
+      clearAllConfirm: "Clear everything",
+      allCleared: "Cleared all local app storage",
     },
     nativeCompanion: {
       title: "Android Native Companion & Media3",
@@ -1237,6 +1446,30 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       providers: "Nguồn cấp",
       settings: "Cài đặt",
     },
+    common: {
+      close: "Đóng",
+      cancel: "Hủy",
+      openDownloads: "Mở Tải xuống",
+      browseYouTube: "Duyệt YouTube",
+      exportedToDevice: "Đã xuất ra thiết bị",
+      filesCount: "{count} tệp",
+      removeNamed: "Xóa {name}",
+      removedNamed: "Đã xóa {name}",
+      toggleNamed: "Bật/tắt {name}",
+      clipboardUnavailable: "Không dùng được bộ nhớ tạm",
+      routingSharedLink: "Đang chuyển liên kết chia sẻ...",
+      processingSharedLink: "Đang xử lý liên kết chia sẻ...",
+    },
+    a11y: {
+      primaryNav: "Điều hướng thanh bên chính",
+      mobileNav: "Điều hướng dưới cùng trên di động",
+      playerControls: "Bảng điều khiển trình phát hợp nhất",
+      volume: "Âm lượng",
+      loadingYoutube: "Đang tải trình xem YouTube...",
+      youtubeCategories: "Danh mục YouTube",
+      clearSearch: "Xóa tìm kiếm",
+      quickNavigation: "Điều hướng nhanh và lệnh",
+    },
     header: {
       searchPlaceholder: "Tìm kiếm hoặc dán URL...",
       offline: "Ngoại tuyến",
@@ -1279,6 +1512,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       sidebarFull: "Đầy đủ",
       sidebarIcon: "Icon",
       sidebarHidden: "Ẩn hẳn",
+      sidebarDesktopOnly: "Máy tính / Máy tính bảng",
       densityTitle: "Mật độ giao diện",
       densityDesc:
         "Thu gọn khoảng cách để hiển thị nhiều dữ liệu hơn trên màn hình.",
@@ -1608,6 +1842,59 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       nativeBlockedHost: "Link YouTube cần trình trích xuất, không tải trực tiếp được.",
       nativeStartFailed: "Không bắt đầu được lượt tải trên máy.",
       nativeSavedHint: "File nằm trong thư mục Tải xuống của máy.",
+      networkModeLabel: "Chế độ mạng khi tải",
+      networkModeClientOnly: "Chỉ trên máy",
+      networkModeServerAssisted: "Có máy chủ hỗ trợ",
+      networkModeClientOnlyHint:
+        "Dữ liệu đi thẳng từ nguồn về máy này. Không gọi route máy chủ nào.",
+      networkModeServerAssistedHint:
+        "Route máy chủ có thể chuyển tiếp dữ liệu. Chỉ bật khi bạn đồng ý.",
+      corsNote:
+        "Tải trực tiếp trên trình duyệt cần nguồn cho phép (CORS). Nếu nguồn chặn, lượt tải không bắt đầu được.",
+      methodLabel: "Cách tải",
+      methodDirectBrowser: "Tải trực tiếp trên trình duyệt",
+      methodClientExtractor: "Trình trích xuất trên máy",
+      methodAndroidNative: "Tải bằng Android",
+      methodServerAssisted: "Có máy chủ hỗ trợ",
+      diagnosticsTitle: "Chẩn đoán",
+      diagnosticsSourceHost: "Máy chủ nguồn",
+      diagnosticsMethod: "Cách tải",
+      diagnosticsResume: "Tải tiếp (Range)",
+      diagnosticsStorage: "Bộ nhớ cục bộ (OPFS)",
+      diagnosticsErrorCode: "Mã lỗi gần nhất",
+      diagnosticsNoValue: "Không có",
+      statusDownloading: "Đang tải",
+      statusMerging: "Đang ghép",
+      statusInspecting: "Đang kiểm tra",
+      statusPaused: "Tạm dừng",
+      statusQueued: "Đang chờ",
+      statusFailed: "Lỗi",
+      statusCanceled: "Đã hủy",
+      statusBlocked: "Bị chặn",
+      detailTitle: "Chi tiết truyền tải",
+      detailStatus: "Trạng thái",
+      detailProvider: "Nguồn xử lý",
+      detailTransferred: "Đã tải",
+      detailUpdated: "Cập nhật",
+      detailSourceUrl: "URL nguồn",
+      detailOpfsKey: "Khóa OPFS",
+      detailResumeValidators: "Dữ liệu tải tiếp",
+      deleteTitle: "Xóa file cục bộ và bản ghi tác vụ?",
+      deleteDesc:
+        "Thao tác này xóa “{name}” khỏi bộ nhớ OPFS của app và xóa mục tải xuống. File đã lưu vào thư mục Tải xuống của máy không bị ảnh hưởng.",
+      deleteCancel: "Hủy",
+      deleteConfirm: "Xóa file",
+      deleteDone: "Đã xóa file OPFS cục bộ",
+      queueDoneToast: "Đã xếp hàng {count} lượt tải",
+      queueFailedToast: "{count} link không xếp hàng được",
+      exportMissingToast: "Không tìm thấy file OPFS trong bộ nhớ của app.",
+      exportDoneToast: "Đã lưu “{name}” về máy",
+      exportFailedToast: "Không lưu được file về máy",
+      unableToQueue: "Không xếp hàng được lượt tải",
+      loading: "Đang tải danh sách tải xuống...",
+      moreActions: "Tác vụ khác cho {name}",
+      decreaseConcurrency: "Giảm số file tải song song",
+      increaseConcurrency: "Tăng số file tải song song",
     },
     library: {
       title: "Thư viện",
@@ -1619,6 +1906,22 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       tabPlaylists: "Playlist",
       tabHistory: "Lịch sử",
       tabYoutube: "Link YouTube đã lưu",
+      updatedLabel: "Cập nhật",
+      audioFallback: "Âm thanh",
+      emptyAudioTitle: "Chưa có bài nhạc cục bộ",
+      emptyAudioDesc: "Nhạc đã tải và bài YouTube đã nghe sẽ hiện ở đây.",
+      addAudio: "Thêm nhạc",
+      emptyFilesTitle: "Chưa có file OPFS nào hoàn tất",
+      emptyFilesDesc:
+        "Các lượt tải đã xong và lưu trong app sẽ hiện ở đây để phát hoặc lưu về máy.",
+      emptyPlaylistsTitle: "Chưa có playlist nào",
+      emptyPlaylistsDesc: "Playlist bạn tạo sẽ hiện ở đây.",
+      deletePlaylistNamed: "Xóa playlist {name}",
+      emptyHistoryTitle: "Chưa có lịch sử nghe",
+      emptyHistoryDesc: "Bài bạn phát trong mục Nhạc hoặc Podcast sẽ hiện ở đây.",
+      emptyYoutubeTitle: "Chưa lưu link YouTube nào",
+      emptyYoutubeDesc:
+        "Lưu video từ trang xem YouTube để mở lại trong trình phát chính thức.",
     },
     player: {
       nowPlaying: "Đang phát",
@@ -1671,6 +1974,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       complianceTitle: "Cổng kiểm soát bản quyền WASM & Cô lập",
       complianceDesc:
         "yt-dlp chạy trong Dedicated Worker ngay trên tab này (Pyodide + ffmpeg.wasm); route phía server chỉ là phương án dự phòng cho trình duyệt cũ.",
+      matrixTitle: "Ma trận năng lực & tuân thủ",
+      matrixDesc: "Mỗi bộ tải đều bị giới hạn theo năng lực và chính sách.",
+      workerCores: "Số luồng worker",
+      probeDone: "Đã chạy thử RPC của worker",
+      probeFailed: "Chạy thử worker thất bại",
       clientEngine: "yt-dlp chạy trong trình duyệt",
       clientEngineUnsupported: "Không hỗ trợ",
       clientEngineIdle: "Chưa khởi tạo",
@@ -1816,6 +2124,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       backupExportDone: "Đã lưu tệp sao lưu",
       backupImportDone: "Đã nhập xong: ghi {count} dòng",
       backupImportFailed: "Không nhập được tệp này",
+      permissionGranted: "Trình duyệt đã cấp lưu trữ bền vững",
+      permissionStandard: "Trình duyệt giữ quản lý hạn mức tiêu chuẩn",
+      tempCleared: "Đã xóa phân đoạn OPFS tạm",
+      clearAllTitle: "Xóa toàn bộ file OPFS và siêu dữ liệu cục bộ?",
+      clearAllDesc:
+        "Thao tác này xóa mọi file media OPFS, bản ghi tải xuống, bài nhạc cục bộ, playlist và lịch sử lưu trong tm-youtube. Các file đã xuất ra thư mục Tải xuống của thiết bị vẫn giữ nguyên.",
+      clearAllConfirm: "Xóa tất cả",
+      allCleared: "Đã xóa toàn bộ dữ liệu cục bộ của app",
     },
     nativeCompanion: {
       title: "Ứng dụng Android Companion & Media3",

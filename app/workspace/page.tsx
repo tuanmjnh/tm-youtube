@@ -45,7 +45,7 @@ import { useT } from '@/stores/preferences-store';
 
 export default function WorkspacePage() {
   const router = useRouter();
-  const { t } = useT();
+  const { t, locale } = useT();
   const [quickInput, setQuickInput] = React.useState('');
   const [recentTracks, setRecentTracks] = React.useState<TrackRecord[]>([]);
   const [recentJobs, setRecentJobs] = React.useState<DownloadJobRecord[]>([]);
@@ -406,7 +406,7 @@ export default function WorkspacePage() {
                           {formatBytes(job.bytesDownloaded)}
                           {job.totalBytes ? ` / ${formatBytes(job.totalBytes)}` : ''}
                           {' · '}
-                          {formatRelativeDate(job.updatedAt)}
+                          {formatRelativeDate(job.updatedAt, locale)}
                         </p>
                       </Link>
                       <div className="flex items-center gap-1.5 shrink-0">

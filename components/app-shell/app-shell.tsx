@@ -241,7 +241,7 @@ export function AppShell({
         {/* Desktop & Landscape Tablet 3-Mode Sidebar (full / icon / hidden) */}
         {!isHiddenMode && (
           <aside
-            aria-label="Primary sidebar navigation"
+            aria-label={t.a11y.primaryNav}
             className={cn(
               "hidden md:flex flex-col shrink-0 border-r border-border bg-card/60 transition-[width] duration-150 min-h-0",
               isIconMode ? "w-16" : "w-56 lg:w-60",
@@ -542,7 +542,7 @@ export function AppShell({
 
       {/* Mobile Bottom Navigation */}
       <nav
-        aria-label="Mobile bottom navigation"
+        aria-label={t.a11y.mobileNav}
         className="glass-surface md:hidden z-30 shrink-0 border-x-0 border-b-0 mobile-dock-safe"
       >
         <div className="grid grid-cols-5 h-14 items-center px-1">

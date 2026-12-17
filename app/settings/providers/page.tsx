@@ -79,9 +79,9 @@ export default function ProvidersSettingsPage() {
     try {
       const result = await client.probeCapabilities();
       setWorkerProbe(result);
-      toast.success('Worker RPC probe completed');
+      toast.success(t.providersRuntime.probeDone);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Worker probe failed');
+      toast.error(err instanceof Error ? err.message : t.providersRuntime.probeFailed);
     } finally {
       client.terminate();
       setProbing(false);
@@ -105,10 +105,8 @@ export default function ProvidersSettingsPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-start">
         <Card className="xl:col-span-5">
           <CardHeader>
-            <CardTitle>Capability &amp; Compliance Matrix</CardTitle>
-            <CardDescription>
-              Every download adapter is capability-scoped and policy-gated.
-            </CardDescription>
+            <CardTitle>{t.providersRuntime.matrixTitle}</CardTitle>
+            <CardDescription>{t.providersRuntime.matrixDesc}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y divide-border">
             {providers.map((prov) => {
@@ -146,7 +144,7 @@ export default function ProvidersSettingsPage() {
 
                   <Switch
                     checked={prov.enabled}
-                    aria-label={`Toggle ${prov.displayName}`}
+                    aria-label={t.common.toggleNamed.replace('{name}', prov.displayName)}
                     onCheckedChange={(checked) => void toggleProvider(prov, checked)}
                   />
                 </div>
@@ -259,7 +257,7 @@ export default function ProvidersSettingsPage() {
               </div>
               {workerProbe && (
                 <div className="rounded-[8px] border border-border bg-muted/40 p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
-                  <span className="text-muted-foreground">Worker Cores</span>
+                  <span className="text-muted-foreground">{t.providersRuntime.workerCores}</span>
                   <span className="font-mono font-semibold text-foreground tabular-nums">
                     {workerProbe.hardwareConcurrency}
                   </span>

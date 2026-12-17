@@ -134,7 +134,7 @@ export function AppearanceControls({ compact = false }: { compact?: boolean }) {
             <PanelLeft className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             <span>{t.settings.sidebarModeTitle}</span>
           </div>
-          <span className="text-[11px] text-muted-foreground">Desktop / Tablet</span>
+          <span className="text-[11px] text-muted-foreground">{t.settings.sidebarDesktopOnly}</span>
         </div>
         <p className="text-[11px] text-muted-foreground">{t.settings.sidebarModeDesc}</p>
         <div className="grid grid-cols-3 gap-2">

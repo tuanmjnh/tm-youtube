@@ -42,7 +42,7 @@ import {
 import { useT } from '@/stores/preferences-store';
 
 export default function StorageSettingsPage() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const [summary, setSummary] = React.useState<StorageSummary | null>(null);
   const [busy, setBusy] = React.useState(false);
   const importInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -142,7 +142,7 @@ export default function StorageSettingsPage() {
               <Progress value={usedPct} />
               <p className="text-[11px] text-muted-foreground tabular-nums">
                 {t.storagePage.opfsMediaLabel}: {summary ? formatBytes(summary.opfsTotalBytes) : '--'} (
-                {summary?.opfsFiles.length ?? 0} files)
+                {t.common.filesCount.replace('{count}', String(summary?.opfsFiles.length ?? 0))})
               </p>
             </div>
 
@@ -154,9 +154,7 @@ export default function StorageSettingsPage() {
                   onClick={async () => {
                     const granted = await requestPersistentStorage();
                     toast.message(
-                      granted
-                        ? 'Persistent storage granted by browser'
-                        : 'Browser kept standard quota management'
+                      granted ? t.storagePage.permissionGranted : t.storagePage.permissionStandard
                     );
                     await refresh();
                   }}
@@ -171,7 +169,7 @@ export default function StorageSettingsPage() {
                 variant="outline"
                 onClick={async () => {
                   await clearOpfsTempFragments();
-                  toast.success('Cleared temporary OPFS fragments');
+                  toast.success(t.storagePage.tempCleared);
                   await refresh();
                 }}
               >
@@ -187,13 +185,11 @@ export default function StorageSettingsPage() {
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Clear all OPFS files and local metadata?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This deletes all OPFS media files, download records, local tracks, playlists, and history stored inside tm-youtube. Files already exported to your device Downloads folder remain untouched.
-                    </AlertDialogDescription>
+                    <AlertDialogTitle>{t.storagePage.clearAllTitle}</AlertDialogTitle>
+                    <AlertDialogDescription>{t.storagePage.clearAllDesc}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
                     <AlertDialogAction
                       destructive
                       onClick={async () => {
@@ -207,11 +203,11 @@ export default function StorageSettingsPage() {
                           db.youtubeBookmarks.clear(),
                         ]);
                         clearYouTubeSearchHistory();
-                        toast.success('Cleared all local app storage');
+                        toast.success(t.storagePage.allCleared);
                         await refresh();
                       }}
                     >
-                      Clear everything
+                      {t.storagePage.clearAllConfirm}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -235,13 +231,13 @@ export default function StorageSettingsPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-mono text-xs text-foreground">{file.name}</p>
                       <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                        {formatBytes(file.sizeBytes)} · {formatRelativeDate(file.lastModified)}
+                        {formatBytes(file.sizeBytes)} · {formatRelativeDate(file.lastModified, locale)}
                       </p>
                     </div>
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Remove ${file.name}`}
+                      aria-label={t.common.removeNamed.replace('{name}', file.name)}
                       className="h-9 w-9 md:h-7 md:w-7 shrink-0"
                       onClick={async () => {
                         await deleteOpfsFile(file.name);
@@ -262,7 +258,7 @@ export default function StorageSettingsPage() {
                           await db.playlistItems.where('trackId').equals(trk.id).delete();
                           await db.tracks.delete(trk.id);
                         }
-                        toast.success(`Removed ${file.name}`);
+                        toast.success(t.common.removedNamed.replace('{name}', file.name));
                         await refresh();
                       }}
                     >

@@ -31,16 +31,20 @@ export function formatSpeed(bytesPerSecond?: number | null): string {
   return `${formatBytes(bytesPerSecond)}/s`;
 }
 
-export function formatRelativeDate(timestamp: number): string {
+export function formatRelativeDate(
+  timestamp: number,
+  locale: 'en' | 'vi' = 'en'
+): string {
   const diffMs = Date.now() - timestamp;
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
+  const vi = locale === 'vi';
+  if (mins < 1) return vi ? 'Vừa xong' : 'Just now';
+  if (mins < 60) return vi ? `${mins} phút trước` : `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return vi ? `${hrs} giờ trước` : `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(timestamp).toLocaleDateString();
+  if (days < 7) return vi ? `${days} ngày trước` : `${days}d ago`;
+  return new Date(timestamp).toLocaleDateString(vi ? 'vi-VN' : undefined);
 }
 
 const DANGEROUS_EXTENSIONS = new Set([

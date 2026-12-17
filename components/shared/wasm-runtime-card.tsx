@@ -114,7 +114,7 @@ function cacheStateBadgeProps(
 const subscribeNoop = () => () => {};
 
 export function WasmRuntimeCard() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const pr = t.providersRuntime;
   const mounted = React.useSyncExternalStore(
     subscribeNoop,
@@ -198,7 +198,7 @@ export function WasmRuntimeCard() {
       await navigator.clipboard.writeText(report);
       toast.success(pr.diagnosticsCopied);
     } catch {
-      toast.error('Clipboard unavailable');
+      toast.error(t.common.clipboardUnavailable);
     }
   };
 
@@ -245,7 +245,7 @@ export function WasmRuntimeCard() {
               </p>
               {viewSnapshot.lastPreparedAt && (
                 <p className="text-[11px] text-muted-foreground">
-                  {pr.lastPreparedLabel}: {formatRelativeDate(viewSnapshot.lastPreparedAt)}
+                  {pr.lastPreparedLabel}: {formatRelativeDate(viewSnapshot.lastPreparedAt, locale)}
                 </p>
               )}
             </div>

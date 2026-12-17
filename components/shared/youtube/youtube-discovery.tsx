@@ -236,9 +236,10 @@ function YouTubeDiscoveryInner({ leading }: { leading?: React.ReactNode }) {
 }
 
 export function YouTubeDiscovery({ leading }: { leading?: React.ReactNode }) {
+  const { t } = useT();
   return (
     <React.Suspense
-      fallback={<div className="p-4 text-xs text-muted-foreground">Loading YouTube viewer...</div>}
+      fallback={<div className="p-4 text-xs text-muted-foreground">{t.a11y.loadingYoutube}</div>}
     >
       <YouTubeDiscoveryInner leading={leading} />
     </React.Suspense>
