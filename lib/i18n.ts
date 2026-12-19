@@ -588,6 +588,28 @@ export interface TranslationDictionary {
     verifyingPhase: string;
     offlineScopeNote: string;
     lastPreparedLabel: string;
+    browserCapGroupTitle: string;
+    browserCapSupported: string;
+    browserCapUnsupported: string;
+    engineGroupTitle: string;
+    engineErrorCodeLabel: string;
+    networkGroupTitle: string;
+    networkModeClientOnly: string;
+    networkModeServerAssisted: string;
+    networkModeServerUnconfigured: string;
+    proxyStatusLabel: string;
+    proxyStatusConfigured: string;
+    proxyStatusServerRoute: string;
+    proxyStatusNotConfigured: string;
+    proxyStatusInvalid: string;
+    proxyOptionalHint: string;
+    initEngineBtn: string;
+    retryEngineBtn: string;
+    recheckRuntimeBtn: string;
+    viewDiagnosticsBtn: string;
+    diagnosticsDialogTitle: string;
+    diagnosticsDialogDesc: string;
+    closeBtn: string;
   };
   cookieVault: {
     title: string;
@@ -1324,6 +1346,30 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       offlineScopeNote:
         "Preparing caches the JS/WASM runtime locally for faster startup and offline worker initialization. Downloading new online videos still requires network access.",
       lastPreparedLabel: "Last verified",
+      browserCapGroupTitle: "Browser Capability",
+      browserCapSupported: "JSPI Supported",
+      browserCapUnsupported: "JSPI Not Supported",
+      engineGroupTitle: "Engine Status",
+      engineErrorCodeLabel: "Error code",
+      networkGroupTitle: "Network Mode",
+      networkModeClientOnly: "Client-only",
+      networkModeServerAssisted: "Server-assisted",
+      networkModeServerUnconfigured: "Server-assisted (not configured)",
+      proxyStatusLabel: "CORS proxy",
+      proxyStatusConfigured: "Configured",
+      proxyStatusServerRoute: "Same-origin server route",
+      proxyStatusNotConfigured: "Not configured",
+      proxyStatusInvalid: "Invalid URL",
+      proxyOptionalHint:
+        "Engine initializes without a proxy for CORS-enabled origins; sites that block cross-origin browser reads still require a user-operated CORS proxy.",
+      initEngineBtn: "Initialize Engine",
+      retryEngineBtn: "Retry Engine Init",
+      recheckRuntimeBtn: "Recheck runtime",
+      viewDiagnosticsBtn: "View Diagnostics",
+      diagnosticsDialogTitle: "Sanitized Runtime Diagnostics",
+      diagnosticsDialogDesc:
+        "Browser capability, engine initialization state, network mode, and asset metadata. Cookies, proxy keys, auth tokens, and signed query strings are never included.",
+      closeBtn: "Close",
     },
     cookieVault: {
       title: "YouTube Authentication (Local Cookie Vault)",
@@ -2074,6 +2120,30 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       offlineScopeNote:
         "Chuẩn bị trước giúp khởi tạo worker JS/WASM nhanh và chạy được khi mất mạng. Tải video mới từ Internet vẫn cần kết nối mạng.",
       lastPreparedLabel: "Xác minh lần cuối",
+      browserCapGroupTitle: "Khả năng trình duyệt",
+      browserCapSupported: "Hỗ trợ JSPI",
+      browserCapUnsupported: "Không hỗ trợ JSPI",
+      engineGroupTitle: "Trạng thái engine",
+      engineErrorCodeLabel: "Mã lỗi",
+      networkGroupTitle: "Chế độ mạng",
+      networkModeClientOnly: "Chỉ trên máy (Client-only)",
+      networkModeServerAssisted: "Có máy chủ hỗ trợ (Server-assisted)",
+      networkModeServerUnconfigured: "Server-assisted (chưa cấu hình)",
+      proxyStatusLabel: "CORS proxy",
+      proxyStatusConfigured: "Đã cấu hình",
+      proxyStatusServerRoute: "Route máy chủ cùng origin",
+      proxyStatusNotConfigured: "Chưa cấu hình",
+      proxyStatusInvalid: "URL không hợp lệ",
+      proxyOptionalHint:
+        "Engine có thể khởi tạo không cần proxy cho nguồn cho phép CORS; các trang chặn truy cập chéo origin vẫn cần CORS proxy do bạn tự vận hành.",
+      initEngineBtn: "Khởi tạo Engine",
+      retryEngineBtn: "Thử khởi tạo lại",
+      recheckRuntimeBtn: "Kiểm tra lại runtime",
+      viewDiagnosticsBtn: "Xem chẩn đoán",
+      diagnosticsDialogTitle: "Chẩn đoán Runtime (đã làm sạch)",
+      diagnosticsDialogDesc:
+        "Thông tin khả năng trình duyệt, trạng thái engine, chế độ mạng và metadata tài nguyên. Không bao giờ chứa cookie, khóa proxy, token xác thực hay query string đã ký.",
+      closeBtn: "Đóng",
     },
     cookieVault: {
       title: "Xác thực YouTube (Kho cookie cục bộ)",

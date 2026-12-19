@@ -6,8 +6,11 @@ import {
   CheckCircle2,
   ClipboardCopy,
   Download,
+  FileJson2,
+  Globe,
   HardDrive,
   Loader2,
+  Play,
   RefreshCw,
   ShieldCheck,
   Trash2,
@@ -27,10 +30,24 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { StatusBadge } from '@/components/shared/status-badge';
 import { formatBytes, formatRelativeDate } from '@/lib/formatters';
+import {
+  getYtDlpRuntimeDiagnostics,
+  initializeClientEngine,
+  subscribeEngineState,
+  type YtDlpRuntimeDiagnostics,
+} from '@/modules/downloader/extractors/ytDlpClient';
+import { subscribeDownloadNetworkMode } from '@/modules/downloader/policies/networkMode';
 import {
   runtimeManager,
   type RuntimeCacheState,
@@ -124,13 +141,30 @@ export function WasmRuntimeCard() {
   const [snapshot, setSnapshot] = React.useState<RuntimeStatusSnapshot>(() =>
     runtimeManager.getSnapshot()
   );
+  const [diagVersion, setDiagVersion] = React.useState(0);
+  const [engineActionBusy, setEngineActionBusy] = React.useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = React.useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = React.useState(false);
+
+  const refreshYtdlpDiag = React.useCallback(() => {
+    setDiagVersion((v) => v + 1);
+  }, []);
 
   React.useEffect(() => {
-    const unsubscribe = runtimeManager.subscribe(setSnapshot);
+    const unsubRuntime = runtimeManager.subscribe(setSnapshot);
+    const unsubEngine = subscribeEngineState(() => {
+      refreshYtdlpDiag();
+    });
+    const unsubMode = subscribeDownloadNetworkMode(() => {
+      refreshYtdlpDiag();
+    });
     void runtimeManager.initialize();
-    return unsubscribe;
-  }, []);
+    return () => {
+      unsubRuntime();
+      unsubEngine();
+      unsubMode();
+    };
+  }, [refreshYtdlpDiag]);
 
   const viewSnapshot = React.useMemo<RuntimeStatusSnapshot>(
     () =>
@@ -157,6 +191,14 @@ export function WasmRuntimeCard() {
     [mounted, snapshot]
   );
 
+  const diag = React.useMemo<YtDlpRuntimeDiagnostics | null>(() => {
+    if (!mounted) return null;
+    void diagVersion;
+    return getYtDlpRuntimeDiagnostics();
+  }, [mounted, diagVersion]);
+  const jspiSupported = diag?.browserSupport.jspiSupported ?? false;
+  const engineStatus = diag?.engine.status ?? viewSnapshot.engineState;
+
   const isBusy =
     viewSnapshot.cacheState === 'checking' ||
     viewSnapshot.cacheState === 'downloading' ||
@@ -167,22 +209,48 @@ export function WasmRuntimeCard() {
   const badge = cacheStateBadgeProps(viewSnapshot.cacheState, pr);
 
   const engineLabel =
-    viewSnapshot.engineState === 'ready'
+    engineStatus === 'ready'
       ? pr.clientEngineReady
-      : viewSnapshot.engineState === 'loading'
+      : engineStatus === 'loading'
         ? pr.clientEngineLoading
-        : viewSnapshot.engineState === 'failed'
+        : engineStatus === 'failed'
           ? pr.clientEngineFailed
-          : viewSnapshot.engineState === 'idle'
+          : engineStatus === 'idle'
             ? pr.clientEngineIdle
             : pr.clientEngineUnsupported;
 
   const engineTone =
-    viewSnapshot.engineState === 'ready'
+    engineStatus === 'ready'
       ? 'success'
-      : viewSnapshot.engineState === 'failed'
+      : engineStatus === 'failed'
         ? 'danger'
         : 'neutral';
+
+  const networkModeLabel = !diag
+    ? '—'
+    : diag.networkMode.mode === 'client-only'
+      ? pr.networkModeClientOnly
+      : diag.networkMode.serverAssistedConfigured
+        ? pr.networkModeServerAssisted
+        : pr.networkModeServerUnconfigured;
+
+  const proxyStatusLabel = !diag
+    ? '—'
+    : diag.proxy.status === 'configured'
+      ? `${pr.proxyStatusConfigured}${diag.proxy.host ? ` (${diag.proxy.host})` : ''}`
+      : diag.proxy.status === 'server-route'
+        ? pr.proxyStatusServerRoute
+        : diag.proxy.status === 'invalid'
+          ? pr.proxyStatusInvalid
+          : pr.proxyStatusNotConfigured;
+
+  const proxyTone: 'success' | 'warning' | 'danger' | 'neutral' = !diag
+    ? 'neutral'
+    : diag.proxy.status === 'invalid'
+      ? 'danger'
+      : diag.proxy.status === 'configured' || diag.proxy.status === 'server-route'
+        ? 'success'
+        : 'warning';
 
   const progressPct =
     viewSnapshot.progress && viewSnapshot.progress.bytesTotal > 0
@@ -191,6 +259,11 @@ export function WasmRuntimeCard() {
           Math.round((viewSnapshot.progress.bytesLoaded / viewSnapshot.progress.bytesTotal) * 100)
         )
       : undefined;
+
+  const sanitizedReportJson = React.useMemo(
+    () => (diagnosticsOpen ? JSON.stringify(runtimeManager.getDiagnosticsReport(), null, 2) : ''),
+    [diagnosticsOpen]
+  );
 
   const handleCopyDiagnostics = async () => {
     const report = JSON.stringify(runtimeManager.getDiagnosticsReport(), null, 2);
@@ -201,6 +274,31 @@ export function WasmRuntimeCard() {
       toast.error(t.common.clipboardUnavailable);
     }
   };
+
+  const handleInitOrRetryEngine = async () => {
+    setEngineActionBusy(true);
+    try {
+      await initializeClientEngine();
+      refreshYtdlpDiag();
+    } finally {
+      setEngineActionBusy(false);
+    }
+  };
+
+  const handleRecheckRuntime = async () => {
+    refreshYtdlpDiag();
+    await runtimeManager.checkRuntime(true);
+    refreshYtdlpDiag();
+  };
+
+  const activeErrorCode =
+    diag?.engine.status === 'failed'
+      ? diag.engine.errorCode ?? viewSnapshot.lastError?.code ?? 'ENGINE_INITIALIZATION_FAILED'
+      : viewSnapshot.lastError?.code ?? null;
+  const activeErrorMessage =
+    diag?.engine.status === 'failed'
+      ? diag.engine.errorMessage ?? viewSnapshot.lastError?.message ?? null
+      : viewSnapshot.lastError?.message ?? null;
 
   return (
     <>
@@ -214,12 +312,95 @@ export function WasmRuntimeCard() {
             <CardDescription>{pr.managerDesc}</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full shrink-0">
-            <StatusBadge label={`${pr.cacheStateLabel}: ${badge.label}`} tone={badge.tone} icon={badge.icon} />
-            <StatusBadge label={`${pr.engineStateLabel}: ${engineLabel}`} tone={engineTone} />
+            <StatusBadge
+              label={`${pr.cacheStateLabel}: ${badge.label}`}
+              tone={badge.tone}
+              icon={badge.icon}
+            />
           </div>
         </CardHeader>
 
         <CardContent className="space-y-4">
+          {/* 3 Separated Status Groups: Browser Capability, Engine Status, Network Mode */}
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 text-xs">
+            <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1.5 min-w-0">
+              <p className="font-medium text-muted-foreground">{pr.browserCapGroupTitle}</p>
+              <StatusBadge
+                label={
+                  !diag
+                    ? pr.stateUnknown
+                    : jspiSupported
+                      ? pr.browserCapSupported
+                      : pr.browserCapUnsupported
+                }
+                tone={!diag ? 'neutral' : jspiSupported ? 'success' : 'danger'}
+                icon={
+                  !diag ? undefined : jspiSupported ? (
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <XCircle className="h-3 w-3" aria-hidden="true" />
+                  )
+                }
+              />
+              {diag && (
+                <p className="font-mono text-[11px] text-muted-foreground break-words">
+                  Worker: {String(diag.browserSupport.worker)} · Suspending:{' '}
+                  {String(diag.browserSupport.suspending)} · promising:{' '}
+                  {String(diag.browserSupport.promising)}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1.5 min-w-0">
+              <p className="font-medium text-muted-foreground">{pr.engineGroupTitle}</p>
+              <StatusBadge
+                label={engineLabel}
+                tone={engineTone}
+                icon={
+                  engineStatus === 'loading' ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : engineStatus === 'ready' ? (
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  ) : engineStatus === 'failed' ? (
+                    <XCircle className="h-3 w-3" aria-hidden="true" />
+                  ) : undefined
+                }
+              />
+              {diag?.engine.status === 'failed' && diag.engine.errorCode && (
+                <p className="font-mono text-[11px] text-destructive break-all">
+                  {pr.engineErrorCodeLabel}: {diag.engine.errorCode}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1.5 min-w-0">
+              <p className="font-medium text-muted-foreground flex items-center gap-1">
+                <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{pr.networkGroupTitle}</span>
+              </p>
+              <StatusBadge
+                label={networkModeLabel}
+                tone={
+                  !diag
+                    ? 'neutral'
+                    : diag.networkMode.mode === 'client-only'
+                      ? 'neutral'
+                      : diag.networkMode.serverAssistedConfigured
+                        ? 'success'
+                        : 'warning'
+                }
+              />
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span>{pr.proxyStatusLabel}:</span>
+                <StatusBadge label={proxyStatusLabel} tone={proxyTone} />
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
+            {pr.proxyOptionalHint}
+          </p>
+
           {/* Metadata Grid */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
             <div className="rounded-[8px] border border-border bg-muted/40 p-3 space-y-1">
@@ -231,7 +412,8 @@ export function WasmRuntimeCard() {
               </p>
               {viewSnapshot.manifest && (
                 <p className="font-mono text-[11px] text-muted-foreground">
-                  Pyodide {viewSnapshot.manifest.pyodideVersion} · FFmpeg {viewSnapshot.manifest.ffmpegCoreVersion}
+                  Pyodide {viewSnapshot.manifest.pyodideVersion} · FFmpeg{' '}
+                  {viewSnapshot.manifest.ffmpegCoreVersion}
                 </p>
               )}
             </div>
@@ -293,18 +475,42 @@ export function WasmRuntimeCard() {
           )}
 
           {/* Error Banner */}
-          {viewSnapshot.lastError && (
+          {activeErrorCode && activeErrorMessage && (
             <div className="flex items-start gap-2 rounded-[8px] border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="font-mono font-semibold">{viewSnapshot.lastError.code}</p>
-                <p>{viewSnapshot.lastError.message}</p>
+                <p className="font-mono font-semibold">{activeErrorCode}</p>
+                <p className="break-words">{activeErrorMessage}</p>
               </div>
             </div>
           )}
 
           {/* Action Controls */}
           <div className="flex flex-wrap items-center gap-2">
+            {/* Explicit Engine Init / Retry — strictly hidden when JSPI is truly unsupported */}
+            {jspiSupported && engineStatus === 'idle' && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={engineActionBusy || isBusy}
+                onClick={() => void handleInitOrRetryEngine()}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{pr.initEngineBtn}</span>
+              </Button>
+            )}
+            {jspiSupported && engineStatus === 'failed' && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={engineActionBusy || isBusy}
+                onClick={() => void handleInitOrRetryEngine()}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{pr.retryEngineBtn}</span>
+              </Button>
+            )}
+
             {isDownloadingOrVerifying ? (
               <Button
                 size="sm"
@@ -344,7 +550,11 @@ export function WasmRuntimeCard() {
             ) : (
               <Button
                 size="sm"
-                disabled={isBusy || viewSnapshot.cacheState === 'unsupported' || viewSnapshot.cacheState === 'ready'}
+                disabled={
+                  isBusy ||
+                  viewSnapshot.cacheState === 'unsupported' ||
+                  viewSnapshot.cacheState === 'ready'
+                }
                 onClick={() => void runtimeManager.prepare()}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -356,10 +566,10 @@ export function WasmRuntimeCard() {
               size="sm"
               variant="outline"
               disabled={isBusy || viewSnapshot.cacheState === 'unsupported'}
-              onClick={() => void runtimeManager.checkRuntime(true)}
+              onClick={() => void handleRecheckRuntime()}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{pr.verifyBtn}</span>
+              <span>{pr.recheckRuntimeBtn}</span>
             </Button>
 
             <Button
@@ -374,6 +584,15 @@ export function WasmRuntimeCard() {
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{pr.clearBtn}</span>
+            </Button>
+
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setDiagnosticsOpen(true)}
+            >
+              <FileJson2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{pr.viewDiagnosticsBtn}</span>
             </Button>
 
             <Button
@@ -404,6 +623,27 @@ export function WasmRuntimeCard() {
           </p>
         </CardContent>
       </Card>
+
+      <Dialog open={diagnosticsOpen} onOpenChange={setDiagnosticsOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{pr.diagnosticsDialogTitle}</DialogTitle>
+            <DialogDescription>{pr.diagnosticsDialogDesc}</DialogDescription>
+          </DialogHeader>
+          <pre className="max-h-[60vh] overflow-auto rounded-[8px] border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground">
+            {sanitizedReportJson}
+          </pre>
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+            <Button size="sm" variant="outline" onClick={() => void handleCopyDiagnostics()}>
+              <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{pr.copyDiagnosticsBtn}</span>
+            </Button>
+            <Button size="sm" onClick={() => setDiagnosticsOpen(false)}>
+              <span>{pr.closeBtn}</span>
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
         <AlertDialogContent>

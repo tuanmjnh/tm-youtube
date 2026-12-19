@@ -12,6 +12,7 @@ import { CookieVaultCard } from '@/components/shared/cookie-vault-card';
 import { NativeCompanionCard } from '@/components/settings/native-companion-card';
 import { WasmRuntimeCard } from '@/components/shared/wasm-runtime-card';
 import {
+  getClientEngineErrorCode,
   getClientEngineStatus,
   subscribeEngineState,
   type ClientEngineStatus,
@@ -240,20 +241,33 @@ export default function ProvidersSettingsPage() {
               </div>
               <div className="rounded-[8px] border border-border bg-muted/40 p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <span className="text-muted-foreground">{t.providersRuntime.clientEngine}</span>
-                <StatusBadge
-                  label={
-                    engineStatus === 'ready'
-                      ? t.providersRuntime.clientEngineReady
-                      : engineStatus === 'loading'
-                        ? t.providersRuntime.clientEngineLoading
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge
+                    label={
+                      engineStatus === 'ready'
+                        ? t.providersRuntime.clientEngineReady
+                        : engineStatus === 'loading'
+                          ? t.providersRuntime.clientEngineLoading
+                          : engineStatus === 'failed'
+                            ? t.providersRuntime.clientEngineFailed
+                            : engineStatus === 'idle'
+                              ? t.providersRuntime.clientEngineIdle
+                              : t.providersRuntime.clientEngineUnsupported
+                    }
+                    tone={
+                      engineStatus === 'ready'
+                        ? 'success'
                         : engineStatus === 'failed'
-                          ? t.providersRuntime.clientEngineFailed
-                          : engineStatus === 'idle'
-                            ? t.providersRuntime.clientEngineIdle
-                            : t.providersRuntime.clientEngineUnsupported
-                  }
-                  tone={engineStatus === 'ready' ? 'success' : engineStatus === 'failed' ? 'danger' : 'neutral'}
-                />
+                          ? 'danger'
+                          : 'neutral'
+                    }
+                  />
+                  {engineStatus === 'failed' && (
+                    <span className="font-mono text-[10px] text-destructive break-all">
+                      {getClientEngineErrorCode() ?? 'ENGINE_INITIALIZATION_FAILED'}
+                    </span>
+                  )}
+                </div>
               </div>
               {workerProbe && (
                 <div className="rounded-[8px] border border-border bg-muted/40 p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">

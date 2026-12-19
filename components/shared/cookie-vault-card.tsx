@@ -75,7 +75,13 @@ function describeError(err: unknown, t: VaultMessages): string {
     return t.errorQuota;
   if (message.includes('YOUTUBE_AUTH_REQUIRED')) return t.errorAuthRequired;
   if (message.includes('YOUTUBE_BOT_CHALLENGE')) return t.errorBotChallenge;
-  if (message.includes('YOUTUBE_PROXY_UNTRUSTED_OR_UNAVAILABLE')) return t.errorProxy;
+  if (
+    message.includes('YOUTUBE_PROXY_UNTRUSTED_OR_UNAVAILABLE') ||
+    message.includes('EXTRACTION_PROXY_UNAVAILABLE') ||
+    message.includes('EXTRACTION_PROXY_INVALID')
+  ) {
+    return t.errorProxy;
+  }
   if (message.includes('CLIENT_ENGINE_UNSUPPORTED')) return t.errorUnsupported;
   return t.errorGeneric;
 }

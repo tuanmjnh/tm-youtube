@@ -1,6 +1,8 @@
 import {
   getClientEngineError,
+  getClientEngineErrorCode,
   getClientEngineStatus,
+  getYtDlpRuntimeDiagnostics,
   resetClientEngine,
   subscribeEngineState,
   type ClientEngineStatus,
@@ -212,12 +214,13 @@ export class RuntimeManager {
     if (!this.unsubEngine) {
       this.unsubEngine = this.deps.subscribeEngine((engineState) => {
         const engineErr = getClientEngineError();
+        const engineCode = getClientEngineErrorCode();
         this.patchState({
           engineState,
           ...(engineState === 'failed' && engineErr
             ? {
                 lastError: {
-                  code: 'ENGINE_INIT_FAILED',
+                  code: engineCode ?? 'ENGINE_INITIALIZATION_FAILED',
                   message: engineErr,
                   timestamp: Date.now(),
                 },
@@ -769,6 +772,7 @@ export class RuntimeManager {
       lastPreparedAt: this.state.lastPreparedAt,
       lastError: this.state.lastError,
       capabilities: this.state.capabilities,
+      ytdlpRuntime: getYtDlpRuntimeDiagnostics(),
       assets: this.state.assets.map((asset) => ({
         assetId: asset.assetId,
         originType: asset.originType,
