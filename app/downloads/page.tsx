@@ -15,6 +15,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Search,
   Trash2,
   X,
   XCircle,
@@ -47,7 +48,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Progress } from '@/components/ui/progress';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { SingleLinkFormats } from '@/components/downloads/single-link-formats';
 import { EmptyState } from '@/components/shared/empty-state';
 import { IconButton } from '@/components/shared/icon-button';
 import { JobStatusBadge, StatusBadge } from '@/components/shared/status-badge';
@@ -62,12 +71,15 @@ import {
   type DownloadFormatChoice,
 } from '@/modules/downloader/formatSelection';
 import { inspectMediaSource } from '@/modules/downloader/providers/providerRegistry';
+import type { MediaSourceDescriptor } from '@/modules/downloader/domain/types';
+import { redactErrorMessage } from '@/modules/downloader/domain/urlClassifier';
 import {
   describeDownloadMethod,
   describeJobDiagnostics,
 } from '@/modules/downloader/domain/jobDiagnostics';
 import {
   getDownloadNetworkMode,
+  isServerAssistedConfigured,
   setDownloadNetworkMode,
   subscribeDownloadNetworkMode,
   type DownloadNetworkMode,
@@ -116,6 +128,15 @@ interface BatchItem {
 function clampConcurrency(value: number): number {
   if (!Number.isFinite(value)) return 1;
   return Math.min(10, Math.max(1, Math.floor(value)));
+}
+
+function isHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 function buildAudioTrackFromVideoJob(job: DownloadJobRecord): TrackRecord {
@@ -170,6 +191,8 @@ function DownloadsPageInner() {
     getDownloadNetworkMode,
     (): DownloadNetworkMode => 'client-only'
   );
+  const serverAssistedConfigured = isServerAssistedConfigured();
+  const [serverConsentOpen, setServerConsentOpen] = React.useState(false);
 
   const methodLabel = React.useCallback(
     (job: Pick<DownloadJobRecord, 'providerId' | 'engine'>) => {
@@ -232,6 +255,14 @@ function DownloadsPageInner() {
   const [detailJob, setDetailJob] = React.useState<DownloadJobRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<DownloadJobRecord | null>(null);
   const [wakeLockEnabled, setWakeLockEnabled] = React.useState(false);
+  const [singleInspectState, setSingleInspectState] = React.useState<{
+    url: string;
+    loading: boolean;
+    descriptor: MediaSourceDescriptor | null;
+    error: string | null;
+  }>({ url: '', loading: false, descriptor: null, error: null });
+  const [selectedFormatId, setSelectedFormatId] = React.useState('');
+  const singleInspectAbortRef = React.useRef<AbortController | null>(null);
 
   const loadJobs = React.useCallback(async () => {
     const list = await db.downloadJobs.orderBy('createdAt').reverse().toArray();
@@ -258,6 +289,58 @@ function DownloadsPageInner() {
   }, [loadJobs]);
 
   const parsedUrls = React.useMemo(() => parseBatchUrls(urlInput), [urlInput]);
+  const singleUrl = parsedUrls.length === 1 && isHttpUrl(parsedUrls[0]) ? parsedUrls[0] : '';
+  const singleUseNativeDirect = Boolean(
+    singleUrl && nativeDownloadsReady && isNativeDirectMediaUrl(singleUrl)
+  );
+  const activeSingleInspect =
+    singleUrl && singleInspectState.url === singleUrl ? singleInspectState : null;
+
+  const inspectSingleUrl = React.useCallback(
+    async (targetUrl: string) => {
+      singleInspectAbortRef.current?.abort();
+      const controller = new AbortController();
+      singleInspectAbortRef.current = controller;
+      setSingleInspectState({ url: targetUrl, loading: true, descriptor: null, error: null });
+      try {
+        const descriptor = await inspectMediaSource(targetUrl, controller.signal);
+        if (controller.signal.aborted) return;
+        const preferred =
+          pickFormatForChoice(descriptor.formats, formatChoice) ?? descriptor.formats[0] ?? null;
+        setSelectedFormatId(preferred?.id ?? '');
+        setSingleInspectState({
+          url: targetUrl,
+          loading: false,
+          descriptor,
+          error: null,
+        });
+      } catch (err) {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        const message = err instanceof Error ? redactErrorMessage(err.message) : t.downloads.unableToQueue;
+        setSingleInspectState({ url: targetUrl, loading: false, descriptor: null, error: message });
+      }
+    },
+    [formatChoice, t.downloads.unableToQueue]
+  );
+
+  // Automatically inspect formats when exactly 1 valid HTTP(S) URL is entered.
+  React.useEffect(() => {
+    if (!singleUrl || singleUseNativeDirect) {
+      singleInspectAbortRef.current?.abort();
+      return;
+    }
+    const timer = setTimeout(() => {
+      void inspectSingleUrl(singleUrl);
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      singleInspectAbortRef.current?.abort();
+    };
+    // Depend only on primitive values so format dropdown changes do not re-fetch the origin.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [singleUrl, singleUseNativeDirect]);
 
   const handleConcurrencyChange = (next: number) => {
     setMaxConcurrentDownloads(clampConcurrency(next));
@@ -268,6 +351,41 @@ function DownloadsPageInner() {
     if (urls.length === 0) {
       toast.error(t.downloads.batchEmpty);
       return;
+    }
+
+    // Single-link fast path: if formats are already loaded, queue the user's chosen format.
+    if (urls.length === 1 && !singleUseNativeDirect) {
+      const targetUrl = urls[0];
+      const current = singleInspectState.url === targetUrl ? singleInspectState : null;
+      if (current?.descriptor && current.descriptor.capabilities.canDownload && current.descriptor.formats.length > 0) {
+        const chosen =
+          current.descriptor.formats.find((f) => f.id === selectedFormatId) ??
+          pickFormatForChoice(current.descriptor.formats, formatChoice) ??
+          current.descriptor.formats[0];
+        if (!chosen) return;
+        setBusy(true);
+        try {
+          const job = await createDownloadJob(current.descriptor, chosen);
+          await startDownload(job.id);
+          toast.success(t.downloads.queueDoneToast.replace('{count}', '1'));
+          setUrlInput('');
+          setSingleInspectState({ url: '', loading: false, descriptor: null, error: null });
+          setSelectedFormatId('');
+          setBatch([{ url: targetUrl, status: 'queued', message: current.descriptor.title }]);
+          await loadJobs();
+        } catch (err) {
+          const message = err instanceof Error ? redactErrorMessage(err.message) : t.downloads.unableToQueue;
+          toast.error(message);
+          setBatch([{ url: targetUrl, status: 'error', message }]);
+        } finally {
+          setBusy(false);
+        }
+        return;
+      }
+      if (isHttpUrl(targetUrl) && !current?.descriptor && !current?.loading) {
+        await inspectSingleUrl(targetUrl);
+        return;
+      }
     }
 
     setBusy(true);
@@ -432,24 +550,42 @@ function DownloadsPageInner() {
           <span>{t.downloads.keepAwake}</span>
         </label>
 
-        <label className="inline-flex items-center justify-between sm:justify-start gap-2.5 self-start md:self-auto rounded-[6px] border border-border bg-card px-3 py-2 sm:py-1.5 text-xs">
-          <span className="text-muted-foreground">{t.downloads.networkModeLabel}</span>
-          <select
+        <div className="inline-flex items-center justify-between sm:justify-start gap-2.5 self-start md:self-auto rounded-[6px] border border-border bg-card px-3 py-1.5 text-xs">
+          <span className="text-muted-foreground shrink-0">{t.downloads.networkModeLabel}</span>
+          <Select
             value={networkMode}
-            onChange={(e) => setDownloadNetworkMode(e.target.value as DownloadNetworkMode)}
-            aria-label={t.downloads.networkModeLabel}
-            className="h-6 cursor-pointer rounded-[4px] bg-transparent text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onValueChange={(value) => {
+              const next = value as DownloadNetworkMode;
+              if (next === 'server-assisted') {
+                if (!serverAssistedConfigured) return;
+                setServerConsentOpen(true);
+              } else {
+                setDownloadNetworkMode('client-only');
+              }
+            }}
           >
-            <option value="client-only">{t.downloads.networkModeClientOnly}</option>
-            <option value="server-assisted">{t.downloads.networkModeServerAssisted}</option>
-          </select>
-        </label>
+            <SelectTrigger
+              aria-label={t.downloads.networkModeLabel}
+              className="h-6 w-auto min-w-[8.5rem] border-0 bg-transparent px-1 text-xs shadow-none focus-visible:ring-1"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="client-only">{t.downloads.networkModeClientOnly}</SelectItem>
+              <SelectItem value="server-assisted" disabled={!serverAssistedConfigured}>
+                {t.downloads.networkModeServerAssisted}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <p className="text-[11px] text-muted-foreground">
-        {networkMode === 'client-only'
-          ? t.downloads.networkModeClientOnlyHint
-          : t.downloads.networkModeServerAssistedHint}
+        {!serverAssistedConfigured
+          ? t.downloads.networkModeServerUnconfiguredHint
+          : networkMode === 'client-only'
+            ? t.downloads.networkModeClientOnlyHint
+            : t.downloads.networkModeServerAssistedHint}
       </p>
 
       {/* Summary Strip */}
@@ -475,28 +611,9 @@ function DownloadsPageInner() {
       {/* Multi-URL Batch Queue Form */}
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <CardTitle>{t.downloads.inspectTitle}</CardTitle>
-              <CardDescription>{t.downloads.inspectDesc}</CardDescription>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
-              <span className="font-mono tabular-nums">
-                {parsedUrls.length} {t.downloads.detectedLinks}
-              </span>
-              {urlInput.trim().length > 0 && (
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setUrlInput('')}
-                >
-                  <X className="h-3 w-3" aria-hidden="true" />
-                  <span>{t.downloads.clearInput}</span>
-                </Button>
-              )}
-            </div>
+          <div>
+            <CardTitle>{t.downloads.inspectTitle}</CardTitle>
+            <CardDescription>{t.downloads.inspectDesc}</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -525,24 +642,37 @@ function DownloadsPageInner() {
                   >
                     {t.downloads.batchModeLabel}
                   </label>
-                  <select
-                    id="download-format-select"
+                  <Select
                     value={formatChoice}
-                    onChange={(e) => setFormatChoice(e.target.value as DownloadFormatChoice)}
-                    className="h-8 w-full rounded-[6px] border border-input bg-card px-2 text-[13px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto sm:min-w-[13rem]"
+                    onValueChange={(value) => {
+                      const next = value as DownloadFormatChoice;
+                      setFormatChoice(next);
+                      if (activeSingleInspect?.descriptor?.formats.length) {
+                        const match = pickFormatForChoice(activeSingleInspect.descriptor.formats, next);
+                        if (match) setSelectedFormatId(match.id);
+                      }
+                    }}
                   >
-                    {DOWNLOAD_FORMAT_CHOICES.map((choice) => (
-                      <option key={choice.id} value={choice.id}>
-                        {choice.id === 'best-video'
-                          ? t.downloads.batchModeVideo
-                          : choice.id === 'best-audio'
-                            ? t.downloads.batchModeAudio
-                            : choice.mode === 'video'
-                              ? `Video ${choice.height}p`
-                              : `Audio ${Math.round((choice.bitrate ?? 0) / 1000)} kbps`}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id="download-format-select"
+                      className="w-full sm:w-auto sm:min-w-[13rem]"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DOWNLOAD_FORMAT_CHOICES.map((choice) => (
+                        <SelectItem key={choice.id} value={choice.id}>
+                          {choice.id === 'best-video'
+                            ? t.downloads.batchModeVideo
+                            : choice.id === 'best-audio'
+                              ? t.downloads.batchModeAudio
+                              : choice.mode === 'video'
+                                ? `Video ${choice.height}p`
+                                : `Audio ${Math.round((choice.bitrate ?? 0) / 1000)} kbps`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1">
@@ -605,14 +735,83 @@ function DownloadsPageInner() {
                 <p className="text-[11px] text-muted-foreground">{t.downloads.corsNote}</p>
               </div>
 
-              <Button
-                type="submit"
-                className="w-full sm:w-auto"
-                disabled={busy || parsedUrls.length === 0}
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{busy ? t.downloads.queueingBtn : t.downloads.queueAllBtn}</span>
-              </Button>
+              {singleUrl && !singleUseNativeDirect && activeSingleInspect && (
+                <SingleLinkFormats
+                  loading={activeSingleInspect.loading}
+                  error={activeSingleInspect.error}
+                  descriptor={activeSingleInspect.descriptor}
+                  selectedFormatId={selectedFormatId}
+                  onSelectFormat={setSelectedFormatId}
+                  labels={{
+                    inspecting: t.downloads.inspectingBtn,
+                    title: t.downloads.singleFormatsTitle,
+                    hint: t.downloads.singleInspectHint,
+                    noResults: t.downloads.singleFormatNoResults,
+                    typeVideo: t.downloads.singleFormatTypeVideo,
+                    typeAudio: t.downloads.singleFormatTypeAudio,
+                    typeMuxed: t.downloads.singleFormatTypeMuxed,
+                  }}
+                />
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="submit"
+                  className="w-full sm:w-auto"
+                  disabled={busy || parsedUrls.length === 0 || Boolean(activeSingleInspect?.loading)}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {busy
+                      ? t.downloads.queueingBtn
+                      : activeSingleInspect?.descriptor &&
+                          activeSingleInspect.descriptor.capabilities.canDownload &&
+                          activeSingleInspect.descriptor.formats.length > 0
+                        ? t.downloads.singleFormatQueueBtn
+                        : t.downloads.queueAllBtn}
+                  </span>
+                </Button>
+
+                {singleUrl && !singleUseNativeDirect && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy || Boolean(activeSingleInspect?.loading)}
+                    onClick={() => void inspectSingleUrl(singleUrl)}
+                  >
+                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.downloads.singleFormatInspectBtn}</span>
+                  </Button>
+                )}
+
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="font-mono tabular-nums">
+                    {parsedUrls.length} {t.downloads.detectedLinks}
+                  </span>
+                  {urlInput.trim().length > 0 && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        singleInspectAbortRef.current?.abort();
+                        setUrlInput('');
+                        setSingleInspectState({
+                          url: '',
+                          loading: false,
+                          descriptor: null,
+                          error: null,
+                        });
+                        setSelectedFormatId('');
+                      }}
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                      <span>{t.downloads.clearInput}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
             </div>
           </form>
 
@@ -938,6 +1137,7 @@ function DownloadsPageInner() {
                 const rows: { label: string; value: string }[] = [
                   { label: t.downloads.diagnosticsSourceHost, value: d.sourceHost ?? t.downloads.diagnosticsNoValue },
                   { label: t.downloads.diagnosticsMethod, value: methodLabel(detailJob) },
+                  { label: t.downloads.diagnosticsContentType, value: d.contentType ?? t.downloads.diagnosticsNoValue },
                   {
                     label: t.downloads.diagnosticsResume,
                     value: d.acceptsRanges ? '206 / bytes' : t.downloads.diagnosticsNoValue,
@@ -952,28 +1152,30 @@ function DownloadsPageInner() {
                   },
                 ];
                 return (
-                  <div className="space-y-1">
-                    <p className="font-medium text-foreground">{t.downloads.diagnosticsTitle}</p>
-                    <div className="grid grid-cols-1 gap-1.5 rounded-[8px] border border-border bg-muted/40 p-3 sm:grid-cols-2">
-                      {rows.map((row) => (
-                        <div key={row.label} className="flex items-baseline justify-between gap-2">
-                          <span className="text-muted-foreground">{row.label}</span>
-                          <span className="truncate font-mono text-[11px] text-foreground">
-                            {row.value}
-                          </span>
-                        </div>
-                      ))}
+                  <>
+                    <div className="space-y-1">
+                      <p className="font-medium text-foreground">{t.downloads.diagnosticsTitle}</p>
+                      <div className="grid grid-cols-1 gap-1.5 rounded-[8px] border border-border bg-muted/40 p-3 sm:grid-cols-2">
+                        {rows.map((row) => (
+                          <div key={row.label} className="flex items-baseline justify-between gap-2">
+                            <span className="text-muted-foreground">{row.label}</span>
+                            <span className="truncate font-mono text-[11px] text-foreground">
+                              {row.value}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+
+                    <div className="space-y-1">
+                      <p className="font-medium text-foreground">{t.downloads.detailSourceUrl}</p>
+                      <p className="break-all rounded-[6px] border border-border bg-muted/40 p-2 font-mono text-[11px] text-muted-foreground">
+                        {d.redactedUrl}
+                      </p>
+                    </div>
+                  </>
                 );
               })()}
-
-              <div className="space-y-1">
-                <p className="font-medium text-foreground">{t.downloads.detailSourceUrl}</p>
-                <p className="break-all rounded-[6px] border border-border bg-muted/40 p-2 font-mono text-[11px] text-muted-foreground">
-                  {detailJob.sourceUrl}
-                </p>
-              </div>
 
               {detailJob.opfsKey && (
                 <div className="space-y-1">
@@ -1020,6 +1222,27 @@ function DownloadsPageInner() {
               }}
             >
               {t.downloads.deleteConfirm}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Server-assisted Explicit Consent AlertDialog */}
+      <AlertDialog open={serverConsentOpen} onOpenChange={setServerConsentOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.downloads.networkModeConsentTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.downloads.networkModeConsentDesc}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.downloads.networkModeConsentCancel}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setDownloadNetworkMode('server-assisted');
+                setServerConsentOpen(false);
+              }}
+            >
+              {t.downloads.networkModeConsentConfirm}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

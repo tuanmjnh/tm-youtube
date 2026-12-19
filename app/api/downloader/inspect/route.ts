@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { evaluateSourcePolicy } from '@/modules/downloader/policies/policyRegistry';
 import { assertSafeRemoteUrl } from '@/lib/assertSafeRemoteUrl';
+import { redactErrorMessage } from '@/modules/downloader/domain/urlClassifier';
 import { extractMediaWithYtDlp } from '@/modules/downloader/extractors/ytDlpExtractor';
 import { isServerExtractorSupported } from '@/modules/downloader/workers/vendorRuntime';
 
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
     const descriptor = await extractMediaWithYtDlp(body.url.trim());
     return NextResponse.json(descriptor);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Extraction failed.';
+    const message = err instanceof Error ? redactErrorMessage(err.message) : 'Extraction failed.';
     return NextResponse.json({ error: message, code: 'EXTRACTOR_UNAVAILABLE' }, { status: 502 });
   }
 }

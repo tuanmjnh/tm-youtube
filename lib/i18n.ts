@@ -385,6 +385,14 @@ export interface TranslationDictionary {
     queueAllBtn: string;
     queueingBtn: string;
     batchEmpty: string;
+    singleFormatsTitle: string;
+    singleInspectHint: string;
+    singleFormatQueueBtn: string;
+    singleFormatInspectBtn: string;
+    singleFormatNoResults: string;
+    singleFormatTypeVideo: string;
+    singleFormatTypeAudio: string;
+    singleFormatTypeMuxed: string;
     startOpfsDownload: string;
     queueTitle: string;
     queueDesc: string;
@@ -407,6 +415,11 @@ export interface TranslationDictionary {
     networkModeServerAssisted: string;
     networkModeClientOnlyHint: string;
     networkModeServerAssistedHint: string;
+    networkModeServerUnconfiguredHint: string;
+    networkModeConsentTitle: string;
+    networkModeConsentDesc: string;
+    networkModeConsentCancel: string;
+    networkModeConsentConfirm: string;
     corsNote: string;
     methodLabel: string;
     methodDirectBrowser: string;
@@ -416,6 +429,7 @@ export interface TranslationDictionary {
     diagnosticsTitle: string;
     diagnosticsSourceHost: string;
     diagnosticsMethod: string;
+    diagnosticsContentType: string;
     diagnosticsResume: string;
     diagnosticsStorage: string;
     diagnosticsErrorCode: string;
@@ -1086,6 +1100,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       queueAllBtn: "Inspect & queue all",
       queueingBtn: "Inspecting & queueing...",
       batchEmpty: "Add at least one URL.",
+      singleFormatsTitle: "Available formats",
+      singleInspectHint: "Pick a format below before queueing",
+      singleFormatQueueBtn: "Queue selected format",
+      singleFormatInspectBtn: "Inspect formats",
+      singleFormatNoResults: "No downloadable formats found for this URL.",
+      singleFormatTypeVideo: "Video",
+      singleFormatTypeAudio: "Audio",
+      singleFormatTypeMuxed: "Video + Audio",
       startOpfsDownload: "Start OPFS Download",
       queueTitle: "Transfer Queue",
       queueDesc:
@@ -1113,8 +1135,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Media bytes go from the source to this device. No server route is called.",
       networkModeServerAssistedHint:
         "Server routes may relay media. Use only when you accept that traffic.",
+      networkModeServerUnconfiguredHint:
+        "Server-assisted mode is unavailable in this build because no API or proxy origin is configured.",
+      networkModeConsentTitle: "Enable Server-assisted mode?",
+      networkModeConsentDesc:
+        "When enabled, inspection or downloads that cannot run locally may pass through the configured server/proxy. That uses server bandwidth, allows the operator to see request metadata (such as target URL and IP), and should never be used with private cookies or signed credentials you do not want relayed. You can switch back to Client-only at any time.",
+      networkModeConsentCancel: "Stay Client-only",
+      networkModeConsentConfirm: "Enable Server-assisted",
       corsNote:
-        "Direct browser download needs permission from the publisher (CORS). If the source blocks it, the download cannot start.",
+        "Direct browser download needs permission from the publisher (CORS). Changing hosting will not grant CORS access for blocked origins.",
       methodLabel: "Method",
       methodDirectBrowser: "Direct browser download",
       methodClientExtractor: "Client extractor",
@@ -1123,6 +1152,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       diagnosticsTitle: "Diagnostics",
       diagnosticsSourceHost: "Source host",
       diagnosticsMethod: "Method",
+      diagnosticsContentType: "Content-Type",
       diagnosticsResume: "Resume (Range)",
       diagnosticsStorage: "Local storage (OPFS)",
       diagnosticsErrorCode: "Last error code",
@@ -1822,6 +1852,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       queueAllBtn: "Kiểm tra & xếp hàng",
       queueingBtn: "Đang kiểm tra & xếp hàng...",
       batchEmpty: "Hãy nhập ít nhất một URL.",
+      singleFormatsTitle: "Các định dạng có sẵn",
+      singleInspectHint: "Chọn một định dạng trước khi xếp hàng",
+      singleFormatQueueBtn: "Xếp hàng định dạng đã chọn",
+      singleFormatInspectBtn: "Kiểm tra định dạng",
+      singleFormatNoResults: "Không tìm thấy định dạng tải được cho link này.",
+      singleFormatTypeVideo: "Video",
+      singleFormatTypeAudio: "Âm thanh",
+      singleFormatTypeMuxed: "Video + Âm thanh",
       startOpfsDownload: "Tải vào OPFS",
       queueTitle: "Hàng đợi truyền tải",
       queueDesc:
@@ -1849,8 +1887,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
         "Dữ liệu đi thẳng từ nguồn về máy này. Không gọi route máy chủ nào.",
       networkModeServerAssistedHint:
         "Route máy chủ có thể chuyển tiếp dữ liệu. Chỉ bật khi bạn đồng ý.",
+      networkModeServerUnconfiguredHint:
+        "Chế độ có máy chủ hỗ trợ chưa khả dụng trong bản build này vì chưa cấu hình API hoặc proxy.",
+      networkModeConsentTitle: "Bật chế độ Có máy chủ hỗ trợ?",
+      networkModeConsentDesc:
+        "Khi bật, các lượt kiểm tra hoặc tải xuống không chạy được trên máy có thể đi qua máy chủ/proxy đã cấu hình. Lưu lượng này tốn băng thông máy chủ, bên vận hành có thể thấy thông tin yêu cầu (như URL đích và IP), và không nên gửi kèm cookie hoặc khóa xác thực riêng tư. Bạn có thể quay lại Chỉ trên máy bất kỳ lúc nào.",
+      networkModeConsentCancel: "Giữ Chỉ trên máy",
+      networkModeConsentConfirm: "Bật hỗ trợ máy chủ",
       corsNote:
-        "Tải trực tiếp trên trình duyệt cần nguồn cho phép (CORS). Nếu nguồn chặn, lượt tải không bắt đầu được.",
+        "Tải trực tiếp trên trình duyệt cần nguồn cho phép (CORS). Đổi nơi host web không mở khóa được nguồn bị chặn CORS.",
       methodLabel: "Cách tải",
       methodDirectBrowser: "Tải trực tiếp trên trình duyệt",
       methodClientExtractor: "Trình trích xuất trên máy",
@@ -1859,6 +1904,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDictionary> = {
       diagnosticsTitle: "Chẩn đoán",
       diagnosticsSourceHost: "Máy chủ nguồn",
       diagnosticsMethod: "Cách tải",
+      diagnosticsContentType: "Content-Type",
       diagnosticsResume: "Tải tiếp (Range)",
       diagnosticsStorage: "Bộ nhớ cục bộ (OPFS)",
       diagnosticsErrorCode: "Mã lỗi gần nhất",

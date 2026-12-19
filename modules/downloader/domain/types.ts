@@ -1,3 +1,5 @@
+import type { DownloadUrlKind } from './urlClassifier';
+
 export type PolicyStatus = 'allowed' | 'restricted' | 'blocked' | 'needs-review';
 
 export type PolicyCode =
@@ -12,6 +14,65 @@ export type PolicyCode =
   | 'EXTRACTOR_UNAVAILABLE'
   | 'INVALID_URL'
   | 'INSECURE_HTTP_WARNING';
+
+export type DownloadSupportStatus =
+  | 'supported'
+  | 'needs-native'
+  | 'needs-server-assisted'
+  | 'blocked-by-cors'
+  | 'unsupported'
+  | 'invalid';
+
+export type DownloadErrorCode =
+  | 'INVALID_URL'
+  | 'UNSUPPORTED_PROTOCOL'
+  | 'YOUTUBE_OFFICIAL_PLAYER_ONLY'
+  | 'SOURCE_DOWNLOAD_NOT_PERMITTED'
+  | 'SOURCE_TERMS_UNKNOWN'
+  | 'CORS_OR_NETWORK_RESTRICTION'
+  | 'HTTP_STATUS_ERROR'
+  | 'ACCESS_DENIED'
+  | 'SOURCE_NOT_FOUND'
+  | 'RANGE_NOT_SUPPORTED'
+  | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'DRM_OR_PROTECTED_MEDIA'
+  | 'EXTRACTOR_UNAVAILABLE'
+  | 'CLIENT_ENGINE_UNSUPPORTED'
+  | 'CLIENT_MEMORY_LIMIT'
+  | 'INSUFFICIENT_STORAGE'
+  | 'OPFS_UNSUPPORTED'
+  | 'SERVER_ASSISTED_DISABLED'
+  | 'SERVER_ASSISTED_UNCONFIGURED'
+  | 'NATIVE_BRIDGE_UNAVAILABLE'
+  | 'TRANSFER_CANCELLED'
+  | 'TRANSFER_TIMEOUT'
+  | 'INTEGRITY_MISMATCH'
+  | 'UNKNOWN_ERROR';
+
+export interface DownloadInspectionDiagnostics {
+  probeMethod?: 'HEAD' | 'RANGE_GET' | 'GET' | 'EXTRACTOR' | 'NATIVE_PROBE' | 'NONE';
+  corsReadable?: boolean;
+  httpStatus?: number;
+  contentType?: string;
+  acceptRanges?: boolean;
+  redirectCount?: number;
+  reasonCode?: DownloadErrorCode;
+  reasonMessage?: string;
+}
+
+export interface DownloadInspectionResult {
+  status: DownloadSupportStatus;
+  urlKind: DownloadUrlKind;
+  providerId: string;
+  transport: 'progressive' | 'hls' | 'dash' | 'extractor' | 'unknown';
+  downloadPath: 'browser-direct' | 'browser-extractor' | 'android-native' | 'server-assisted' | 'none';
+  canPlay: boolean;
+  canDownload: boolean;
+  canResume: boolean;
+  requiresServerAssisted: boolean;
+  diagnostics: DownloadInspectionDiagnostics;
+  warnings: string[];
+}
 
 export interface MediaFormatDescriptor {
   id: string;
@@ -29,6 +90,8 @@ export interface MediaFormatDescriptor {
   requiresMux: boolean;
   mimeType?: string;
   segmentUrls?: string[];
+  /** Suggested sanitized filename from Content-Disposition when exposed via CORS. */
+  suggestedFilename?: string;
 }
 
 export interface MediaSourceDescriptor {
@@ -60,6 +123,8 @@ export interface MediaSourceDescriptor {
   };
   warnings?: string[];
   expiresAt?: number;
+  /** Standardized inspection summary and probe diagnostics per Spec v2. */
+  inspection?: DownloadInspectionResult;
 }
 
 export interface ProviderCapabilities {

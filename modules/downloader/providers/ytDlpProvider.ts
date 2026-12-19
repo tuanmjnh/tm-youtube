@@ -1,21 +1,30 @@
 import { resolveApiUrl } from '@/modules/platform/api/apiClient';
-import { isClientOnlyNetworkMode } from '../policies/networkMode';
-import type { MediaSourceDescriptor, ProviderCapabilities, SourceProvider } from '../domain/types';
+import {
+  assertNetworkModeAllowsUrl,
+  isClientOnlyNetworkMode,
+  isServerAssistedConfigured,
+} from '../policies/networkMode';
+import { classifyDownloadUrl, redactErrorMessage } from '../domain/urlClassifier';
+import type {
+  DownloadErrorCode,
+  DownloadSupportStatus,
+  MediaSourceDescriptor,
+  ProviderCapabilities,
+  SourceProvider,
+} from '../domain/types';
 
 /**
- * Resolves pages that are not direct media files (Vimeo, SoundCloud, 1000+ sites)
- * through the yt-dlp extractor: in the browser when JSPI is available, else server-side.
+ * Resolves content pages that are not direct media files or manifests (Vimeo, SoundCloud, etc.)
+ * through the yt-dlp extractor: in the browser when JSPI is available, or on the server only
+ * when Server-assisted mode is explicitly enabled and configured.
  */
-// Direct media files are handled by DirectHttpProvider; everything else is a page to extract.
-const DIRECT_MEDIA_PATH = /\.(mp3|m4a|aac|ogg|opus|wav|flac|weba|mp4|webm|mov|m4v|mkv|m3u8|xml|rss|atom)$/i;
-
 export class YtDlpProvider implements SourceProvider {
   id = 'yt-dlp';
   displayName = 'yt-dlp Extractor';
-  description = 'yt-dlp extraction in the browser, with a server fallback.';
+  description = 'yt-dlp extraction in the browser, with an optional server-assisted mode.';
 
   match(input: URL): boolean {
-    return !DIRECT_MEDIA_PATH.test(input.pathname);
+    return classifyDownloadUrl(input) === 'content-page';
   }
 
   getCapabilities(): ProviderCapabilities {
@@ -35,37 +44,88 @@ export class YtDlpProvider implements SourceProvider {
   async inspect(input: URL, signal: AbortSignal): Promise<MediaSourceDescriptor> {
     // Dynamic: the browser engine must not reach the Node-only server extractor.
     const { isClientEngineSupported, extractMediaInBrowser } = await import('../extractors/ytDlpClient');
+    const serverConfigured = isServerAssistedConfigured();
+
     if (isClientEngineSupported()) {
       try {
-        return await extractMediaInBrowser(input.toString());
+        const descriptor = await extractMediaInBrowser(input.toString());
+        if (!descriptor.inspection) {
+          descriptor.inspection = {
+            status: descriptor.capabilities.canDownload ? 'supported' : 'unsupported',
+            urlKind: 'content-page',
+            providerId: this.id,
+            transport: 'extractor',
+            downloadPath: descriptor.capabilities.canDownload ? 'browser-extractor' : 'none',
+            canPlay: descriptor.capabilities.canPlay,
+            canDownload: descriptor.capabilities.canDownload,
+            canResume: descriptor.capabilities.canResume,
+            requiresServerAssisted: false,
+            diagnostics: {
+              probeMethod: 'EXTRACTOR',
+              reasonCode: descriptor.capabilities.canDownload ? undefined : 'EXTRACTOR_UNAVAILABLE',
+              reasonMessage: descriptor.policy.reasonMessage
+                ? redactErrorMessage(descriptor.policy.reasonMessage)
+                : undefined,
+            },
+            warnings: descriptor.warnings ?? [],
+          };
+        }
+        return descriptor;
       } catch (error) {
         if (isClientOnlyNetworkMode()) {
-          const code = error instanceof Error ? error.message : String(error);
-          return unavailableSource(
-            input,
-            `In-browser extraction failed in Client-only mode (${code}). Enable Server-assisted mode in Downloads → Network, or use a direct media file URL.`
-          );
+          const message = redactErrorMessage(error instanceof Error ? error.message : String(error));
+          return unavailableSource(input, {
+            engine: 'client',
+            status: serverConfigured ? 'needs-server-assisted' : 'unsupported',
+            reasonCode: 'EXTRACTOR_UNAVAILABLE',
+            requiresServerAssisted: serverConfigured,
+            reason: serverConfigured
+              ? `In-browser extraction failed in Client-only mode (${message}). Enable Server-assisted mode in Downloads → Network, or use a direct media file URL.`
+              : `In-browser extraction failed in Client-only mode (${message}). Use a direct media file URL with CORS support.`,
+          });
         }
         console.warn('yt-dlp in-browser extraction failed, falling back to the server:', error);
       }
     } else if (isClientOnlyNetworkMode()) {
-      return unavailableSource(
-        input,
-        'Client-only mode does not use the server extractor. This browser lacks the in-browser engine (JSPI). Use a direct media file URL, or enable Server-assisted mode in Downloads → Network.'
-      );
+      return unavailableSource(input, {
+        engine: 'client',
+        status: serverConfigured ? 'needs-server-assisted' : 'unsupported',
+        reasonCode: 'CLIENT_ENGINE_UNSUPPORTED',
+        requiresServerAssisted: serverConfigured,
+        reason: serverConfigured
+          ? 'Client-only mode does not use the server extractor. This browser lacks the in-browser engine (JSPI). Use a direct media file URL, or enable Server-assisted mode in Downloads → Network.'
+          : 'This browser lacks the in-browser extractor engine (JSPI) and no server-assisted API is configured. Use a direct media file URL with CORS support.',
+      });
     }
+
     return inspectOnServer(input, signal);
   }
 }
 
 async function inspectOnServer(input: URL, signal: AbortSignal): Promise<MediaSourceDescriptor> {
+  if (isClientOnlyNetworkMode()) {
+    return unavailableSource(input, {
+      engine: 'client',
+      status: isServerAssistedConfigured() ? 'needs-server-assisted' : 'unsupported',
+      reasonCode: 'SERVER_ASSISTED_DISABLED',
+      requiresServerAssisted: isServerAssistedConfigured(),
+      reason: 'Server-assisted inspection is disabled in Client-only mode.',
+    });
+  }
+
   const endpoint = resolveApiUrl('/api/downloader/inspect');
   if (!endpoint) {
-    return unavailableSource(
-      input,
-      'Extraction needs a configured API service, and this build has none. Use a direct media file URL instead.'
-    );
+    return unavailableSource(input, {
+      engine: 'client',
+      status: 'unsupported',
+      reasonCode: 'SERVER_ASSISTED_UNCONFIGURED',
+      requiresServerAssisted: false,
+      reason:
+        'Extraction needs a configured API service, and this build has none. Use a direct media file URL instead.',
+    });
   }
+
+  assertNetworkModeAllowsUrl(endpoint);
 
   const res = await fetch(endpoint, {
     method: 'POST',
@@ -79,21 +139,56 @@ async function inspectOnServer(input: URL, signal: AbortSignal): Promise<MediaSo
     | null;
 
   if (!res.ok || !payload || payload.error) {
-    return unavailableSource(
-      input,
-      payload?.error ??
-        'The extractor could not read this URL. Paste a direct media file URL instead.'
-    );
+    return unavailableSource(input, {
+      engine: 'server',
+      status: 'unsupported',
+      reasonCode: 'EXTRACTOR_UNAVAILABLE',
+      requiresServerAssisted: false,
+      httpStatus: res.status,
+      reason: redactErrorMessage(
+        payload?.error ??
+          'The extractor could not read this URL. Paste a direct media file URL instead.'
+      ),
+    });
+  }
+
+  if (!payload.inspection) {
+    payload.inspection = {
+      status: payload.capabilities.canDownload ? 'supported' : 'unsupported',
+      urlKind: 'content-page',
+      providerId: 'yt-dlp',
+      transport: 'extractor',
+      downloadPath: payload.capabilities.canDownload ? 'server-assisted' : 'none',
+      canPlay: payload.capabilities.canPlay,
+      canDownload: payload.capabilities.canDownload,
+      canResume: payload.capabilities.canResume,
+      requiresServerAssisted: false,
+      diagnostics: {
+        probeMethod: 'EXTRACTOR',
+        httpStatus: res.status,
+      },
+      warnings: payload.warnings ?? [],
+    };
   }
 
   return payload;
 }
 
-function unavailableSource(input: URL, reason: string): MediaSourceDescriptor {
+function unavailableSource(
+  input: URL,
+  options: {
+    engine: 'client' | 'server';
+    status: DownloadSupportStatus;
+    reasonCode: DownloadErrorCode;
+    requiresServerAssisted: boolean;
+    reason: string;
+    httpStatus?: number;
+  }
+): MediaSourceDescriptor {
   return {
     id: `src_${Date.now()}`,
     providerId: 'yt-dlp',
-    engine: 'server',
+    engine: options.engine,
     canonicalUrl: input.toString(),
     title: 'Unsupported Source',
     mediaType: 'unknown',
@@ -105,12 +200,30 @@ function unavailableSource(input: URL, reason: string): MediaSourceDescriptor {
       canResume: false,
       requiresMux: false,
       requiresProxy: false,
-      requiresHelper: true,
+      requiresHelper: options.requiresServerAssisted,
     },
     policy: {
       status: 'restricted',
       code: 'EXTRACTOR_UNAVAILABLE',
-      reasonMessage: reason,
+      reasonMessage: options.reason,
+    },
+    inspection: {
+      status: options.status,
+      urlKind: 'content-page',
+      providerId: 'yt-dlp',
+      transport: 'extractor',
+      downloadPath: 'none',
+      canPlay: false,
+      canDownload: false,
+      canResume: false,
+      requiresServerAssisted: options.requiresServerAssisted,
+      diagnostics: {
+        probeMethod: 'EXTRACTOR',
+        httpStatus: options.httpStatus,
+        reasonCode: options.reasonCode,
+        reasonMessage: options.reason,
+      },
+      warnings: [],
     },
   };
 }

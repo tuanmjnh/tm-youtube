@@ -2,10 +2,8 @@ import type { NativeDownloadEvent } from '@/modules/platform/platformTypes';
 import { androidNativeBridge } from '@/modules/platform/androidNativeBridge';
 import { sanitizeFilename } from '@/lib/formatters';
 import { db, type DownloadJobRecord } from '@/storage/db/mediaDb';
+import { classifyDownloadUrl } from '../domain/urlClassifier';
 import { notifyTransfersChanged } from './transferManager';
-
-/** Hosts whose media needs the extractor, not a plain byte copy. */
-const EXTRACTOR_HOSTS = ['youtube.com', 'youtu.be', 'googlevideo.com', 'youtube-nocookie.com'];
 
 /**
  * Device downloads run in the Android shell: the WebView cannot read cross-origin
@@ -15,7 +13,7 @@ export function isNativeMediaDownloadAvailable(): boolean {
   return androidNativeBridge.getCapabilities().platform === 'android-native';
 }
 
-/** True for a plain https media address the shell can copy without the extractor. */
+/** True only for a plain HTTPS direct-media file URL the shell can copy without the extractor. */
 export function isNativeDirectMediaUrl(raw: string): boolean {
   if (!isNativeMediaDownloadAvailable()) return false;
   let url: URL;
@@ -25,11 +23,7 @@ export function isNativeDirectMediaUrl(raw: string): boolean {
     return false;
   }
   if (url.protocol !== 'https:') return false;
-  const host = url.hostname.toLowerCase();
-  if (EXTRACTOR_HOSTS.some((entry) => host === entry || host.endsWith(`.${entry}`))) return false;
-  // HLS needs segment handling, so it keeps the browser path.
-  if (/\.m3u8$/i.test(url.pathname)) return false;
-  return true;
+  return classifyDownloadUrl(url) === 'direct-media';
 }
 
 let subscribed = false;

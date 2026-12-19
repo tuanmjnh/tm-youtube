@@ -62,14 +62,72 @@ export class HlsProvider implements SourceProvider {
 
   async inspect(input: URL, signal: AbortSignal): Promise<MediaSourceDescriptor> {
     let manifestText = '';
+    let httpStatus: number | undefined;
+    let contentType: string | undefined;
+
     try {
       const res = await fetch(input.toString(), { mode: 'cors', signal });
+      httpStatus = res.status;
+      contentType = res.headers.get('content-type') ?? undefined;
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const authRequired = res.status === 401 || res.status === 403;
+        const notFound = res.status === 404;
+        const reasonMessage = authRequired
+          ? `HLS origin returned HTTP ${res.status} (authentication or permission required).`
+          : `HLS origin returned HTTP ${res.status}.`;
+        return {
+          id: `hls_${Date.now()}`,
+          providerId: this.id,
+          canonicalUrl: input.toString(),
+          title: sanitizeFilename(input.pathname.split('/').pop() || 'HLS Stream'),
+          mediaType: 'audio-video',
+          transport: 'hls',
+          formats: [],
+          capabilities: {
+            canPlay: false,
+            canDownload: false,
+            canResume: false,
+            requiresMux: false,
+            requiresProxy: false,
+            requiresHelper: false,
+          },
+          policy: {
+            status: authRequired ? 'blocked' : 'restricted',
+            code: authRequired ? 'AUTH_REQUIRED_NOT_SUPPORTED' : 'FORMAT_UNSUPPORTED',
+            reasonMessage,
+          },
+          inspection: {
+            status: 'unsupported',
+            urlKind: 'hls-manifest',
+            providerId: this.id,
+            transport: 'hls',
+            downloadPath: 'none',
+            canPlay: false,
+            canDownload: false,
+            canResume: false,
+            requiresServerAssisted: false,
+            diagnostics: {
+              probeMethod: 'GET',
+              corsReadable: true,
+              httpStatus,
+              contentType,
+              acceptRanges: false,
+              reasonCode: authRequired
+                ? 'ACCESS_DENIED'
+                : notFound
+                  ? 'SOURCE_NOT_FOUND'
+                  : 'HTTP_STATUS_ERROR',
+              reasonMessage,
+            },
+            warnings: [],
+          },
+        };
       }
       manifestText = await res.text();
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err;
+      const reasonMessage =
+        'Could not fetch the HLS playlist due to CORS or network restrictions.';
       return {
         id: `hls_${Date.now()}`,
         providerId: this.id,
@@ -83,20 +141,40 @@ export class HlsProvider implements SourceProvider {
           canDownload: false,
           canResume: false,
           requiresMux: false,
-          requiresProxy: true,
+          requiresProxy: false,
           requiresHelper: false,
         },
         policy: {
           status: 'restricted',
           code: 'CORS_BLOCKED',
-          reasonMessage:
-            'Could not fetch the HLS playlist due to CORS or network restrictions.',
+          reasonMessage,
+        },
+        inspection: {
+          status: 'blocked-by-cors',
+          urlKind: 'hls-manifest',
+          providerId: this.id,
+          transport: 'hls',
+          downloadPath: 'none',
+          canPlay: true,
+          canDownload: false,
+          canResume: false,
+          requiresServerAssisted: false,
+          diagnostics: {
+            probeMethod: 'GET',
+            corsReadable: false,
+            acceptRanges: false,
+            reasonCode: 'CORS_OR_NETWORK_RESTRICTION',
+            reasonMessage,
+          },
+          warnings: [reasonMessage],
         },
       };
     }
 
     // Enforce strict non-DRM check
     if (checkHlsManifestEncryption(manifestText)) {
+      const reasonMessage =
+        'Encrypted or DRM-protected HLS streams are blocked and cannot be downloaded.';
       return {
         id: `hls_${Date.now()}`,
         providerId: this.id,
@@ -116,8 +194,28 @@ export class HlsProvider implements SourceProvider {
         policy: {
           status: 'blocked',
           code: 'DRM_OR_PROTECTED_MEDIA',
-          reasonMessage:
-            'Encrypted or DRM-protected HLS streams are blocked and cannot be downloaded.',
+          reasonMessage,
+        },
+        inspection: {
+          status: 'unsupported',
+          urlKind: 'hls-manifest',
+          providerId: this.id,
+          transport: 'hls',
+          downloadPath: 'none',
+          canPlay: false,
+          canDownload: false,
+          canResume: false,
+          requiresServerAssisted: false,
+          diagnostics: {
+            probeMethod: 'GET',
+            corsReadable: true,
+            httpStatus,
+            contentType,
+            acceptRanges: false,
+            reasonCode: 'DRM_OR_PROTECTED_MEDIA',
+            reasonMessage,
+          },
+          warnings: [],
         },
       };
     }
@@ -175,6 +273,8 @@ export class HlsProvider implements SourceProvider {
       (input.pathname.split('/').pop() || 'HLS Stream').replace(/\.m3u8$/i, ''),
       'HLS Stream'
     );
+    const hasFormats = formats.length > 0;
+    const emptyReason = 'No downloadable VOD segments found in this HLS playlist.';
 
     return {
       id: `hls_${Date.now()}`,
@@ -187,20 +287,40 @@ export class HlsProvider implements SourceProvider {
       formats,
       capabilities: {
         canPlay: true,
-        canDownload: formats.length > 0,
+        canDownload: hasFormats,
         canResume: true,
         requiresMux: false,
         requiresProxy: false,
         requiresHelper: false,
       },
-      policy:
-        formats.length > 0
-          ? { status: 'allowed', code: 'ALLOWED' }
-          : {
-              status: 'restricted',
-              code: 'FORMAT_UNSUPPORTED',
-              reasonMessage: 'No downloadable VOD segments found in this HLS playlist.',
-            },
+      policy: hasFormats
+        ? { status: 'allowed', code: 'ALLOWED' }
+        : {
+            status: 'restricted',
+            code: 'FORMAT_UNSUPPORTED',
+            reasonMessage: emptyReason,
+          },
+      inspection: {
+        status: hasFormats ? 'supported' : 'unsupported',
+        urlKind: 'hls-manifest',
+        providerId: this.id,
+        transport: 'hls',
+        downloadPath: hasFormats ? 'browser-direct' : 'none',
+        canPlay: true,
+        canDownload: hasFormats,
+        canResume: hasFormats,
+        requiresServerAssisted: false,
+        diagnostics: {
+          probeMethod: 'GET',
+          corsReadable: true,
+          httpStatus,
+          contentType,
+          acceptRanges: false,
+          reasonCode: hasFormats ? undefined : 'UNSUPPORTED_MEDIA_TYPE',
+          reasonMessage: hasFormats ? undefined : emptyReason,
+        },
+        warnings: [],
+      },
     };
   }
 }

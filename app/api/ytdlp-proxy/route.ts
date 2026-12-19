@@ -1,10 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { assertSafeRemoteUrl } from '@/lib/assertSafeRemoteUrl';
 import { proxyRequestDenial } from '@/lib/ytdlpProxyAuth';
+import { redactErrorMessage } from '@/modules/downloader/domain/urlClassifier';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+const BLOCKED_FORWARD_HEADERS = new Set([
+  'host',
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+  'forwarded',
+  'x-real-ip',
+  'origin',
+  'accept-encoding',
+]);
+
+function isAllowedForwardHeader(name: string): boolean {
+  const lower = name.trim().toLowerCase();
+  if (!lower || BLOCKED_FORWARD_HEADERS.has(lower)) return false;
+  if (lower.startsWith('x-forwarded-') || lower.startsWith('sec-')) return false;
+  return true;
+}
 
 /**
  * The CORS proxy contract yt-dlp-wasm expects (same as its official Cloudflare Worker):
@@ -54,14 +79,18 @@ async function handle(req: NextRequest) {
     // Same guard as the server-side routes: no requests into the host network.
     target = await assertSafeRemoteUrl(targetUrl);
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Invalid target URL.';
+    const message = err instanceof Error ? redactErrorMessage(err.message) : 'Invalid target URL.';
     return new NextResponse(message, { status: 403 });
   }
 
   const headers = new Headers();
   try {
     const forwarded = JSON.parse(req.headers.get('X-Ytdlp-Headers') ?? '{}') as Record<string, string>;
-    for (const [name, value] of Object.entries(forwarded)) headers.set(name, value);
+    for (const [name, value] of Object.entries(forwarded)) {
+      if (isAllowedForwardHeader(name) && typeof value === 'string') {
+        headers.set(name, value);
+      }
+    }
   } catch {
     return new NextResponse('Invalid X-Ytdlp-Headers', { status: 400 });
   }
@@ -81,7 +110,7 @@ async function handle(req: NextRequest) {
       duplex: 'half',
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = err instanceof Error ? redactErrorMessage(err.message) : 'Network error';
     return new NextResponse(`Fetching the target failed: ${message}`, { status: 502 });
   }
 

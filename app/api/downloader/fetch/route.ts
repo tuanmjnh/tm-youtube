@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Readable } from 'node:stream';
 import { evaluateSourcePolicy } from '@/modules/downloader/policies/policyRegistry';
 import { assertSafeRemoteUrl } from '@/lib/assertSafeRemoteUrl';
+import { redactErrorMessage } from '@/modules/downloader/domain/urlClassifier';
 import { downloadWithYtDlp } from '@/modules/downloader/extractors/ytDlpExtractor';
 import { isServerExtractorSupported } from '@/modules/downloader/workers/vendorRuntime';
 
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
     const result = await downloadWithYtDlp(target.trim(), formatId);
     filePath = result.filePath;
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Download failed.';
+    const message = err instanceof Error ? redactErrorMessage(err.message) : 'Download failed.';
     return NextResponse.json({ error: message, code: 'TRANSFER_FAILED' }, { status: 502 });
   }
   const stat = await fs.stat(filePath);

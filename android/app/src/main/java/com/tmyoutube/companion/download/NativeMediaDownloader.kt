@@ -4,11 +4,14 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 
 /** A download failure the web layer can translate into a user-facing message. */
@@ -23,8 +26,8 @@ class NativeDownloadException(
  * the device Downloads folder. The WebView cannot read cross-origin media bytes,
  * so the shell performs the transfer instead.
  *
- * Only https hosts are accepted, and YouTube hosts are refused: their media needs
- * the extractor path, not a plain byte copy.
+ * Only https hosts are accepted, redirects are followed manually with full host/IP
+ * validation on every hop, and YouTube hosts are refused.
  */
 class NativeMediaDownloader(private val context: Context) {
 
@@ -37,32 +40,61 @@ class NativeMediaDownloader(private val context: Context) {
 
     data class SavedFile(val path: String, val sizeBytes: Long)
 
-    private val blockedHosts = listOf(
-        "youtube.com",
-        "youtu.be",
-        "googlevideo.com",
-        "youtube-nocookie.com",
-    )
-
     fun probe(rawUrl: String): Probe {
-        val connection = openConnection(rawUrl, "HEAD")
         try {
-            val status = connection.responseCode
-            if (status !in 200..399) {
+            val headConn = openValidatedConnection(rawUrl, "HEAD")
+            try {
+                val status = headConn.responseCode
+                if (status in 200..299 || status == 206) {
+                    return Probe(
+                        status = status,
+                        contentType = headConn.contentType?.substringBefore(';')?.trim(),
+                        contentLength = headConn.contentLengthLong.takeIf { it > 0 },
+                        acceptRanges = headConn.getHeaderField("Accept-Ranges")?.contains("bytes", true) == true,
+                    )
+                }
+                if (status == 405 || status == 501) {
+                    headConn.disconnect()
+                    val rangeConn = openValidatedConnection(rawUrl, "GET", mapOf("Range" to "bytes=0-1"))
+                    try {
+                        val rangeStatus = rangeConn.responseCode
+                        if (rangeStatus == 206) {
+                            val contentRange = rangeConn.getHeaderField("Content-Range")
+                            val totalFromRange = contentRange
+                                ?.substringAfter('/', "")
+                                ?.trim()
+                                ?.toLongOrNull()
+                                ?.takeIf { it > 0 }
+                            return Probe(
+                                status = rangeStatus,
+                                contentType = rangeConn.contentType?.substringBefore(';')?.trim(),
+                                contentLength = totalFromRange ?: rangeConn.contentLengthLong.takeIf { it > 0 },
+                                acceptRanges = true,
+                            )
+                        }
+                        if (rangeStatus in 200..299) {
+                            // Server ignored Range and returned 200; disconnect without reading the body.
+                            return Probe(
+                                status = rangeStatus,
+                                contentType = rangeConn.contentType?.substringBefore(';')?.trim(),
+                                contentLength = rangeConn.contentLengthLong.takeIf { it > 0 },
+                                acceptRanges = false,
+                            )
+                        }
+                        throw NativeDownloadException("HTTP_ERROR", rangeStatus, "HTTP $rangeStatus")
+                    } finally {
+                        rangeConn.disconnect()
+                    }
+                }
                 throw NativeDownloadException("HTTP_ERROR", status, "HTTP $status")
+            } finally {
+                headConn.disconnect()
             }
-            return Probe(
-                status = status,
-                contentType = connection.contentType?.substringBefore(';')?.trim(),
-                contentLength = connection.contentLengthLong.takeIf { it > 0 },
-                acceptRanges = connection.getHeaderField("Accept-Ranges")?.contains("bytes", true) == true,
-            )
         } catch (err: NativeDownloadException) {
             throw err
         } catch (err: Exception) {
-            throw NativeDownloadException("NETWORK", 0, err.message ?: "Network error")
-        } finally {
-            connection.disconnect()
+            val message = NativeDownloadUrlPolicy.redactErrorMessage(err.message ?: "Network error")
+            throw NativeDownloadException("NETWORK", 0, message)
         }
     }
 
@@ -71,15 +103,19 @@ class NativeMediaDownloader(private val context: Context) {
         requestedName: String,
         onProgress: (received: Long, total: Long?) -> Unit,
     ): SavedFile {
-        val connection = openConnection(rawUrl, "GET")
+        val connection = openValidatedConnection(rawUrl, "GET")
         try {
             val status = connection.responseCode
             if (status !in 200..299) {
                 throw NativeDownloadException("HTTP_ERROR", status, "HTTP $status")
             }
             val total = connection.contentLengthLong.takeIf { it > 0 }
-            val displayName = sanitizeFileName(requestedName)
+            val displayName = NativeDownloadUrlPolicy.sanitizeFileName(requestedName)
             val mime = connection.contentType?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() }
+
+            if (total != null) {
+                ensureSufficientDiskSpace(total)
+            }
 
             connection.inputStream.use { input ->
                 return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -91,9 +127,18 @@ class NativeMediaDownloader(private val context: Context) {
         } catch (err: NativeDownloadException) {
             throw err
         } catch (err: Exception) {
-            throw NativeDownloadException("NETWORK", 0, err.message ?: "Download failed")
+            val message = NativeDownloadUrlPolicy.redactErrorMessage(err.message ?: "Download failed")
+            throw NativeDownloadException("NETWORK", 0, message)
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun ensureSufficientDiskSpace(requiredBytes: Long) {
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+        val available = runCatching { StatFs(dir.absolutePath).availableBytes }.getOrNull() ?: return
+        if (requiredBytes > available) {
+            throw NativeDownloadException("STORAGE", 0, "Not enough free storage on device")
         }
     }
 
@@ -140,12 +185,17 @@ class NativeMediaDownloader(private val context: Context) {
         if (!dir.exists() && !dir.mkdirs()) {
             throw NativeDownloadException("STORAGE", 0, "Cannot create the Downloads folder")
         }
-        val target = java.io.File(dir, displayName)
-        var written = 0L
-        target.outputStream().use { output ->
-            written = copyStream(input, output, total, onProgress)
+        val target = File(dir, displayName)
+        try {
+            var written = 0L
+            target.outputStream().use { output ->
+                written = copyStream(input, output, total, onProgress)
+            }
+            return SavedFile(target.absolutePath, written)
+        } catch (err: Exception) {
+            if (target.exists()) target.delete()
+            throw err
         }
-        return SavedFile(target.absolutePath, written)
     }
 
     private fun copyStream(
@@ -173,37 +223,61 @@ class NativeMediaDownloader(private val context: Context) {
         return written
     }
 
-    private fun openConnection(rawUrl: String, method: String): HttpURLConnection {
-        val parsed = runCatching { URL(rawUrl.trim()) }.getOrElse {
-            throw NativeDownloadException("INVALID_URL", 0, "Invalid URL")
-        }
-        if (!parsed.protocol.equals("https", ignoreCase = true)) {
-            throw NativeDownloadException("NEEDS_HTTPS", 0, "Only https URLs are supported")
-        }
-        val host = parsed.host.lowercase()
-        if (blockedHosts.any { host == it || host.endsWith(".$it") }) {
-            throw NativeDownloadException(
-                "POLICY_BLOCKED",
-                0,
-                "YouTube links need the extractor path, not a direct byte copy",
-            )
-        }
-        val connection = parsed.openConnection() as? HttpURLConnection
-            ?: throw NativeDownloadException("INVALID_URL", 0, "Unsupported URL")
-        connection.requestMethod = method
-        connection.instanceFollowRedirects = true
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 30_000
-        connection.setRequestProperty("User-Agent", "TMYoutubeCompanion/1.0 (Android)")
-        return connection
-    }
+    private fun openValidatedConnection(
+        initialUrl: String,
+        method: String,
+        extraHeaders: Map<String, String> = emptyMap(),
+    ): HttpURLConnection {
+        var currentUrl = initialUrl
+        var currentMethod = method
+        var redirects = 0
 
-    private fun sanitizeFileName(raw: String): String {
-        val base = raw.substringAfterLast('/').trim().ifEmpty { "media-${System.currentTimeMillis()}" }
-        val cleaned = base
-            .replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_")
-            .trim('.', ' ')
-            .take(120)
-        return cleaned.ifEmpty { "media-${System.currentTimeMillis()}" }
+        while (true) {
+            val parsed = NativeDownloadUrlPolicy.validateRemoteUrl(currentUrl)
+            val resolved = InetAddress.getAllByName(NativeDownloadUrlPolicy.normalizeHost(parsed.host))
+            if (resolved.isEmpty() || resolved.any { NativeDownloadUrlPolicy.isDisallowedAddress(it) }) {
+                throw NativeDownloadException(
+                    "POLICY_BLOCKED",
+                    0,
+                    "Resolved destination IP is not permitted",
+                )
+            }
+
+            val connection = parsed.openConnection() as? HttpURLConnection
+                ?: throw NativeDownloadException("INVALID_URL", 0, "Unsupported URL")
+            connection.requestMethod = currentMethod
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("User-Agent", "TMYoutubeCompanion/1.0 (Android)")
+            for ((name, value) in extraHeaders) {
+                if (
+                    !name.equals("Cookie", ignoreCase = true) &&
+                    !name.equals("Authorization", ignoreCase = true)
+                ) {
+                    connection.setRequestProperty(name, value)
+                }
+            }
+
+            val status = connection.responseCode
+            if (status in listOf(301, 302, 303, 307, 308)) {
+                val location = connection.getHeaderField("Location")?.trim()
+                connection.disconnect()
+                if (location.isNullOrEmpty()) {
+                    throw NativeDownloadException("HTTP_ERROR", status, "Redirect missing Location header")
+                }
+                if (redirects >= NativeDownloadUrlPolicy.MAX_REDIRECTS) {
+                    throw NativeDownloadException("TOO_MANY_REDIRECTS", status, "Too many redirects")
+                }
+                currentUrl = URL(parsed, location).toString()
+                if (status == 303 && currentMethod != "HEAD") {
+                    currentMethod = "GET"
+                }
+                redirects += 1
+                continue
+            }
+
+            return connection
+        }
     }
 }

@@ -1,16 +1,21 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 
-function isDisallowedIp(ip: string): boolean {
-  const clean = ip.replace(/^::ffff:/i, '');
+function normalizeHostname(hostname: string): string {
+  return hostname.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+}
+
+export function isDisallowedIp(ip: string): boolean {
+  const clean = ip.trim().replace(/^\[|\]$/g, '').replace(/^::ffff:/i, '');
   if (net.isIPv4(clean)) {
     const parts = clean.split('.').map(Number);
     const [a, b] = parts;
     if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 169 && b === 254) return true; // Link-local / cloud metadata
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
-    if (a >= 224) return true;
+    if (a >= 224) return true; // Multicast & reserved
     return false;
   }
   if (net.isIPv6(clean)) {
@@ -32,22 +37,25 @@ export async function assertSafeRemoteUrl(rawUrl: string): Promise<URL> {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('Only http(s) URLs are allowed.');
   }
+  const hostname = normalizeHostname(parsed.hostname);
   if (
-    parsed.hostname === 'localhost' ||
-    parsed.hostname.endsWith('.local') ||
-    parsed.hostname.endsWith('.internal')
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal')
   ) {
     throw new Error('Private hostnames are not permitted.');
   }
 
-  if (net.isIP(parsed.hostname)) {
-    if (isDisallowedIp(parsed.hostname)) {
+  if (net.isIP(hostname)) {
+    if (isDisallowedIp(hostname)) {
       throw new Error('Private IP addresses are not permitted.');
     }
     return parsed;
   }
 
-  const records = await dns.lookup(parsed.hostname, { all: true });
+  const records = await dns.lookup(hostname, { all: true });
   if (!records.length || records.some((r) => isDisallowedIp(r.address))) {
     throw new Error('Resolved destination IP is not permitted.');
   }

@@ -11,7 +11,13 @@ import {
   openOpfsWritable,
   removeOpfsTempJobDir,
 } from '@/storage/opfs/opfsStorage';
-import { getDownloadNetworkMode, isClientOnlyNetworkMode } from '../policies/networkMode';
+import {
+  assertNetworkModeAllowsUrl,
+  getDownloadNetworkMode,
+  isClientOnlyNetworkMode,
+  isServerAssistedConfigured,
+} from '../policies/networkMode';
+import { redactErrorMessage } from '../domain/urlClassifier';
 import { evaluateSourcePolicy } from '../policies/policyRegistry';
 import { resolveHlsSegments } from '../providers/hlsProvider';
 import {
@@ -205,18 +211,23 @@ export async function createDownloadJob(
   const now = Date.now();
   const id = `job_${now}_${Math.random().toString(36).slice(2, 7)}`;
   const ext = format.container ? `.${format.container}` : '';
-  const outputName = sanitizeFilename(
-    `${source.title}${ext}`,
-    `download_${now}${ext}`
-  );
+  const preferredName = format.suggestedFilename || `${source.title}${ext}`;
+  const outputName = sanitizeFilename(preferredName, `download_${now}${ext}`);
 
   // yt-dlp in the browser keeps the bytes on the device; the server route is only
-  // allowed in server-assisted mode, and never as a silent default.
+  // allowed in server-assisted mode when configured, never as a silent default.
   const engine = source.providerId === 'yt-dlp' ? (source.engine ?? 'server') : undefined;
-  if (engine === 'server' && isClientOnlyNetworkMode()) {
-    throw new Error(
-      'Server-assisted downloads are off in Client-only mode. Enable Server-assisted mode in Downloads → Network to use the server extractor.'
-    );
+  if (engine === 'server') {
+    if (isClientOnlyNetworkMode()) {
+      throw new Error(
+        'SERVER_ASSISTED_DISABLED: Server-assisted downloads are off in Client-only mode. Enable Server-assisted mode in Downloads → Network to use the server extractor.'
+      );
+    }
+    if (!isServerAssistedConfigured()) {
+      throw new Error(
+        'SERVER_ASSISTED_UNCONFIGURED: This build has no server-assisted API configured.'
+      );
+    }
   }
   const sourceUrl =
     source.providerId === 'yt-dlp'
@@ -224,6 +235,8 @@ export async function createDownloadJob(
         ? source.canonicalUrl
         : `/api/downloader/fetch?url=${encodeURIComponent(source.canonicalUrl)}&format=${encodeURIComponent(format.id)}`
       : format.directUrl || source.canonicalUrl;
+
+  assertNetworkModeAllowsUrl(sourceUrl);
 
   const job: DownloadJobRecord = {
     id,
@@ -272,6 +285,8 @@ export function resolveHttpResumePlan(params: {
   status: number;
   etag?: string | null;
   lastModified?: string | null;
+  previousEtag?: string | null;
+  previousLastModified?: string | null;
   acceptRanges?: string | null;
   contentRange?: string | null;
   contentLength?: string | null;
@@ -280,13 +295,26 @@ export function resolveHttpResumePlan(params: {
   const etag = params.etag ?? undefined;
   const lastModified = params.lastModified ?? undefined;
   const acceptsRanges =
-    params.status === 206 || params.acceptRanges === 'bytes';
+    params.status === 206 || Boolean(params.acceptRanges?.toLowerCase().includes('bytes'));
 
   let offset =
     params.requestedOffset > 0 && params.status === 206
       ? params.requestedOffset
       : 0;
   let totalBytes = params.previousTotalBytes;
+
+  // Never append 206 chunks if the server's validator changed or vanished.
+  if (offset > 0) {
+    if (params.previousEtag) {
+      if (!etag || etag !== params.previousEtag) {
+        offset = 0;
+      }
+    } else if (params.previousLastModified) {
+      if (!lastModified || lastModified !== params.previousLastModified) {
+        offset = 0;
+      }
+    }
+  }
 
   if (params.status === 206 && params.contentRange) {
     const rangeMatch = params.contentRange.match(
@@ -334,10 +362,9 @@ export function shouldRunClientTransfer(
   return {
     run: guard.allowed,
     maxAllowedMb: guard.maxAllowedMb,
-    // The shared guardrail's reason is about exporting from OPFS; here we downgrade instead.
     reason: guard.allowed
       ? undefined
-      : `File is larger than this device's ${guard.maxAllowedMb} MB in-browser limit; using the server instead.`,
+      : `File is larger than this device's ${guard.maxAllowedMb} MB in-browser limit.`,
   };
 }
 
@@ -368,15 +395,30 @@ async function markTransferError(jobId: string, err: unknown) {
   } else if (err instanceof DOMException && err.name === 'QuotaExceededError') {
     await db.downloadJobs.update(jobId, {
       status: 'failed',
-      lastErrorCode: 'QUOTA_EXCEEDED',
+      lastErrorCode: 'INSUFFICIENT_STORAGE',
       lastErrorMessage: 'Browser storage quota exceeded. Free up space in Settings → Storage.',
       updatedAt: Date.now(),
     });
   } else {
-    const message = err instanceof Error ? err.message : 'Download failed';
+    const rawMessage = err instanceof Error ? err.message : 'Download failed';
+    const message = redactErrorMessage(rawMessage);
+    let errorCode = 'TRANSFER_FAILED';
+    if (rawMessage.startsWith('SERVER_ASSISTED_DISABLED')) {
+      errorCode = 'SERVER_ASSISTED_DISABLED';
+    } else if (rawMessage.startsWith('SERVER_ASSISTED_UNCONFIGURED')) {
+      errorCode = 'SERVER_ASSISTED_UNCONFIGURED';
+    } else if (/Failed to fetch|NetworkError|Load failed/i.test(rawMessage)) {
+      errorCode = 'CORS_OR_NETWORK_RESTRICTION';
+    } else if (/HTTP 401|HTTP 403/i.test(rawMessage)) {
+      errorCode = 'ACCESS_DENIED';
+    } else if (/HTTP 404/i.test(rawMessage)) {
+      errorCode = 'SOURCE_NOT_FOUND';
+    } else if (/timed? ?out/i.test(rawMessage)) {
+      errorCode = 'TRANSFER_TIMEOUT';
+    }
     await db.downloadJobs.update(jobId, {
       status: 'failed',
-      lastErrorCode: message.includes('Failed to fetch') ? 'CORS_OR_NETWORK_ERROR' : 'TRANSFER_FAILED',
+      lastErrorCode: errorCode,
       lastErrorMessage: message,
       updatedAt: Date.now(),
     });
@@ -401,10 +443,10 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
 
   const guard = shouldRunClientTransfer(job, detectRuntimeCapabilities());
   if (!guard.run) {
-    if (isClientOnlyNetworkMode()) {
+    if (isClientOnlyNetworkMode() || !isServerAssistedConfigured()) {
       await db.downloadJobs.update(job.id, {
         status: 'failed',
-        lastErrorCode: 'CLIENT_ONLY_SIZE_LIMIT',
+        lastErrorCode: 'CLIENT_MEMORY_LIMIT',
         lastErrorMessage: `${guard.reason} Client-only mode does not hand the job to a server.`,
         updatedAt: Date.now(),
       });
@@ -489,7 +531,11 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
   } catch (err) {
     // The in-tab engine can die on a blocked proxy or a huge file; hand the job to the
     // server route once instead of failing it.
-    if (!controller.signal.aborted && isServerFallbackAllowed(err)) {
+    if (
+      !controller.signal.aborted &&
+      isServerAssistedConfigured() &&
+      isServerFallbackAllowed(err)
+    ) {
       console.warn('yt-dlp in-browser download failed, retrying on the server:', err);
       await switchJobToServer(job);
       fallbackToServer = true;
@@ -518,6 +564,14 @@ async function runClientYtDlpTransfer(job: DownloadJobRecord): Promise<void> {
 async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: string[]): Promise<void> {
   if (job.providerId === 'yt-dlp' && job.engine === 'client') {
     return runClientYtDlpTransfer(job);
+  }
+
+  try {
+    assertNetworkModeAllowsUrl(job.sourceUrl);
+  } catch (err) {
+    await markTransferError(job.id, err);
+    emitChange();
+    return;
   }
 
   if (!isOpfsSupported()) {
@@ -679,6 +733,8 @@ async function runProgressiveTransfer(job: DownloadJobRecord, segmentUrls?: stri
         status: res.status,
         etag: res.headers.get('etag'),
         lastModified: res.headers.get('last-modified'),
+        previousEtag: job.resumeData?.etag,
+        previousLastModified: job.resumeData?.lastModified,
         acceptRanges: res.headers.get('accept-ranges'),
         contentRange: res.headers.get('content-range'),
         contentLength: res.headers.get('content-length'),

@@ -1,4 +1,5 @@
 import type { DownloadJobRecord } from '@/storage/db/mediaDb';
+import { redactUrlForDisplay } from './urlClassifier';
 
 /** How the bytes reach the device. Shown in the queue and the details panel. */
 export type DownloadMethod =
@@ -19,9 +20,12 @@ export function describeDownloadMethod(
 export interface DownloadJobDiagnostics {
   /** Source host only. Never the full signed URL or any query secret. */
   sourceHost: string | null;
+  /** Redacted source URL with query string and hash secrets removed. */
+  redactedUrl: string;
   method: DownloadMethod;
   /** Server route a job would use, when it is not a direct source. */
   serverRoute: string | null;
+  contentType: string | null;
   acceptsRanges: boolean;
   errorCode: string | null;
   storedInOpfs: boolean;
@@ -60,8 +64,10 @@ export function describeJobDiagnostics(job: DownloadJobRecord): DownloadJobDiagn
 
   return {
     sourceHost: hostFromValue(job.sourceUrl),
+    redactedUrl: redactUrlForDisplay(job.sourceUrl),
     method: describeDownloadMethod(job),
     serverRoute,
+    contentType: job.outputMimeType ?? null,
     acceptsRanges: Boolean(job.resumeData?.acceptsRanges),
     errorCode: job.lastErrorCode ?? null,
     storedInOpfs: Boolean(job.opfsKey),

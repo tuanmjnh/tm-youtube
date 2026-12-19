@@ -349,7 +349,12 @@ class WebNativeMessageBridge(
                                     .put("status", "failed")
                                     .put("errorCode", err.code)
                                     .put("httpStatus", err.httpStatus)
-                                    .put("errorMessage", err.message ?: "")
+                                    .put(
+                                        "errorMessage",
+                                        com.tmyoutube.companion.download.NativeDownloadUrlPolicy.redactErrorMessage(
+                                            err.message ?: ""
+                                        ),
+                                    )
                             )
                         } catch (err: Exception) {
                             emitDownloadEvent(
@@ -357,7 +362,12 @@ class WebNativeMessageBridge(
                                     .put("jobId", jobId)
                                     .put("status", "failed")
                                     .put("errorCode", "NETWORK")
-                                    .put("errorMessage", err.message ?: "")
+                                    .put(
+                                        "errorMessage",
+                                        com.tmyoutube.companion.download.NativeDownloadUrlPolicy.redactErrorMessage(
+                                            err.message ?: ""
+                                        ),
+                                    )
                             )
                         }
                     }
