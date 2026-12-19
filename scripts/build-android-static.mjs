@@ -150,6 +150,7 @@ function buildStaticBundle() {
       stdio: 'inherit',
       env: {
         ...process.env,
+        NODE_ENV: 'production',
         NEXT_TELEMETRY_DISABLED: '1',
         // Static export has no server, so build-time public config must already be set.
         TM_ANDROID_STATIC_BUILD: '1',

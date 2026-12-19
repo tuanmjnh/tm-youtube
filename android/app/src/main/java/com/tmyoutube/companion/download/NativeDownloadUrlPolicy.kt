@@ -9,7 +9,7 @@ import java.net.URL
  */
 object NativeDownloadUrlPolicy {
 
-    const MAX_REDIRECTS = 5
+    const val MAX_REDIRECTS = 5
 
     private val BLOCKED_HOSTS = listOf(
         "youtube.com",
